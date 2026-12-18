@@ -1,0 +1,11 @@
+{
+  "name": "tower-defense-game",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "build": "node build.cjs" },
+  "devDependencies": {
+    "font-awesome": "4.7.0",
+    "postcss": "8.5.35",
+    "tailwindcss": "3.4.17"
+  }
+}

@@ -1,0 +1,683 @@
+// 音效管理
+const soundManager = {
+  musicEnabled: true,
+  sfxEnabled: true,
+  musicVolume: 0.5,
+  sfxVolume: 0.7,
+
+  init() {
+    this.setMusicVolume(this.musicVolume);
+    this.setSfxVolume(this.sfxVolume);
+    document.addEventListener('click', this.tryPlayBackgroundMusic.bind(this), { once: true });
+  },
+
+  tryPlayBackgroundMusic() {
+    if (this.musicEnabled) {
+      const bgMusic = document.getElementById('bgMusic');
+      if (bgMusic) {
+        bgMusic.play().catch(e => {
+          console.log('背景音乐播放失败，需要用户交互:', e);
+        });
+      }
+    }
+  },
+
+  // 群攻可在同一帧触发上千次命中，合并短时间内相同的战斗音效。
+  lastPlayed: new Map(),
+  playSound(id) {
+    if (!this.sfxEnabled) return;
+
+    if (id === 'enemyHitSound' || id === 'shieldHitSound' || id === 'enemyDieSound') {
+      const now = performance.now();
+      if (now - (this.lastPlayed.get(id) ?? -Infinity) < 50) return;
+      this.lastPlayed.set(id, now);
+    }
+    const sound = document.getElementById(id);
+    if (sound) {
+      const soundClone = sound.cloneNode();
+      soundClone.volume = this.sfxVolume;
+      soundClone.play().catch(e => {
+        console.log(`音效播放失败: ${id}`, e);
+      });
+    }
+  },
+
+  playBackgroundMusic() {
+    if (!this.musicEnabled) return;
+
+    const bgMusic = document.getElementById('bgMusic');
+    if (bgMusic) {
+      bgMusic.volume = this.musicVolume;
+      bgMusic.play().catch(e => {
+        console.log('背景音乐播放失败:', e);
+      });
+    }
+  },
+
+  pauseBackgroundMusic() {
+    const bgMusic = document.getElementById('bgMusic');
+    if (bgMusic) {
+      bgMusic.pause();
+    }
+  },
+
+  setMusicVolume(volume) {
+    this.musicVolume = volume;
+    const bgMusic = document.getElementById('bgMusic');
+    if (bgMusic) {
+      bgMusic.volume = volume;
+    }
+  },
+
+  setSfxVolume(volume) {
+    this.sfxVolume = volume;
+  },
+
+  toggleMusic() {
+    this.musicEnabled = !this.musicEnabled;
+    if (this.musicEnabled) {
+      this.playBackgroundMusic();
+    } else {
+      this.pauseBackgroundMusic();
+    }
+    return this.musicEnabled;
+  },
+
+  toggleSfx() {
+    this.sfxEnabled = !this.sfxEnabled;
+    return this.sfxEnabled;
+  }
+};
+
+// 游戏数据
+const gameData = {
+  // 游戏状态
+  gameState: 'menu', // menu, difficulty, encyclopedia, game, game-over, victory, achievements, stats
+  selectedTower: null,
+  selectedCell: null,
+  hoverTower: null,
+  hoverStartTime: 0,
+  hoverMonster: null,
+  hoverMonsterStartTime: 0,
+  buildHoverStartTime: 0,
+  lastBuildCell: null,
+  currentWave: 1,
+  difficulty: 'easy',
+  money: 1000,
+  coreHealth: 100,
+  isGameOver: false,
+  isVictory: false,
+  isWaveActive: false,
+  waveStartTime: 0,
+  waveDelay: 5000, // 5秒波间隔
+  currentBoss: null,
+  selectedMap: 'classic', // 当前选中的地图
+
+  // 游戏暂停和速度
+  isPaused: false,
+  gameSpeed: 1.0,
+  effectiveDeltaTime: 0,
+
+  // 显示设置
+  displaySettings: {
+    showDamageNumbers: true,
+    showFloatingText: true,
+    particleQuality: 'high' // 'high', 'medium', 'low'
+  },
+
+  // 性能优化缓存
+  monsterColorCache: {},
+  monsterNameCache: {},
+  lastFontSettings: '',
+  renderOptimization: {
+    skipMonsterNames: false,
+    monsterCountThreshold: 50
+  },
+
+  // 连杀系统
+  killStreak: 0,
+  killStreakTimer: 0,
+  killStreakReward: 0,
+
+  // 成就系统
+  achievements: {
+    totalKills: 0,
+    completions: 0,
+    noDamageCompletions: 0,
+    maxWave: 0,
+    maxMoney: 0,
+    fastestCompletion: Infinity,
+    maxCombo: 0,
+    maxDPS: 0,
+    minMoneySpent: Infinity,
+    skillsUsed: 0,
+    mapsCompleted: 0,
+    hardCompletions: 0,
+    hellCompletions: 0,
+    perfectWaves: 0,
+    maxTowerLevel: 0,
+    maxLevelTowers: 0,
+    maxWaveKills: 0,
+    maxTowersBuilt: 0,
+    noTowersLostGames: 0,
+    earlyTowerBuilder: 0,
+    towerTypesBuilt: 0,
+    bossKills: 0,
+    endlessMaxWave: 0,
+    totalDamage: 0,
+    unlockedAchievements: []
+  },
+  currentGameKills: 0,
+  currentGameDamageTaken: 0,
+  currentWaveKills: 0,
+  currentWaveDamageTaken: 0,
+  killStreak: 0,
+  killStreakTimer: 0,
+
+  // 游戏统计
+  gameStats: {
+    startTime: 0,
+    totalDamage: 0,
+    moneySpent: 0,
+    towersBuilt: 0,
+    skillsUsed: 0,
+    towerDamage: {},
+    damageHistory: []
+  },
+
+  // 无尽模式状态
+  endlessMode: {
+    active: false,
+    waveCount: 0,
+    totalKills: 0,
+    totalMoneyEarned: 0,
+    lastEventWave: 0,
+    eventInterval: 5,
+    specialEvents: []
+  },
+
+  // 塔的皮肤系统
+  towerSkins: {
+    unlockedSkins: ['default'],
+    currentSkin: 'default',
+    availableSkins: {
+      default: { id: 'default', name: '默认皮肤', description: '经典外观', achievement: null, colors: {} },
+      gold: { id: 'gold', name: '黄金皮肤', description: '闪耀的金色外观', achievement: 'tenCompletions', colors: { energy: '#FFD700', rapid: '#FFA500', ice: '#87CEEB', pierce: '#DDA0DD', laser: '#FF69B4', rocket: '#FF4500', electro: '#FFC125', titan: '#2F4F4F', sniper: '#696969', 'anti-air': '#708090', flame: '#FF6347', howitzer: '#FFB90F', storm: '#00CED1', magnetic: '#9370DB', prism: '#BA55D3', poison: '#32CD32', shockwave: '#4169E1', repair: '#228B22' } },
+      neon: { id: 'neon', name: '霓虹皮肤', description: '炫酷的霓虹灯效果', achievement: 'hundredKills', colors: { energy: '#00FFFF', rapid: '#FF00FF', ice: '#00BFFF', pierce: '#FF1493', laser: '#FF69B4', rocket: '#FF4500', electro: '#FFFF00', titan: '#00FF00', sniper: '#FF0000', 'anti-air': '#FF1493', flame: '#FF6600', howitzer: '#FFD700', storm: '#00FFFF', magnetic: '#FF00FF', prism: '#FF69B4', poison: '#00FF00', shockwave: '#00FFFF', repair: '#00FF00' } },
+      crystal: { id: 'crystal', name: '水晶皮肤', description: '晶莹剔透的水晶质感', achievement: 'noDamage5', colors: { energy: '#E0FFFF', rapid: '#98FB98', ice: '#B0E0E6', pierce: '#DDA0DD', laser: '#FFB6C1', rocket: '#FFA07A', electro: '#FFD700', titan: '#D3D3D3', sniper: '#A9A9A9', 'anti-air': '#B0C4DE', flame: '#FF7F50', howitzer: '#FFFACD', storm: '#AFEEEE', magnetic: '#E6E6FA', prism: '#DDA0DD', poison: '#90EE90', shockwave: '#87CEEB', repair: '#98FB98' } },
+      shadow: { id: 'shadow', name: '暗影皮肤', description: '神秘的暗影风格', achievement: 'hellMode', colors: { energy: '#4B0082', rapid: '#006400', ice: '#191970', pierce: '#800080', laser: '#8B0000', rocket: '#800000', electro: '#B8860B', titan: '#2F4F4F', sniper: '#1C1C1C', 'anti-air': '#2F4F4F', flame: '#8B4513', howitzer: '#A0522D', storm: '#008080', magnetic: '#483D8B', prism: '#800080', poison: '#2E8B57', shockwave: '#191970', repair: '#006400' } },
+      rainbow: { id: 'rainbow', name: '彩虹皮肤', description: '绚丽的彩虹效果', achievement: 'thousandKills', colors: { energy: '#FF0000', rapid: '#FF7F00', ice: '#FFFF00', pierce: '#00FF00', laser: '#0000FF', rocket: '#4B0082', electro: '#9400D3', titan: '#DC143C', sniper: '#FF4500', 'anti-air': '#FFD700', flame: '#32CD32', howitzer: '#0000FF', storm: '#4B0082', magnetic: '#9400D3', prism: '#FF0000', poison: '#FF7F00', shockwave: '#FFA500', repair: '#90EE90' } },
+      cyber: { id: 'cyber', name: '赛博皮肤', description: '未来科技风格', achievement: 'endlessSurvivor', colors: { energy: '#00FF00', rapid: '#00FFFF', ice: '#0000FF', pierce: '#FF00FF', laser: '#FF0000', rocket: '#FFFF00', electro: '#32CD32', titan: '#00FFFF', sniper: '#0000FF', 'anti-air': '#FF00FF', flame: '#FF0000', howitzer: '#FFFF00', storm: '#00FF00', magnetic: '#00FFFF', prism: '#FF00FF', poison: '#00FF00', shockwave: '#0000FF', repair: '#00FF00' } },
+      dragon: { id: 'dragon', name: '龙之皮肤', description: '威严的龙族风格', achievement: 'combo100', colors: { energy: '#DC143C', rapid: '#FF4500', ice: '#FF6347', pierce: '#FF7F50', laser: '#FF8C00', rocket: '#FFA500', electro: '#FFB6C1', titan: '#FFD700', sniper: '#FFDEAD', 'anti-air': '#FFE4B5', flame: '#FFE4C4', howitzer: '#FFEFD5', storm: '#FFF0F5', magnetic: '#FFF5EE', prism: '#FFF8DC', poison: '#FFFACD', shockwave: '#FFFAF0', repair: '#FFF5F5' } },
+      phoenix: { id: 'phoenix', name: '凤凰皮肤', description: '重生的凤凰之焰', achievement: 'waveClear10', colors: { energy: '#FF4500', rapid: '#FF6B35', ice: '#FF8C42', pierce: '#FFA500', laser: '#FFB347', rocket: '#FFD700', electro: '#FF6347', titan: '#FF7F50', sniper: '#FFA07A', 'anti-air': '#FFB6C1', flame: '#FF8B00', howitzer: '#FF7F50', storm: '#FF6B6B', magnetic: '#FFA07A', prism: '#FFDAB9', poison: '#FFA500', shockwave: '#FF6347', repair: '#FF4500' } },
+      galaxy: { id: 'galaxy', name: '银河皮肤', description: '浩瀚的宇宙星河', achievement: 'highDPS50', colors: { energy: '#4B0082', rapid: '#800080', ice: '#8B008B', pierce: '#9400D3', laser: '#9932CC', rocket: '#8A2BE2', electro: '#9370DB', titan: '#6A5ACD', sniper: '#7B68EE', 'anti-air': '#483D8B', flame: '#4682B4', howitzer: '#5F9EA0', storm: '#6495ED', magnetic: '#00CED1', prism: '#20B2AA', poison: '#008B8B', shockwave: '#008080', repair: '#2E8B57' } },
+      mech: { id: 'mech', name: '机甲皮肤', description: '钢铁机甲战士', achievement: 'towerMaxLevel5', colors: { energy: '#708090', rapid: '#778899', ice: '#B0C4DE', pierce: '#87CEEB', laser: '#87CEFA', rocket: '#00BFFF', electro: '#1E90FF', titan: '#6495ED', sniper: '#4169E1', 'anti-air': '#000080', flame: '#00008B', howitzer: '#191970', storm: '#2F4F4F', magnetic: '#696969', prism: '#808080', poison: '#A9A9A9', shockwave: '#C0C0C0', repair: '#D3D3D3' } },
+      elemental: { id: 'elemental', name: '元素皮肤', description: '四大元素的融合', achievement: 'bossSlayer50', colors: { energy: '#FF4500', rapid: '#FFA500', ice: '#00CED1', pierce: '#32CD32', laser: '#FFD700', rocket: '#FF6347', electro: '#9370DB', titan: '#4169E1', sniper: '#DC143C', 'anti-air': '#FF69B4', flame: '#FF8B00', howitzer: '#FF7F50', storm: '#008B8B', magnetic: '#8A2BE2', prism: '#FF1493', poison: '#FF0000', shockwave: '#6495ED', repair: '#228B22' } }
+    }
+  },
+
+  // 天气系统
+  // 游戏参数
+  gridSize: { width: 18, height: 12 },
+  cellSize: 35,
+  gridOffset: { x: 100, y: isMobileVersion ? 70 : 60 },
+
+  // 游戏对象
+  towers: [],
+  monsters: [],
+  projectiles: [],
+  explosions: [],
+  effects: [],
+  floatingTexts: [],
+  particles: [],
+
+  // 波次追踪
+  totalMonstersInWave: 0, // 当前波次的总怪物数
+  monstersSpawned: 0, // 已生成的怪物数
+
+  // 性能优化：对象池
+  projectilePool: [],
+  explosionPool: [],
+  effectPool: [],
+  floatingTextPool: [],
+  particlePool: [],
+
+  // 性能优化：空间分区（用于快速查找怪物）
+  spatialGrid: [],
+  cellSizeSpatial: 1, // 空间分区单元格大小（格）
+
+  // 性能优化：缓存
+  lastSpatialUpdate: 0,
+  spatialUpdateInterval: 0.1, // 每0.1秒更新一次空间分区
+
+  // 路径数据
+  path: [],
+  blockedCells: new Set(),
+
+  // 初始炮塔数据
+  towerTypes: [
+    { id: 'energy', name: '能量炮', range: 5, damage: 16, fireRate: 1, price: 100, special: '最基础的炮台，也是最便宜的' },
+    { id: 'rapid', name: '速射炮', range: 5, damage: 9, fireRate: 0.2, price: 300, special: '每次命中可击碎甲壳卫士两层护甲' },
+    { id: 'ice', name: '冰锥炮', range: 5, damage: 14, fireRate: 1.25, price: 200, special: '减速减速，射中后怪物速度减慢50%，持续五秒' },
+    { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '完美穿刺，用穿透性尖刺击中怪物' },
+    { id: 'laser', name: '激光炮', range: 6, damage: 8, fireRate: 0.16, price: 500, special: '发射激光，用穿透性激光击中怪物' },
+    { id: 'rocket', name: '火箭炮', range: 6, damage: 86, fireRate: 1.55, price: 600, special: '爆炸半径 1.2 格，可同时命中多个敌人' },
+    { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '眩晕眩晕，发射电磁击中怪物后炸开形成半径为0.9格的冲击波被冲击波波及和被射中的怪物获得一秒的眩晕效果并受到伤害' },
+    { id: 'titan', name: '泰坦炮', range: 7, damage: 255, fireRate: 1.65, price: 1000, special: '超高伤害，毁灭每一个击中的怪物' },
+    { id: 'sniper', name: '狙击炮', range: 24, damage: 260, fireRate: 2.25, price: 1200, special: '高速追踪，穿透甲壳，25%概率造成双倍伤害' },
+    { id: 'anti-air', name: '防空炮', range: 9, damage: 80, fireRate: 0.5, price: 250, special: '对空追踪，命中后对1.5格内其他无人机造成50%溅射伤害。每4秒可额外拦截1枚射程内的Boss火箭' },
+    { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
+    { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
+    { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '等级最高的三座可用塔分别按100%、50%、25%治疗，其余待命。全场每秒最多恢复6点，每轮30点，清场后下轮重置。免疫耐久伤害。' },
+    { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '风暴冲击，击中敌人后造成范围伤害并击退敌人1格距离' },
+    { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '磁力牵引，周期性伤害并吸引范围内的敌人，使其减速30%并聚集在一起' },
+    { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
+    { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '毒气扩散，使敌人中毒，每秒造成10点伤害，持续8秒，最多叠加5层' },
+    { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '震荡波，发射冲击波使范围内的敌人眩晕1.5秒' }
+  ],
+
+  // 技能数据（炮塔技能）
+  skills: [
+    { id: 'energy', name: '能量爆发', description: '所有能量炮在10秒内伤害翻倍，射速提升300%', cooldown: 30, level: 1, upgradeCostBase: 500 },
+    { id: 'rapid', name: '极速射击', description: '所有速射炮在8秒内攻速提升100%', cooldown: 25, level: 1, upgradeCostBase: 400 },
+    { id: 'ice', name: '冰霜风暴', description: '所有冰锥炮在10秒内攻击会对小范围（1.5格）内的敌人造成冻结2秒', cooldown: 35, level: 1, upgradeCostBase: 500 },
+    { id: 'pierce', name: '穿透强化', description: '所有穿刺炮在10秒内发射的子弹达到射程的两倍才消失', cooldown: 30, level: 1, upgradeCostBase: 600 },
+    { id: 'laser', name: '激光聚焦', description: '所有激光炮在8秒内伤害提升200%且可以折射两次', cooldown: 40, level: 1, upgradeCostBase: 750 },
+    { id: 'rocket', name: '火箭齐射', description: '所有火箭炮立即依次发射9枚火箭弹', cooldown: 20, level: 1, upgradeCostBase: 1000 },
+    { id: 'electro', name: '电磁脉冲', description: '所有电磁炮在10秒内眩晕时间延长至3秒，眩晕范围增加50%', cooldown: 35, level: 1, upgradeCostBase: 700 },
+    { id: 'titan', name: '泰坦之力', description: '所有泰坦炮在15秒内伤害提升150%，且每次发射平行的两颗子弹', cooldown: 45, level: 1, upgradeCostBase: 1250 },
+    { id: 'sniper', name: '狙击锁定', description: '所有狙击炮在10秒内暴击率提升至50%，射速提升100%', cooldown: 30, level: 1, upgradeCostBase: 1500 },
+    { id: 'anti-air', name: '防空网络', description: '所有防空炮在10秒内射程提升50%，射速提高50%', cooldown: 25, level: 1, upgradeCostBase: 500 },
+    { id: 'flame', name: '烈火焚天', description: '所有烈火炮在10秒内发射的子弹会造成范围灼烧伤害', cooldown: 30, level: 1, upgradeCostBase: 700 },
+    { id: 'howitzer', name: '核弹打击', description: '所有核弹发射井立即发射3枚核弹', cooldown: 60, level: 1, upgradeCostBase: 2500 },
+    { id: 'repair', name: '紧急修复', description: '5秒内治疗量×4，每秒上限12点，本轮可额外恢复最多15点', cooldown: 40, level: 1, upgradeCostBase: 1000 },
+    { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
+    { id: 'magnetic', name: '磁力强化', description: '所有磁力炮在10秒内减速效果提升至90%', cooldown: 35, level: 1, upgradeCostBase: 900 },
+    { id: 'prism', name: '光棱折射', description: '所有光棱塔在10秒内反射次数增加7次，伤害提升50%', cooldown: 35, level: 1, upgradeCostBase: 1100 },
+    { id: 'poison', name: '剧毒扩散', description: '所有毒气炮在10秒内中毒伤害提升至20/秒且子弹可以范围中毒', cooldown: 30, level: 1, upgradeCostBase: 750 },
+    { id: 'shockwave', name: '震荡冲击', description: '所有震荡炮在10秒内眩晕范围提升70%', cooldown: 35, level: 1, upgradeCostBase: 850 }
+  ],
+
+  // 玩家技能数据
+  playerSkills: [
+    {
+      id: 'force',
+      name: '力之涌现',
+      description: '所有炮塔伤害提升100%，持续10秒',
+      cooldown: 25,
+      cost: 1000,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    },
+    {
+      id: 'sky',
+      name: '天之降诞',
+      description: '从天而降的陨石，对指定3x3区域造成1500点伤害',
+      cooldown: 30,
+      cost: 1250,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    },
+    {
+      id: 'earth',
+      name: '地之觉醒',
+      description: '地震波，击退所有怪物2格距离并造成600点伤害',
+      cooldown: 28,
+      cost: 1125,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    },
+    {
+      id: 'water',
+      name: '水之生灵',
+      description: '治疗核心40点生命值，并为核心提供20点临时护盾',
+      cooldown: 20,
+      cost: 750,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    },
+    {
+      id: 'wind',
+      name: '风之涌动',
+      description: '将所有怪物聚集到技能释放点，并造成400点伤害',
+      cooldown: 22,
+      cost: 875,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    },
+    {
+      id: 'ice',
+      name: '冰之固结',
+      description: '冻结所有怪物4秒，冻结期间怪物无法移动和攻击',
+      cooldown: 26,
+      cost: 1050,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    },
+    {
+      id: 'life',
+      name: '命之主宰',
+      description: '随机对6个怪物造成1000点真实伤害（无视护甲）',
+      cooldown: 24,
+      cost: 950,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    },
+    {
+      id: 'ultimate',
+      name: '终极信任',
+      description: '对全图造成4000点巨大伤害，并给核心增加50点护盾值（终极技能）',
+      cooldown: 60,
+      cost: 2000,
+      level: 1,
+      upgradeCostBase: playerUpgradeBase
+    }
+  ],
+
+  // 玩家技能冷却状态
+  playerSkillCooldowns: {},
+
+  // 玩家技能状态标志
+  isSkySkillActive: false,
+  skySkillSelections: 0, // 天之降诞已选择的陨石数量
+  isWindSkillActive: false,
+  isEarthSkillActive: false,
+  isIceSkillActive: false,
+
+  // 技能冷却状态
+  skillCooldowns: {},
+
+  // 初始怪物数据
+  monsterTypes: [
+    { id: 'normal', name: '普通士兵', health: 100, speed: 3, coreDamage: 3, reward: 14, special: '最基础的怪物' },
+    { id: 'fast', name: '极速士兵', health: 70, speed: 5.4, coreDamage: 3, reward: 15, special: '快如闪电，直逼防线' },
+    { id: 'heavy', name: '重甲士兵', health: 220, speed: 1.7, coreDamage: 6, reward: 19, special: '移动坦克，坚不可摧' },
+    { id: 'shield', name: '盾牌士兵', health: 190, speed: 2.1, coreDamage: 6, reward: 19, special: '保护保护，保护自身半径一格以内的怪物，让他们拥有45%的免伤效果（自己没有）' },
+    { id: 'healer', name: '医疗兵', health: 135, speed: 2.6, coreDamage: 5, reward: 18, special: '治疗治疗，每秒为两格内的怪物恢复8点生命，无尽阶段至少恢复最大生命的0.4%' },
+    { id: 'drone', name: '无人机', health: 110, speed: 6, coreDamage: 7, reward: 18, special: '极速飞跃，无视地形飞向核心' },
+    { id: 'bomber', name: '爆破兵', health: 130, speed: 2.7, coreDamage: 10, reward: 20, special: '倒计时结束后自爆，半径1.5格内炮塔损失240耐久。提前击杀可阻止爆炸' },
+    { id: 'mech', name: '机械士兵', health: 270, speed: 2.1, coreDamage: 12, reward: 22, special: '机械之心，免疫眩晕效果和减速效果' },
+    { id: 'thief', name: '窃取者', health: 85, speed: 5.5, coreDamage: 6, reward: 19, special: '高速突袭，击杀可获得额外赏金' },
+    { id: 'charger', name: '冲锋兵', health: 175, speed: 3, coreDamage: 10, reward: 18, special: '极速冲锋，受到伤害后速度参数变为6' },
+    { id: 'assassin', name: '刺客', health: 85, speed: 4.5, coreDamage: 9, reward: 18, special: '偷家偷家，受到伤害后无敌0.5s并且速度参数变为8' },
+    { id: 'reaper', name: '收割者', health: 335, speed: 1.6, coreDamage: 16, reward: 24, special: '每3秒向随机方向发射3格激光，命中的炮塔损失180耐久' },
+    { id: 'ice-mage', name: '寒冰法师', health: 160, speed: 2, coreDamage: 9, reward: 21, special: '冻结冻结，登场后每隔三秒冻结一座随机炮塔4秒，烈火炮只冻结1秒' },
+    { id: 'ghost', name: '幽灵', health: 125, speed: 3.9, coreDamage: 8, reward: 19, special: '幽灵穿梭，每隔7秒进入隐身状态0.8秒，无法被攻击' },
+    { id: 'poisoner', name: '毒师', health: 150, speed: 2.4, coreDamage: 10, reward: 18, special: '毒气弥漫，释放毒气使周围2格内的炮塔中毒，攻击力降低50%，持续5秒' },
+    { id: 'summoner', name: '召唤师', health: 245, speed: 1.9, coreDamage: 13, reward: 21, special: '召唤军团，每隔8秒召唤一个普通士兵' },
+    { id: 'teleporter', name: '传送者', health: 115, speed: 2.6, coreDamage: 7, reward: 18, special: '每8秒向前传送至多2格，最后5格步行，受控时无法传送' },
+    { id: 'splitter', name: '分裂者', health: 140, speed: 2.5, coreDamage: 7, reward: 18, special: '致命分裂，死亡时分裂成两个小怪物，每个小怪物拥有原血量的40%' },
+    { id: 'vampire', name: '吸血鬼', health: 190, speed: 2.8, coreDamage: 12, reward: 20, special: '鲜血渴望，吸取周围炮塔的生命值，每秒使2格内炮塔损失12耐久' },
+    { id: 'shielder', name: '护盾者', health: 240, speed: 2.4, coreDamage: 14, reward: 22, special: '能量护盾，护盾抵挡200点伤害，无尽阶段至少抵挡最大生命的12%，护盾破裂后5秒重新生成' },
+    { id: 'berserker', name: '狂暴者', health: 240, speed: 3, coreDamage: 12, reward: 22, special: '狂暴之力，血量越低攻击力越高，每损失10%血量，核心伤害增加2' },
+    { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射和狙击' },
+    { id: 'sprinter', name: '疾行者', health: 105, speed: 3.6, coreDamage: 6, reward: 18, special: '生命低于40%时加速65%，减速和冻结可阻止冲刺' },
+    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: 100, reward: 350, special: '最终之战，登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
+  ],
+
+  // 难度设置
+  difficultySettings: {
+    easy: { initialMoney: 1000, monsterHealthMultiplier: 0.8, monsterSpeedMultiplier: 1.0, monsterCoreDamageMultiplier: 0.8, rewardMultiplier: 1.1 },
+    normal: { initialMoney: 800, monsterHealthMultiplier: 1.0, monsterSpeedMultiplier: 1.0, monsterCoreDamageMultiplier: 1.0, rewardMultiplier: 1 },
+    hard: { initialMoney: 600, monsterHealthMultiplier: 1.5, monsterSpeedMultiplier: 1.2, monsterCoreDamageMultiplier: 1.5, rewardMultiplier: 1.1 },
+    hell: { initialMoney: 500, monsterHealthMultiplier: 1.8, monsterSpeedMultiplier: 1.3, monsterCoreDamageMultiplier: 1.8, rewardMultiplier: 1.15 }
+  },
+
+  // 波数设置
+  waveSettings: {
+    baseMonsters: ['normal', 'fast', 'heavy'],
+    allMonsters: ['normal', 'fast', 'heavy', 'shield', 'healer', 'drone', 'bomber', 'mech', 'thief', 'charger', 'assassin', 'reaper', 'ice-mage', 'ghost', 'poisoner', 'summoner', 'teleporter', 'splitter', 'vampire', 'shielder', 'berserker', 'carapace', 'sprinter'],
+    bossMonster: 'boss',
+    bossWave: 20, // 第20波是BOSS波
+    // 无尽模式设置
+    endlessMode: true,
+    maxBaseWave: 20, // 20波后进入无尽模式
+    maxMonsterCount: 120, // 最大怪物数量限制
+    eliteMonsterChancePerWave: 0.003,
+    eliteMonsterHealthMultiplier: 1.6,
+    eliteMonsterSpeedMultiplier: 1.15,
+    eliteMonsterRewardMultiplier: 1.5 // 精英怪物奖励倍数
+  },
+
+  // 游戏时间
+  lastTime: 0,
+  deltaTime: 0
+};
+
+// 保存初始数据（用于重置）
+const initialTowerTypes = JSON.parse(JSON.stringify(gameData.towerTypes));
+const initialMonsterTypes = JSON.parse(JSON.stringify(gameData.monsterTypes));
+
+// 拐点展开成单格路径，移动、禁建、战场和选图预览共用同一份坐标。
+function expandRoute(points) {
+  const path = [];
+  const seen = new Set();
+  let [x, y] = points[0];
+  function append() {
+    const key = x + ',' + y;
+    if (x < 0 || x >= 18 || y < 0 || y >= 12 || seen.has(key)) throw Error('无效路径 ' + key);
+    seen.add(key);
+    path.push({x, y});
+  }
+  append();
+  for (const [tx, ty] of points.slice(1)) {
+    if (tx !== x && ty !== y) throw Error('路径必须沿网格移动');
+    while (x !== tx || y !== ty) {
+      x += Math.sign(tx - x);
+      y += Math.sign(ty - y);
+      append();
+    }
+  }
+  return path;
+}
+
+function makeMap(name, color, ...lanes) {
+  const routes = lanes.map(expandRoute);
+  const cores = [...new Map(routes.map(route => {
+    const core = route.at(-1);
+    return [core.x + ',' + core.y, core];
+  })).values()];
+  return {name, color, cores, gridSize: {width: 18, height: 12}, path: routes[0] || [], routes, blockedCells: new Set()};
+}
+
+const mapConfigs = {
+  classic: makeMap('经典地图', '#60a5fa',
+    [[0,0],[4,0],[4,2],[8,2],[8,5],[3,5],[3,8],[13,8],[13,10],[17,10]]),
+  spiral: makeMap('螺旋地图', '#b794ff',
+    [[0,1],[16,1],[16,10],[2,10],[2,3],[14,3],[14,8],[4,8],[4,5],[11,5]]),
+  zigzag: makeMap('之字形地图', '#38dfb5',
+    [[0,1],[15,1],[15,4],[2,4],[2,7],[15,7],[15,10],[0,10]]),
+  cross: makeMap('十字地图', '#ffca62',
+    [[0,4],[7,4],[7,0],[10,0],[10,4],[16,4],[16,7],[10,7],[10,11],[7,11],[7,7],[1,7]]),
+  maze: makeMap('迷宫地图', '#ff97bb',
+    [[0,1],[5,1],[5,6],[3,6],[3,3],[1,3],[1,10],[7,10],[7,1],[11,1],[11,4],
+     [9,4],[9,8],[12,8],[12,10],[16,10],[16,6],[14,6],[14,1],[17,1]]),
+  dual: makeMap('双通道地图', '#91a3ff',
+    [[0,1],[4,1],[4,4],[8,4],[8,1],[14,1],[14,5],[17,5]],
+    [[0,9],[4,9],[4,6],[8,6],[8,9],[14,9],[14,5],[17,5]]),
+  fortress: makeMap('堡垒地图', '#35d6d0',
+    [[0,10],[2,10],[2,1],[5,1],[5,3],[7,3],[7,1],[10,1],[10,3],[12,3],[12,1],
+     [15,1],[15,10],[5,10],[5,6],[12,6],[12,8],[8,8]]),
+  random: makeMap('随机地图', '#ff995f')
+};
+
+// 从外围向内反向构造公共干道。每条支路分别截取等长路线，经过的格子只禁建一次。
+function generateRandomMap(length, count = 1) {
+  if (!Number.isInteger(length) || length < 10 || length > 114) throw RangeError('路径长度须为 10–114 格');
+  if (!Number.isInteger(count) || count < 1 || count > 5) throw RangeError('核心数量须为 1–5');
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const vertical = Math.random() < 0.5;
+  const width = vertical ? 12 : 18;
+  const height = vertical ? 18 : 12;
+  const mirror = Math.random() < 0.5;
+  const flip = Math.random() < 0.5;
+  function transform(x,y) {
+    if (mirror) x = width - 1 - x;
+    if (flip) y = height - 1 - y;
+    return vertical ? [y,x] : [x,y];
+  }
+
+  // 预留一列分流通道。短图将核心限制在入口可达范围，长图尽量铺开。
+  const center = Math.floor(height / 2) - pick([0,1]);
+  const reach = Math.min(length - 4, Math.floor(height / 2) - 1);
+  const targets = [];
+  for (let i = 0; i < count; i++) {
+    const step = 2 * reach / Math.max(1, count - 1);
+    const base = count === 1 ? center : Math.round(center - reach + step * i);
+    const jitter = count === 1 ? pick([-1,0,1]) : pick([0, Math.floor((step - 2) / 2)]);
+    targets.push(base + Math.sign(center - base) * jitter);
+  }
+
+  // 按剩余长度筛选可行拐点。长图可以增加折返，短图优先留出建塔空间。
+  const span = Math.min(width - 3, Math.floor(length * (0.4 + Math.random() * 0.25)));
+  let remaining = length - 3 - span;
+  const capacity = height - 1;
+  const firstReach = Math.max(center, capacity - center);
+  const minLegs = 1 + Math.ceil(Math.max(0, remaining - firstReach) / capacity);
+  const legs = Math.min(span + 1, remaining, Math.max(minLegs, Math.min(
+    Math.floor(span / 2) + 1, Math.round(remaining / (3 + Math.random() * 5)))));
+  const gaps = Array(legs + 1).fill(0);
+  for (let i = 1; i < legs; i++) gaps[i] = 1;
+  let spare = span - (legs - 1);
+  const indices = Array.from({length:legs - 1}, (_,i)=>i+1);
+  while (spare > 0 && indices.length) {
+    gaps[indices.splice(Math.floor(Math.random()*indices.length), 1)[0]]++;
+    spare--;
+  }
+  while (spare-- > 0) gaps[Math.floor(Math.random() * gaps.length)]++;
+
+  let x = 2, y = center;
+  const points = [transform(x,y)];
+  for (let i = 0; i < legs; i++) {
+    x += gaps[i];
+    points.push(transform(x,y));
+    const left = legs - i - 1;
+    const choices = [];
+    for (let row = 0; row < height; row++) {
+      const distance = Math.abs(row - y);
+      const rest = remaining - distance;
+      const limit = left ? Math.max(row, capacity - row) + capacity * (left - 1) : 0;
+      if (distance && rest >= left && rest <= limit) choices.push(row);
+    }
+    const next = pick(choices);
+    remaining -= Math.abs(next - y);
+    y = next;
+    points.push(transform(x,y));
+  }
+  points.push(transform(2 + span,y));
+  const trunk = expandRoute(points);
+  const lanes = targets.map(row => {
+    const end = (row === 0 || row === height - 1) ? [1,row] : [0,row];
+    const branch = expandRoute([transform(1,center),transform(1,row),transform(...end)]);
+    return trunk.slice(0,length - branch.length).reverse().concat(branch).map(p=>[p.x,p.y]);
+  });
+  return makeMap('随机地图', '#ff995f', ...lanes);
+}
+
+function mapCores(map = mapConfigs[gameData.selectedMap]) {
+  return map.cores;
+}
+
+// 平衡参数以建造时的数据为基准，技能加成和升级互不覆盖。
+const baseTowerHealth = 2000;
+function levelStats(base, level) {
+  const n = level - 1;
+  const fixedRange = ['sniper','repair','howitzer'].includes(base.id);
+  const growth = 1 + 0.32 * n + 0.012 * n * n / (1 + n / 50);
+  const haste = 1 + 0.65 * n / (n + 10);
+  return {
+    damage: Math.round(base.damage * growth),
+    range: fixedRange ? base.range : base.range + Math.min(3, Math.floor(n / 5)),
+    fireRate: Number((base.fireRate / haste).toFixed(4)),
+    maxHealth: baseTowerHealth + Math.round(200 * n / (1 + n / 40))
+  };
+}
+
+function upgradeBy(tower, levels) {
+  const base = tower.baseStats || gameData.towerTypes.find(t => t.id === tower.type);
+  const before = levelStats(base, tower.level);
+  const after = levelStats(base, tower.level + levels);
+  for (const key of ['damage','range','fireRate']) {
+    const original = 'original' + key[0].toUpperCase() + key.slice(1);
+    const normal = tower[original] ?? tower[key];
+    const factor = normal ? tower[key] / normal : 1;
+    let value = normal === before[key] ? after[key] :
+      Number((normal + after[key] - before[key]).toFixed(4));
+    if (key === 'fireRate') value = Math.max(Math.min(0.05, after.fireRate), value);
+    if (tower[original] !== undefined) tower[original] = value;
+    tower[key] = Number((value * factor).toFixed(4));
+  }
+  tower.maxHealth = tower.health = after.maxHealth;
+  tower.guardUsed = false;
+  tower.level += levels;
+}
+
+function repairAmount(level) {
+  return 1 + Math.floor(6 * (level - 1) / (level + 9));
+}
+
+function monsterStats(base, wave, difficulty) {
+  const n = Math.max(0, wave - 1);
+  const late = Math.max(0, wave - 20);
+  const boss = base.id === 'boss';
+  // 普通波同时增加人数与单体血量；20 波后改为较缓的独立曲线。
+  const early = Math.min(n, 19);
+  const pressure = Math.max(0, wave - 70);
+  const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :
+    1 + 0.10 * early + 0.009 * early * early + late * (0.23 + 0.00065 * late)
+    + 0.0009 * pressure * pressure;
+  // 高难度的移速与血量加成逐步收敛，避免两者和精英倍率一起放大。
+  const spread = 1 - 0.78 * late / (late + 45);
+  const adjust = multiplier => multiplier > 1 ? 1 + (multiplier - 1) * spread : multiplier;
+  return {
+    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth),
+    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1 + 0.55 * n / (n + 55)),
+    coreDamage: Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * (1 + 0.6 * n / (n + 45)))
+  };
+}
+
+// 单升、十连升和面板使用相同报价。十连升免最后一级费用。
+function towerUpgradeCost(tower, levels = 1) {
+  let cost = 0;
+  const steps = levels === 10 ? 9 : levels;
+  for (let i = 0; i < steps; i++) {
+    const n = tower.level + i - 1;
+    // 16 级后边际费用缓慢增加，给满图后的持续升级留出空间。
+    const percent = 35 + 9 * Math.min(n,15) + 4 * Math.max(0,n-15);
+    cost += Math.ceil(tower.price * percent / 100);
+  }
+  return cost;
+}
+
+function towerRefund(tower) {
+  return Math.floor((tower.invested ?? tower.price) * 0.6);
+}
+
+function earnGold(amount) {
+  gameData.money += amount;
+  if (gameData.endlessMode.active) gameData.endlessMode.totalMoneyEarned += amount;
+}
+
+function awardKill(monster) {
+  const base = monster.reward ?? gameData.monsterTypes.find(m => m.id === monster.type)?.reward ?? 14;
+  const multiplier = gameData.difficultySettings[gameData.difficulty].rewardMultiplier;
+  const wave = monster.spawnWave ?? gameData.currentWave;
+  const late = Math.max(0, wave - 20);
+  // 同波怪物使用出生时的赏金。召唤、分裂不能反复赚取完整奖励。
+  const bounty = monster.type === 'boss' ? base + Math.min(3000, late * 12)
+    : base * (1 + 0.45 * late / (late + 120));
+  const amount = Math.round(bounty * multiplier * (monster.isInitialMonster === false ? 0.2 : 1));
+  earnGold(amount);
+  return amount;
+}
+
+function waveBonus(wave) {
+  const base = Math.min(300, 50 + 7 * wave);
+  // 仅普通无尽模式提供稳定的后期补给，不依赖击杀数或随机事件。
+  if (gameData.difficulty !== 'normal' || !gameData.waveSettings.endlessMode) return base;
+  return base + Math.min(1000, Math.max(0, wave - 50) * 4);
+}
+
+function shieldCapacity(health, wave) {
+  return wave > 20 ? Math.max(200, Math.round(health * 0.12)) : 200;
+}

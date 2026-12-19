@@ -8,7 +8,7 @@ const gameControls = isMobileVersion ? String.raw`
             <button id="speed-btn" class="bg-green-600 hover:bg-green-500 text-white px-2 py-1 rounded-lg btn-3d transition-all text-sm" style="z-index: 152; position: relative; min-width: 60px;">
               1.0x
             </button>
-            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="16" step="0.1" value="1" style="width: 60px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer; z-index: 152; position: relative;">
+            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 60px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer; z-index: 152; position: relative;">
           </div>
           <button id="next-wave-btn" class="bg-accent hover:bg-amber-500 text-white px-3 py-1 rounded-lg btn-3d transition-all text-sm" style="z-index: 151; position: relative; min-width: 60px;">
             下一波
@@ -85,7 +85,7 @@ const gameControls = isMobileVersion ? String.raw`
             <button id="speed-btn" class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
               速度: 1.0x
             </button>
-            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="16" step="0.1" value="1" style="width: 100px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer;">
+            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 100px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer;">
           </div>
           <button id="next-wave-btn" class="bg-accent hover:bg-amber-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
             下一波

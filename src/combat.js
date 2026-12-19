@@ -908,27 +908,31 @@ function pullAlongRoute(m, center, budget) {
 
 function createMagneticEffect(tower) {
   const range=attackRange(tower), damage=shotDamage(tower);
-  const targets=[];
+  const {x,y}=tower.position;
+  let nearest=Infinity, angle=0;
   for (const m of monstersInRange(tower,range)) {
     if (m.health<=0) continue;
-    if (targets.length<6) targets.push({...m.position});
+    const hp=m.health, shield=m.shieldHealth, speed=m.speed, before=m.position;
     if (damage>0) damageMonster(m,damage,false,tower.type);
-    if (m.health<=0 || m.type==='mech') continue;
-    pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
-    m.originalSpeed ??= m.speed;
-    m.isSlowed=true;
-    m.speed=Math.min(m.speed,m.originalSpeed*(tower.skillActive ? .1 : .55));
-    m.slowDuration=Math.max(m.slowDuration || 0,1.6);
+    if (m.health>0 && m.type!=='mech') {
+      pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
+      m.originalSpeed ??= m.speed;
+      m.isSlowed=true;
+      m.speed=Math.min(m.speed,m.originalSpeed*(tower.skillActive ? .1 : .55));
+      m.slowDuration=Math.max(m.slowDuration || 0,1.6);
+    }
+    // 只刷新已有减速的时长时不闪光。一次范围攻击只指向最近的实际受影响目标。
+    if (!(m.health<hp || m.shieldHealth<shield || m.speed<speed ||
+          before.x!==m.position.x || before.y!==m.position.y)) continue;
+    const dx=before.x-x, dy=before.y-y, d2=dx*dx+dy*dy;
+    if (d2<nearest) {
+      nearest=d2;
+      angle=Math.atan2(dy,dx);
+    }
   }
-  if (!targets.length) return;
-  recordShot(tower);
-  const {x,y}=tower.position;
-  let field=gameData.effects.find(e=>e.type==='magnetic-field' && e.x===x && e.y===y);
-  if (!field) {
-    field={type:'magnetic-field',x,y,maxLifetime:.48};
-    gameData.effects.push(field);
-  }
-  Object.assign(field,{targets,range,boost:tower.skillActive,lifetime:field.maxLifetime});
+  if (nearest===Infinity) return;
+  if (gameData.effects.some(e=>e.type==='magnetic-field' && e.x===x && e.y===y)) return;
+  gameData.effects.push({type:'magnetic-field',x,y,angle,boost:tower.skillActive,lifetime:.16,maxLifetime:.16});
 }
 
 // 更新 projectile
@@ -2018,7 +2022,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   if (monster.isInvulnerable && !isTrueDamage) return;
   damage *= vulnerability(monster);
 
-  const showHit = remainingHitVisuals > 0;
+  const showHit = towerType !== 'magnetic' && remainingHitVisuals > 0;
   if (showHit) remainingHitVisuals--;
 
   // 真实伤害：无视护甲和技能

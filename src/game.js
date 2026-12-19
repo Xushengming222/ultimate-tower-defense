@@ -311,7 +311,7 @@ function initEventListeners() {
   const speedSlider = document.getElementById('speed-slider');
   if (speedSlider) {
     speedSlider.addEventListener('input', (e) => {
-      const newSpeed = parseFloat(e.target.value);
+      const newSpeed = Math.min(maxGameSpeed, e.target.valueAsNumber);
       gameData.gameSpeed = newSpeed;
       speedBtn.textContent = `${gameData.gameSpeed}×`;
     });
@@ -4061,10 +4061,6 @@ function createHitEffect(gridX, gridY, towerType) {
     case 'storm':
       effect.type = 'storm_hit';
       effect.color = hexToRgb(towerColor || '#06B6D4');
-      break;
-    case 'magnetic':
-      effect.type = 'magnetic_hit';
-      effect.color = hexToRgb(towerColor || '#8B5CF6');
       break;
     case 'prism':
       effect.type = 'prism_hit';

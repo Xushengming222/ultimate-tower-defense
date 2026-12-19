@@ -862,6 +862,7 @@ video {
   <script>
 const isMobileVersion = document.documentElement.dataset.device === 'mobile';
 const playerUpgradeBase = 1250;
+const maxGameSpeed = 8;
 
 </script>
   
@@ -3466,7 +3467,7 @@ const gameControls = isMobileVersion ? String.raw`
             <button id="speed-btn" class="bg-green-600 hover:bg-green-500 text-white px-2 py-1 rounded-lg btn-3d transition-all text-sm" style="z-index: 152; position: relative; min-width: 60px;">
               1.0x
             </button>
-            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="16" step="0.1" value="1" style="width: 60px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer; z-index: 152; position: relative;">
+            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 60px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer; z-index: 152; position: relative;">
           </div>
           <button id="next-wave-btn" class="bg-accent hover:bg-amber-500 text-white px-3 py-1 rounded-lg btn-3d transition-all text-sm" style="z-index: 151; position: relative; min-width: 60px;">
             下一波
@@ -3543,7 +3544,7 @@ const gameControls = isMobileVersion ? String.raw`
             <button id="speed-btn" class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
               速度: 1.0x
             </button>
-            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="16" step="0.1" value="1" style="width: 100px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer;">
+            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 100px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer;">
           </div>
           <button id="next-wave-btn" class="bg-accent hover:bg-amber-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
             下一波
@@ -5284,7 +5285,7 @@ function initEventListeners() {
   const speedSlider = document.getElementById('speed-slider');
   if (speedSlider) {
     speedSlider.addEventListener('input', (e) => {
-      const newSpeed = parseFloat(e.target.value);
+      const newSpeed = Math.min(maxGameSpeed, e.target.valueAsNumber);
       gameData.gameSpeed = newSpeed;
       speedBtn.textContent = `${gameData.gameSpeed}×`;
     });
@@ -9035,10 +9036,6 @@ function createHitEffect(gridX, gridY, towerType) {
       effect.type = 'storm_hit';
       effect.color = hexToRgb(towerColor || '#06B6D4');
       break;
-    case 'magnetic':
-      effect.type = 'magnetic_hit';
-      effect.color = hexToRgb(towerColor || '#8B5CF6');
-      break;
     case 'prism':
       effect.type = 'prism_hit';
       effect.color = hexToRgb(towerColor || '#A855F7');
@@ -10030,27 +10027,31 @@ function pullAlongRoute(m, center, budget) {
 
 function createMagneticEffect(tower) {
   const range=attackRange(tower), damage=shotDamage(tower);
-  const targets=[];
+  const {x,y}=tower.position;
+  let nearest=Infinity, angle=0;
   for (const m of monstersInRange(tower,range)) {
     if (m.health<=0) continue;
-    if (targets.length<6) targets.push({...m.position});
+    const hp=m.health, shield=m.shieldHealth, speed=m.speed, before=m.position;
     if (damage>0) damageMonster(m,damage,false,tower.type);
-    if (m.health<=0 || m.type==='mech') continue;
-    pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
-    m.originalSpeed ??= m.speed;
-    m.isSlowed=true;
-    m.speed=Math.min(m.speed,m.originalSpeed*(tower.skillActive ? .1 : .55));
-    m.slowDuration=Math.max(m.slowDuration || 0,1.6);
+    if (m.health>0 && m.type!=='mech') {
+      pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
+      m.originalSpeed ??= m.speed;
+      m.isSlowed=true;
+      m.speed=Math.min(m.speed,m.originalSpeed*(tower.skillActive ? .1 : .55));
+      m.slowDuration=Math.max(m.slowDuration || 0,1.6);
+    }
+    // 只刷新已有减速的时长时不闪光。一次范围攻击只指向最近的实际受影响目标。
+    if (!(m.health<hp || m.shieldHealth<shield || m.speed<speed ||
+          before.x!==m.position.x || before.y!==m.position.y)) continue;
+    const dx=before.x-x, dy=before.y-y, d2=dx*dx+dy*dy;
+    if (d2<nearest) {
+      nearest=d2;
+      angle=Math.atan2(dy,dx);
+    }
   }
-  if (!targets.length) return;
-  recordShot(tower);
-  const {x,y}=tower.position;
-  let field=gameData.effects.find(e=>e.type==='magnetic-field' && e.x===x && e.y===y);
-  if (!field) {
-    field={type:'magnetic-field',x,y,maxLifetime:.48};
-    gameData.effects.push(field);
-  }
-  Object.assign(field,{targets,range,boost:tower.skillActive,lifetime:field.maxLifetime});
+  if (nearest===Infinity) return;
+  if (gameData.effects.some(e=>e.type==='magnetic-field' && e.x===x && e.y===y)) return;
+  gameData.effects.push({type:'magnetic-field',x,y,angle,boost:tower.skillActive,lifetime:.16,maxLifetime:.16});
 }
 
 // 更新 projectile
@@ -11140,7 +11141,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   if (monster.isInvulnerable && !isTrueDamage) return;
   damage *= vulnerability(monster);
 
-  const showHit = remainingHitVisuals > 0;
+  const showHit = towerType !== 'magnetic' && remainingHitVisuals > 0;
   if (showHit) remainingHitVisuals--;
 
   // 真实伤害：无视护甲和技能
@@ -12035,7 +12036,7 @@ function drawDischarge(type, shot, progress, x, y) {
   ctx.globalAlpha = fade;
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = 0.055;
-  if (type === 'magnetic' || type === 'repair' || type === 'shockwave') {
+  if (type === 'repair' || type === 'shockwave') {
     ctx.beginPath();
     ctx.arc(0, 0, 0.28 + progress * 0.58, 0, Math.PI * 2);
     ctx.stroke();
@@ -12951,18 +12952,6 @@ function renderEffects() {
         }
         break;
 
-      case 'magnetic_hit':
-        ctx.fillStyle = `rgba(${effect.color}, ${alpha * 0.5})`;
-        ctx.beginPath();
-        ctx.arc(effect.x, effect.y, effect.size * 0.4 * (1 + effect.time * 2), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(${effect.color}, ${alpha * 0.8})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(effect.x, effect.y, effect.size * 0.5 * (1 + effect.time), 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-
       case 'prism_hit':
         ctx.fillStyle = `rgba(${effect.color}, ${alpha * 0.6})`;
         ctx.beginPath();
@@ -13044,33 +13033,22 @@ function renderEffects() {
         break;
 
       case 'magnetic-field': {
+        // 双弧向塔身收拢，半径不随射程增大，也不在怪物上叠加填充色。
         const t=1-effect.lifetime/effect.maxLifetime, cell=gameData.cellSize;
-        const radius=Math.min(effect.range,10)*cell*(1-.9*t);
         ctx.save();
         ctx.translate(gameData.gridOffset.x+(effect.x+.5)*cell,gameData.gridOffset.y+(effect.y+.5)*cell);
-        ctx.strokeStyle=effect.boost?'#ff77da':'#b094ff';
-        ctx.fillStyle='#ecfaff';
-        ctx.globalAlpha=.7*(1-t);
-        ctx.lineWidth=effect.boost?3:1.6;
+        ctx.rotate(effect.angle || 0);
+        ctx.strokeStyle=effect.boost?'#ff99e1':'#ccb1ff';
+        ctx.globalAlpha=.76*(1-t);
+        ctx.lineCap='round';
+        ctx.lineWidth=Math.max(1,cell*.045);
         ctx.beginPath();
-        for (let i=0;i<6;i++) {
-          const a=i*Math.PI/3+t*1.2;
-          ctx.moveTo(radius*Math.cos(a),radius*Math.sin(a));
-          ctx.arc(0,0,radius,a,a+.73);
+        for (const r of [.61,.76]) {
+          const radius=(r-.23*t)*cell;
+          ctx.moveTo(radius*Math.cos(.46),-radius*Math.sin(.46));
+          ctx.arc(0,0,radius,-.46,.46);
         }
         ctx.stroke();
-        for (const p of effect.targets || []) {
-          const x=(p.x-effect.x)*cell,y=(p.y-effect.y)*cell;
-          const cx=x*.5-y*.18,cy=y*.5+x*.18;
-          ctx.beginPath();
-          ctx.moveTo(x,y);
-          ctx.quadraticCurveTo(cx,cy,0,0);
-          ctx.stroke();
-          const u=1-t;
-          ctx.beginPath();
-          ctx.arc(x*u*u+2*t*u*cx,y*u*u+2*t*u*cy,2.6,0,Math.PI*2);
-          ctx.fill();
-        }
         ctx.restore();
         break;
       }

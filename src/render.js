@@ -262,7 +262,7 @@ function drawDischarge(type, shot, progress, x, y) {
   ctx.globalAlpha = fade;
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = 0.055;
-  if (type === 'magnetic' || type === 'repair' || type === 'shockwave') {
+  if (type === 'repair' || type === 'shockwave') {
     ctx.beginPath();
     ctx.arc(0, 0, 0.28 + progress * 0.58, 0, Math.PI * 2);
     ctx.stroke();
@@ -1178,18 +1178,6 @@ function renderEffects() {
         }
         break;
 
-      case 'magnetic_hit':
-        ctx.fillStyle = `rgba(${effect.color}, ${alpha * 0.5})`;
-        ctx.beginPath();
-        ctx.arc(effect.x, effect.y, effect.size * 0.4 * (1 + effect.time * 2), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(${effect.color}, ${alpha * 0.8})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(effect.x, effect.y, effect.size * 0.5 * (1 + effect.time), 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-
       case 'prism_hit':
         ctx.fillStyle = `rgba(${effect.color}, ${alpha * 0.6})`;
         ctx.beginPath();
@@ -1271,33 +1259,22 @@ function renderEffects() {
         break;
 
       case 'magnetic-field': {
+        // 双弧向塔身收拢，半径不随射程增大，也不在怪物上叠加填充色。
         const t=1-effect.lifetime/effect.maxLifetime, cell=gameData.cellSize;
-        const radius=Math.min(effect.range,10)*cell*(1-.9*t);
         ctx.save();
         ctx.translate(gameData.gridOffset.x+(effect.x+.5)*cell,gameData.gridOffset.y+(effect.y+.5)*cell);
-        ctx.strokeStyle=effect.boost?'#ff77da':'#b094ff';
-        ctx.fillStyle='#ecfaff';
-        ctx.globalAlpha=.7*(1-t);
-        ctx.lineWidth=effect.boost?3:1.6;
+        ctx.rotate(effect.angle || 0);
+        ctx.strokeStyle=effect.boost?'#ff99e1':'#ccb1ff';
+        ctx.globalAlpha=.76*(1-t);
+        ctx.lineCap='round';
+        ctx.lineWidth=Math.max(1,cell*.045);
         ctx.beginPath();
-        for (let i=0;i<6;i++) {
-          const a=i*Math.PI/3+t*1.2;
-          ctx.moveTo(radius*Math.cos(a),radius*Math.sin(a));
-          ctx.arc(0,0,radius,a,a+.73);
+        for (const r of [.61,.76]) {
+          const radius=(r-.23*t)*cell;
+          ctx.moveTo(radius*Math.cos(.46),-radius*Math.sin(.46));
+          ctx.arc(0,0,radius,-.46,.46);
         }
         ctx.stroke();
-        for (const p of effect.targets || []) {
-          const x=(p.x-effect.x)*cell,y=(p.y-effect.y)*cell;
-          const cx=x*.5-y*.18,cy=y*.5+x*.18;
-          ctx.beginPath();
-          ctx.moveTo(x,y);
-          ctx.quadraticCurveTo(cx,cy,0,0);
-          ctx.stroke();
-          const u=1-t;
-          ctx.beginPath();
-          ctx.arc(x*u*u+2*t*u*cx,y*u*u+2*t*u*cy,2.6,0,Math.PI*2);
-          ctx.fill();
-        }
         ctx.restore();
         break;
       }

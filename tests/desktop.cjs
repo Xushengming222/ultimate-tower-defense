@@ -28,6 +28,28 @@ const assert=require('node:assert/strict');
         }
         g.currentWave=1;
         const skins=g.towerSkins, initial=skins.currentSkin, hostile=ammoSprite('hostile');
+        // 固定朝向，不绘制等级标签，逐塔比较六档模型与十二款皮肤。
+        const tile=document.createElement('canvas');
+        tile.width=tile.height=64;
+        const art=tile.getContext('2d');
+        for(const {id} of g.towerTypes) {
+          const seen=new Set();
+          for(const skin of Object.keys(skins.availableSkins)) {
+            const draw=level=>{
+              art.clearRect(0,0,64,64);
+              unitArt.drawTower(art,id,32,32,55,0,0,level,skin);
+              return tile.toDataURL();
+            };
+            for(const level of [1,10,20,30,40,50]) {
+              const pixels=draw(level);
+              check(!seen.has(pixels),'duplicate '+id+' '+skin+' '+level);
+              seen.add(pixels);
+              if(level<50 && skin==='default') {
+                check(draw(level===1?9:level+9)===pixels,'tier boundary '+id);
+              }
+            }
+          }
+        }
         const bodies=new Set(),trails=new Set();
         for(const [skin,meta] of Object.entries(skins.availableSkins)) {
           skins.currentSkin=skin;

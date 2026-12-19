@@ -11162,8 +11162,11 @@ const unitArt = (() => {
       chassis(pen);
       if (!isMobileVersion && skin!=='default') skinFrame(pen,skin);
     } else if (kind==='head') {
-      turret(pen,type);
-      if (tier) equipment(pen,tier);
+      c.save();
+      turret(pen,type,tier);
+      c.restore();
+      if (tier) equipment(pen,type,tier);
+      if (!isMobileVersion && skin!=='default') fittings(pen,type,skin);
     }
     else enemy(pen,type);
     canvas.addEventListener('contextlost', () => cache.delete(key));
@@ -11254,26 +11257,248 @@ const unitArt = (() => {
     });
   }
 
-  function equipment(p,tier) {
-    const {c,path,line,metal,dark,paint,glow}=p;
-    const side=()=>{
-      if(tier>=1) path('M-17 -16L-8 -25H7L14 -17L4 -14Z',metal);
-      if(tier>=2) path('M-20 -15L-27 -30L-4 -21L-10 -13Z',paint);
-      if(tier>=3) {
-        path('M-2 -23H19L25 -17L14 -12H-2Z',dark);
-        line('M4 -18H18',white,3);
+  // 每种炮头有自己的挂点，皮肤组件跟随炮头一起旋转。
+  const mounts = {
+    energy:[16,12,0], rapid:[-14,16,Math.PI], ice:[3,16,-.65],
+    pierce:[14,12,-.18], laser:[19,11,.3], rocket:[-17,12,Math.PI],
+    electro:[16,12,.4], titan:[-7,19,0], sniper:[-17,11,Math.PI],
+    'anti-air':[17,15,-.25], flame:[12,14,-.45], howitzer:[10,18,0],
+    repair:[0,22,-Math.PI/2], storm:[-18,9,Math.PI], magnetic:[21,8,0],
+    prism:[-12,15,-2.3], poison:[-16,12,Math.PI], shockwave:[-18,10,2.8]
+  };
+  function fittings(p,type,skin) {
+    const {c,path,line,disk,paint,metal,dark}=p;
+    const [x,y,angle]=mounts[type];
+    for(const s of [-1,1]) {
+      c.save();c.scale(1,s);c.translate(x,-y);c.rotate(angle);
+      c.scale(.79,.79);
+      switch(skin) {
+        case 'gold':
+          path('M-7 4L-9 -6L-3 -3L1 -10L4 -3L11 -5L6 4Z','#ffc442');
+          disk(1,0,2,white,null);break;
+        case 'neon':
+          line('M-8 -6H3L10 0L3 5H-8',ink,7);
+          line('M-8 -6H3L10 0L3 5H-8','#43fcff',3);
+          line('M-7 0H3','#ff63de',3);break;
+        case 'crystal':
+          path('M-9 1L-2 -8L14 -2L0 5Z',paint);
+          path('M-8 1L-2 -7L13 -2Z',white,null);break;
+        case 'shadow':
+          path('M-9 3Q-3 -12 14 -7Q4 -6 0 5Z','#281746','#b589ff',2);break;
+        case 'rainbow':
+          for(let i=0;i<3;i++){line('M-4 -6L1 0L-4 6', ['#ff6089','#ffdd44','#41ffda'][i],3);c.translate(5,0)}
+          break;
+        case 'cyber':
+          path('M-8 -5H6L10 0L6 5H-8Z',dark);
+          line('M-6 0H2V-4M5 0H10','#67ff84',2);disk(2,-4,2,white,null);break;
+        case 'dragon':
+          path('M-9 3L-11 -9L-4 -4L-2 -11L12 0L-2 5Z',paint);
+          line('M-3 -1L5 0','#ffda75',3);break;
+        case 'phoenix':
+          path('M9 3Q-7 6 -13 -10L-2 -4L-4 -10Z','#ff782f');
+          line('M-6 -3L5 2','#fff4a1',2);break;
+        case 'galaxy':
+          disk(0,0,6,'#9562ff');line('M-10 4L10 -4','#e2d9ff',2.5);disk(-1,-2,2,white,null);break;
+        case 'mech':
+          path('M-10 -5H6L10 -1V5H-10Z',metal);
+          line('M-5 -3V3M0 -3V3M5 -2V3',ink,2.5);break;
+        case 'elemental':
+          path('M-8 1Q-2 -11 12 -4Q3 -3 0 5Z',s===1?'#ff8e37':'#46fbd9');
+          line('M-4 1L3 -3',white,2);break;
       }
-      if(tier>=4) {
-        path('M-13 -23L-6 -32H11L18 -24L5 -21Z','#eead46');
-        glow(2,-26,3);
+      c.restore();
+    }
+  }
+
+  // 各塔的武器结构随十级档位变化，不影响实际弹数、射程或碰撞。
+  function equipment(p,type,t) {
+    const {c,path,line,disk,metal,dark,paint,color,bright,glow}=p;
+    function pair(fn) {
+      for(const s of [1,-1]){c.save();c.scale(1,s);fn();c.restore()}
+    }
+    function radial(n,x,fn) {
+      c.save();c.translate(x,0);
+      for(let i=0;i<n;i++){fn();c.rotate(2*Math.PI/n)}
+      c.restore();
+    }
+    function rail(d,w,fill=metal) {line(d,ink,w+3);line(d,fill,w)}
+    const hot=t===5?'#ffe58c':bright;
+    switch(type) {
+      case 'energy':
+        disk(-3,0,10+t,ink,hot,2);
+        radial(t+2,-3,()=>{path('M-6 -14L-4 -23H4L6 -14Z',paint);line('M-2 -19H2',white,2)});
+        glow(-3,0,6+t);
+        if(t>=3)rail('M14 0H31',8,hot);
+        if(t===5)disk(-3,0,5,white,null);
+        break;
+      case 'rapid':
+        pair(()=>{
+          rail('M-15 -15H6',5,paint);
+          for(let i=0;i<t;i++)line('M'+(-13+i*5)+' -13v-7',hot,3);
+          if(t>=2)rail('M10 -12H32',5);
+          if(t>=4)rail('M7 -20H26',5,paint);
+        });
+        if(t>=3)rail('M18 -13V13',4,dark);
+        if(t===5)rail('M28 -20V20',4,hot);
+        break;
+      case 'ice':
+        radial(4+t,-3,()=>{
+          path('M-5 -12L0 -'+(20+t*2)+'L5 -12Z',paint);
+          line('M0 -14V-'+(17+t*2),'#c5ffff',2);
+        });
+        if(t>=3)disk(-3,0,10,'#70dafa',white);
+        radial(6,-3,()=>line('M0 0V-10M-4 -6L0 -9L4 -6',white,2));
+        break;
+      case 'pierce':
+        pair(()=>{
+          path('M-17 -9L-23 -'+(16+2*t)+'L'+(6+t*5)+' -9L4 -7Z',paint);
+          line('M-15 -14L'+(4+5*t)+' -9',hot,3);
+          if(t>=3)path('M-26 -6L-16 -12L-10 -7L-19 -3Z',metal);
+          if(t===5)line('M-18 -21L-7 -17',white,3);
+        });
+        if(t>=2)rail('M-12 0H32',t>=4?5:3,white);
+        break;
+      case 'laser':
+        pair(()=>{
+          rail('M-13 -14L4 -19L23 -10',4,paint);
+          if(t>=2)disk(4,-19,5,hot);
+          if(t>=4)rail('M13 -13L29 -7',4,hot);
+        });
+        for(let i=0;i<Math.ceil(t/2);i++) {
+          c.save();c.translate(13+i*9,0);c.scale(.46,1);
+          disk(0,0,10-i,ink,hot,4);c.restore();
+        }
+        line('M4 0H35',white,t===5?5:3);
+        break;
+      case 'rocket': {
+        const n=t+3, pitch= t<3?9:7;
+        const edge=n*pitch/2;
+        path('M-23 -'+edge+'H14V'+edge+'H-23Z',dark);
+        for(let i=0;i<n;i++){
+          c.save();c.translate(0,(i-(n-1)/2)*pitch);c.scale(1,pitch/10);
+          path('M-19 -4H15L22 0L15 4H-19Z',metal,ink,1.6);
+          path('M12 -5H20L30 0L20 5H12Z',i%2?color:hot,ink,1.6);
+          line('M-7 -1H8',white,1.7);c.restore();
+        }
+        rail('M-12 -'+edge+'V'+edge,6,paint);
+        if(t>=3)rail('M-20 -'+(edge-3)+'V'+(edge-3),4,hot);
+        break;
       }
-      if(tier>=5) {
-        path('M-27 -8L-34 -27L-17 -16L-22 -7Z','#fff1ae');
-        path('M15 -14L32 -26L27 -10L19 -7Z','#f6b742');
-        line('M21 -13L28 -19',white,2);
-      }
-    };
-    side(); c.save(); c.scale(1,-1); side(); c.restore();
+      case 'electro':
+        pair(()=>{
+          rail('M-12 -16L9 -19L28 -9',5,metal);
+          for(let i=0;i<t;i++)disk(-12+i*5,-17,3.5,hot,ink,1);
+          if(t>=3)disk(27,-10,5,hot);
+          if(t===5)line('M8 -21L16 -29L18 -20L29 -23L24 -13',hot,3);
+        });
+        if(t>=2)line('M27 -10L22 0L30 -2L26 10',white,3);
+        break;
+      case 'titan':
+        pair(()=>{
+          path('M-21 -11V-21L-13 -25H7L17 -16L11 -11Z',metal);
+          for(let i=0;i<t;i++)line('M'+(-16+5*i)+' -16l3 -5',ink,3);
+          if(t>=3)rail('M14 -12H27',5,paint);
+        });
+        if(t>=2)path('M20 -10L34 -14V14L20 10Z',paint);
+        if(t>=4)rail('M28 -11V11',5,hot);
+        if(t===5)rail('M-19 -12V12',7,hot);
+        break;
+      case 'sniper':
+        rail('M-21 -8L-28 0L-21 8',5,metal);
+        if(t>=2){
+          rail('M-17 -13H5',7,dark);
+          disk(6,-13,6,'#ff514c');disk(7,-15,2,white,null);
+        }
+        if(t>=3)pair(()=>rail('M11 -5L22 -17',4,metal));
+        if(t>=4)rail('M24 0H35',8,paint);
+        if(t===5){line('M14 0H37',hot,3);rail('M-11 13H6',5,hot)}
+        break;
+      case 'anti-air':
+        pair(()=>{
+          rail('M-8 -17H9L23 -12',5,paint);
+          if(t>=2)rail('M12 -18H30',4);
+          if(t>=4)path('M-9 -19Q0 -34 10 -19Z',hot);
+        });
+        if(t>=3){disk(-3,0,13,ink,hot,3);line('M-3 -16V16M-19 0H13',white,2)}
+        if(t===5){disk(-3,0,6,'#ff5544');line('M20 -20V20',hot,4)}
+        break;
+      case 'flame':
+        pair(()=>{
+          rail('M-14 -16H3',7,paint);
+          if(t>=2)line('M-18 -17H-8M-5 -17H5','#ffde73',3);
+          if(t>=3)rail('M5 -17Q16 -19 20 -6',4,'#fa6625');
+          if(t===5)path('M17 -12L33 -23L29 -13L34 -8Z',hot);
+        });
+        if(t>=4)path('M17 -7L32 -15V15L17 7Z',dark,hot,3);
+        break;
+      case 'howitzer':
+        radial(4,-3,()=>{
+          path('M-8 -14L-12 -22L-6 -'+(22+t)+'H6L12 -22L8 -14Z',t>=3?metal:paint);
+          if(t>=2)line('M-5 -20H5',t>=4?hot:ink,4);
+          if(t>=4)disk(0,-24,3,'#ff643d');
+        });
+        if(t>=3)disk(-3,0,13,null,hot,3);
+        if(t===5)radial(4,-3,()=>path('M11 -13L15 -25L23 -16Z',hot));
+        break;
+      case 'repair':
+        for(let i=0;i<(t>=3?2:1);i++){
+          c.save();if(i)c.scale(-1,1);
+          rail('M-12 14L-24 7L-26 -10',8,metal);
+          disk(-24,7,6,paint);disk(-24,7,2.5,white,null);
+          if(t>=2)rail('M-32 -19L-26 -10L-17 -18',5,hot);
+          if(t>=4){rail('M-17 13L-10 24H0',7,metal);glow(-9,23,4)}
+          c.restore();
+        }
+        if(t===5){path('M-12 -17L-16 -28L-5 -23L0 -31L5 -23L16 -28L12 -17Z',hot);glow(0,-22,3)}
+        break;
+      case 'storm':
+        radial(3+t,-5,()=>{
+          path('M-3 -10Q-22 -23 1 -26Q-9 -19 5 -10Z',paint);
+          line('M-2 -13Q-10 -20 -3 -23',hot,2);
+        });
+        if(t>=3)disk(-5,0,11,dark,hot,3);
+        glow(-5,0,t>=4?8:5);
+        if(t===5)line('M18 -18Q35 0 18 18',white,4);
+        break;
+      case 'magnetic':
+        p.mirror(()=>{
+          for(let i=0;i<Math.min(t,4);i++){
+            c.save();c.translate(14,8-i*6);
+            rail('M-7 0L8 -2',3,hot);c.restore();
+          }
+          if(t>=3)path('M7 -14V-23H21V-14Z',metal);
+          if(t===5){path('M8 -21L3 -29H22L24 -20Z',paint);glow(14,-24,4)}
+        });
+        if(t>=2)glow(0,-6,6);
+        break;
+      case 'prism':
+        radial(t+2,-3,()=>{
+          path('M-7 -16L0 -28L7 -16L0 -13Z',paint);
+          path('M-6 -16L0 -26V-14Z',white,null);
+        });
+        if(t>=3)line('M-12 9L-3 -13L10 9Z',hot,3);
+        if(t===5)glow(-2,1,5);
+        break;
+      case 'poison':
+        radial(2+t,-3,()=>{
+          disk(0,-19,7,metal);
+          disk(0,-19,5,color,ink,1);
+          disk(-1,-21,2,white,null);
+        });
+        if(t>=3)rail('M22 -7V7',5,paint);
+        if(t===5)pair(()=>rail('M15 -9L29 -14',4,hot));
+        break;
+      case 'shockwave':
+        for(let i=0;i<t;i++){
+          c.save();c.translate(-5,0);c.rotate((i-(t-1)/2)*.58);
+          path('M-13 -3L-26 -7V7L-13 3Z',paint);
+          line('M-22 -4V4',white,3);c.restore();
+        }
+        if(t>=2)disk(-5,0,12,null,hot,3);
+        if(t>=4)line('M17 -23Q46 0 17 23',hot,4);
+        if(t===5)glow(-5,0,10);
+        break;
+    }
   }
 
   function chassis({c,path,disk,line,dark,color}) {
@@ -11288,7 +11513,7 @@ const unitArt = (() => {
     }
   }
 
-  function turret(p,type) {
+  function turret(p,type,tier) {
     const {c,path,line,disk,glow,paint,metal,dark,color,bright}=p;
     function barrel(y,end,width) {
       c.save(); c.translate(0,y); c.scale((end-4)/30,width/12);
@@ -11349,7 +11574,7 @@ const unitArt = (() => {
         } else line('M-10 -5H2L7 0L2 5H-10',bright,4);
         break;
       case 'sniper':
-        barrel(0,38,8); hull();
+        barrel(0,isMobileVersion?38:27+2*tier,8); hull();
         path('M-22 -6H8L16 0L8 6H-22Z',metal);
         line('M-15 0H9',ink,4); line('M-10 0H9','#ff685d',2);
         disk(-7,-10,5,'#ff584f'); disk(-8,-11,2,white,null);

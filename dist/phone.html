@@ -1663,6 +1663,12 @@ canvas {
   background:linear-gradient(90deg,#d54d62,#ff9b75);transition:transform .1s linear}
 @media(max-width:940px){.boss-row{font-size:10px;flex-wrap:wrap;padding:3px 6px 6px}}
 .tower-option p.voucher-price {color:#ffda89!important;background:#432f1c;border-radius:5px;font-weight:bold;padding:3px 5px}
+#combo-badge {position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:18;
+  padding:3px 12px;background:#1a2639ed;color:#ffd28a;border:1px solid #85683e;
+  border-radius:20px;font:700 13px/1.45 system-ui;pointer-events:none;white-space:nowrap}
+#combo-badge[hidden],body:has(.wave-notification.show,#mobile-cancel:not([hidden]),#pause-tools:not([hidden])) #combo-badge {display:none}
+[data-device=desktop] #combo-badge {bottom:75px}
+body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px}
 #award-toast {position:fixed;right:16px;bottom:76px;z-index:1300;pointer-events:none;
   background:#101f32f5;border:1px solid #40516a;border-left:3px solid #e3b562;border-radius:10px;
   padding:10px 15px;max-width:min(300px,85vw);box-shadow:0 4px 18px #0003;text-align:left}
@@ -2759,6 +2765,28 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 .ability button:hover:not(:disabled) {filter:brightness(1.12)}
 .ability button:active:not(:disabled) {transform:scale(.97)}
 .level-limit {opacity:.55;pointer-events:none}
+#game-screen .info-item:has(#wave-status) {cursor:pointer}
+#wave-status::after {content:' ⓘ';font-size:11px;color:#91b7d2}
+#pause-tools {overscroll-behavior:contain;scrollbar-width:thin}
+#pause-tools:has(#battle-intel[open]) {width:min(360px,95vw);max-height:65dvh}
+#pause-tools details+details {border-top:1px solid #304861;margin-top:6px}
+#pause-tools summary {padding:3px 0}
+#battle-intel section {font-size:13px;font-variant-numeric:tabular-nums}
+#battle-intel section>div {display:grid;grid-template-columns:1.35fr repeat(2,1fr);align-items:center;gap:4px;padding:4px 6px}
+#battle-intel section span:not(:first-child) {text-align:right}
+#battle-intel .intel-head {font-size:12px;background:#0b192d;color:#a5bfd6;border-radius:5px;margin:6px 0 2px}
+#battle-intel .intel-total {color:#78e1d3;font-weight:700}
+#battle-intel .intel-enemy:nth-child(odd) {background:#ffffff05}
+#battle-intel .intel-route {color:#b9dcff}
+#battle-intel .intel-map {display:block;width:min(100%,29dvh);height:auto;aspect-ratio:3/2;margin:7px auto;border-radius:8px}
+#battle-intel .intel-legend {font-size:11px;text-align:center;color:#bdd2e7}
+#battle-intel .intel-route[role=button] {cursor:pointer;min-height:36px;border-radius:6px}
+#battle-intel .intel-route[role=button]:hover {background:#1a3550}
+#battle-intel .intel-route[aria-pressed=true] {background:#164746;color:#aaf8e7;box-shadow:inset 3px 0 #63ddce}
+#battle-intel .intel-warning,#battle-intel .intel-danger {color:#ffbd87;font-weight:600}
+#battle-intel .intel-buffs {color:#d1c2ff}
+#battle-intel section span:only-child {grid-column:1/-1}
+@media(max-height:500px){#pause-tools:has(#battle-intel[open]){max-height:82dvh;bottom:6dvh}}
 #pause-tools,#session-notice {
   position:fixed;left:50%;transform:translateX(-50%);z-index:200000;
   color:#eff7ff;background:#13253b;border:1px solid #426689;
@@ -2863,6 +2891,24 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
   .home-console h1 {font-size:40px;margin:4px 0 14px}
   #menu-screen .menu-button,#menu-screen :is(#start-game,#resume-game) {height:36px;font-size:15px}
 }
+.combat-filter {
+  display:flex;gap:3px;position:sticky;top:-9px;grid-column:1/-1;
+  z-index:12;background:#0e1b30;flex:none;padding:5px 0 7px;box-shadow:0 4px 6px #07101d55;
+}
+.combat-filter button {
+  flex:1;border:1px solid #314861;color:#bfd5f0;background:#162a43;
+  font-size:12px;min-height:34px;padding:2px 0;border-radius:7px;font-weight:600;white-space:nowrap;
+}
+.combat-filter button:hover {background:#244367}
+.combat-filter button[aria-pressed=true] {border-color:#4eafab;background:#183e49;color:#87efde}
+.combat-filter #auto-all {flex:1.4;color:#ffda94}
+.combat-filter #auto-all[aria-pressed=true] {color:#91efdd}
+#game-screen .combat-filter button[hidden],#game-screen .tower-option[hidden],
+#game-screen .skill-option[hidden],#game-screen .filter-empty[hidden] {display:none!important}
+.filter-empty {font-size:13px;color:#9fbad5;padding:20px 8px;text-align:center;grid-column:1/-1}
+.mobile-panel .combat-filter {top:53px;background:#0b192c;gap:6px;padding:5px 0 9px}
+.mobile-panel .combat-filter button {min-height:40px;font-size:14px}
+
 /* 战况与控制 */
 #game-screen .game-info {background:#101e33 !important;border-bottom:1px solid #273d56;padding:0 14px !important;gap:12px}
 #game-screen .info-items {flex:1;min-width:0;gap:8px !important;justify-content:space-between;align-items:center;max-width:1040px}
@@ -2942,7 +2988,7 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
   #point-panel progress { grid-area:2/1/3/3; height:6px }
   #upgrade-regen { font-size:12px; padding:7px 4px }
 }
-body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #player-skills:not(.hidden),.mobile-panel:not(.hidden)) #pause-tools { display:none !important }
+body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #player-skills:not(.hidden),.mobile-panel:not(.hidden),#mobile-cancel:not([hidden])) #pause-tools { display:none !important }
 #ability-tip {
   position:fixed; z-index:210000; width:min(244px,92vw); box-sizing:border-box;
   pointer-events:none; color:#e3efff; background:#101e34; padding:11px 14px;
@@ -2992,6 +3038,8 @@ body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #
 }
 /* 电脑版边栏收起后宽度归零，折叠按钮保留在画布边缘。 */
 html[data-device="desktop"] .game-content {overflow:hidden}
+html[data-device="desktop"] #game-screen .map-container {min-width:0;min-height:0}
+html[data-device="desktop"] #game-canvas {flex:none}
 #skill-selection-container,#tower-selection-container {flex:none;min-width:0;transition:width .2s ease!important}
 #skill-selection-container.skill-selection-collapsed,#tower-selection-container.tower-selection-collapsed {width:0!important}
 .skill-selection-collapsed #skill-selection,.tower-selection-collapsed #tower-selection {display:none!important}
@@ -4594,7 +4642,7 @@ const gameData = {
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退，改为减速20%持续0.1秒' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
-    { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
+    { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒5秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
     { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' }
   ],
 
@@ -5066,7 +5114,7 @@ const baseTowerHealth = 2000;
     prism:'最多折射2次，每次伤害降低40%，折射距离最多2格',
     shockwave:'半径0.8格内最多眩晕3个目标0.75秒，Boss时间为1/4，机械士兵免疫'
   };
-  const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮依次发射5枚火箭弹',
+  const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮同时发射5枚火箭弹',
     magnetic:'10秒内减速提升至45%，牵引距离提升至1.6格',prism:'10秒内最多折射4次，伤害提升50%',
     poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标',flame:'10秒内灼烧0.75格内最多3个目标'};
   for (const t of gameData.towerTypes) if (info[t.id]) t.special=info[t.id];
@@ -5127,9 +5175,12 @@ function monsterStats(base, wave, difficulty) {
   // 普通波同时增加人数与单体血量；20 波后改为较缓的独立曲线。
   const early = Math.min(n, 19);
   const pressure = Math.max(0, wave - 70);
-  // 只在桌面无尽模式逐渐拉开难度，标准战役沿用原曲线。
+  // 无尽模式逐渐拉开难度，标准战役沿用原曲线。
   const tuning = gameData.waveSettings.endlessMode && endlessTuning[gameData.difficulty];
-  const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2 : 1;
+  // 简单模式满级阵容的余量较大，300 波以后逐渐提高压力，不改变前期或其他难度。
+  const lateEasy=tuning===endlessTuning.easy ? Math.max(0,wave-300)/200 : 0;
+  const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2
+    + .78*lateEasy*lateEasy : 1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :
     1 + 0.10 * early + 0.009 * early * early + late * (0.23 + 0.00065 * late)
     + 0.0009 * pressure * pressure;
@@ -5602,6 +5653,7 @@ function initEventListeners() {
     nextWaveBtn.addEventListener('click', () => {
       if (!gameData.isGameOver) {
         startNextWave();
+        if(gameData.isPaused)showBattleIntel();
         soundManager.playSound('buttonClickSound');
       }
     });
@@ -5626,7 +5678,7 @@ function initEventListeners() {
       pauseBtn.className = gameData.isPaused ?
         'bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg btn-3d transition-all' :
         'bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg btn-3d transition-all';
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, gameData.isPaused ? '游戏暂停' : '游戏继续', '#F59E0B', 2);
+      gameData.lastTime=0;
       soundManager.playSound('buttonClickSound');
     });
   }
@@ -5924,8 +5976,33 @@ const buildingSkillKeyMap = {
 document.addEventListener('keydown', (event) => {
   if (gameData.gameState !== 'game') return;
 
-  if (event.target.matches?.('input,textarea')) return;
+  if (event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+      event.target.matches?.('input,textarea,select,[contenteditable=true]') || document.querySelector('dialog[open]')) return;
   const key = event.key.toLowerCase();
+  if(key==='escape'){
+    if(!towerInfoScreen.classList.contains('hidden'))document.getElementById('close-tower-info').click();
+    else if(selectingTarget() || gameData.selectedTower){
+      handleCanvasRightClick(event);
+      if(isMobileVersion)syncMobileChoice();
+    } else if(isMobileVersion)toggleMobilePanel();
+    else document.getElementById('player-skills').classList.add('hidden');
+    return;
+  }
+  if(key===' ' || key==='p'){
+    if(key===' ' && event.target.matches?.('summary,[role=button],button:focus-visible') && event.target!==pauseBtn)return;
+    event.preventDefault();
+    pauseBtn.click();
+    return;
+  }
+  if(!towerInfoScreen.classList.contains('hidden'))return;
+  if(key==='i'){openBattleIntel();return}
+  if(['1','2','4','8'].includes(key)){
+    const slider=document.getElementById('speed-slider');
+    slider.value=key;
+    slider.dispatchEvent(new Event('input'));
+    slider.dispatchEvent(new Event('change'));
+    return;
+  }
 
   if (buildingSkillKeyMap[key]) {
     activateSkill(buildingSkillKeyMap[key]);
@@ -6041,6 +6118,7 @@ function changeGameState(state) {
       if (state === 'victory' || state === 'game-over') clearSession();
       else saveSession();
       document.getElementById('pause-tools').hidden = true;
+      document.getElementById('battle-intel').open=false;
     }
     gameData.gameState = state;
 
@@ -6124,7 +6202,8 @@ function changeGameState(state) {
         break;
       case 'game':
         gameScreen.classList.remove('hidden');
-        if(isMobileVersion){toggleMobilePanel();syncMobileChoice();resizeCanvas()}
+        if(isMobileVersion){toggleMobilePanel();syncMobileChoice()}
+        resizeCanvas();
         const playerSkillsContainer = document.getElementById('player-skills-container');
         if (playerSkillsContainer) {
           playerSkillsContainer.classList.remove('hidden');
@@ -6601,6 +6680,7 @@ function usePlayerSkill(skillId) {
   executePlayerSkill(skill);
   refreshEnergy();
   if (['sky','wind','earth','ice'].includes(skillId)) {
+    clearBuildChoice();
     if (isMobileVersion) toggleMobilePanel();
     else document.getElementById('player-skills').classList.add('hidden');
   }
@@ -6830,6 +6910,7 @@ function startGame(difficulty) {
 // 重置游戏
 function resetGame() {
   resetWaveQueues();
+  comboDirty=true;
   pauseStarted = 0;
   gameData.pendingActions = [];
   gameData.shieldMonsters = [];
@@ -6927,16 +7008,14 @@ function resetGame() {
 }
 
 // 连杀奖励系统（已取消）
-function handleKillStreak(monster) {
+function handleKillStreak(monster,defer=false) {
   gameData.killStreak++;
   gameData.killStreakTimer = 3; // 3秒内击杀下一个怪物算连杀
 
   gameData.currentGameKills++;
-  updateAchievementKills(monster);
+  updateAchievementKills(monster,defer);
 
-  if (gameData.killStreak >= 3) {
-    showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${gameData.killStreak}连杀!`, '#F59E0B', 2);
-  }
+  if (gameData.killStreak>=3 && gameData.displaySettings.showFloatingText)comboDirty=true;
 }
 
 function updateKillStreak(deltaTime) {
@@ -7283,14 +7362,14 @@ function reduceHealth(monster,amount) {
   gameData.gameStats.totalDamage+=actual;
   gameData.achievements.totalDamage+=actual;
 }
-function updateAchievementKills(monster) {
+function updateAchievementKills(monster,defer=false) {
   const a=gameData.achievements, p=progress(), wave=monster.spawnWave??gameData.currentWave;
   a.totalKills++;
   if(monster.type===gameData.waveSettings.bossMonster)a.bossKills++;
   a.maxCombo=Math.max(a.maxCombo,gameData.killStreak);
   p.kills[wave]=(p.kills[wave]||0)+1;
   a.maxWaveKills=Math.max(a.maxWaveKills,p.kills[wave]);
-  if(batchingFrame)awardsDirty=true;else checkAchievements();
+  if(!defer){if(batchingFrame)awardsDirty=true;else checkAchievements()}
 }
 
 function updateAchievementCompletion(noDamage) {
@@ -7345,6 +7424,79 @@ function generatePath() {
 function layerLabel(type) {
   return type==='anti-air'?'仅对空':type==='repair'?'支援':airTowers.has(type)?'空地':'仅对地';
 }
+// 面板只切换已有卡片的可见性，保留自动开关、等级、快捷键和礼盒额度。
+function buildFilters(panel,skills=false){
+  const bar=document.createElement('nav');
+  bar.className='combat-filter';
+  bar.setAttribute('aria-label',skills?'建筑技能筛选':'建筑筛选');
+  panel.dataset.filter='all';
+  const choices=skills?[['all','全部'],['built','已建']]:
+    [['all','全部'],['ground','对地'],['air','对空'],['control','控制'],['gift','免费']];
+  for(const [key,label] of choices){
+    const button=document.createElement('button');
+    button.dataset.filter=key;
+    button.textContent=label;
+    button.onclick=()=>{
+      hideAbilityTip();
+      panel.dataset.filter=key;
+      refreshFilters(panel);
+      (panel.closest('.mobile-panel')||panel).scrollTop=0;
+    };
+    bar.append(button);
+  }
+  if(skills){
+    const button=document.createElement('button');
+    button.id='auto-all';
+    button.title='切换本局所有建筑技能的自动释放，包括之后建造的建筑';
+    button.onclick=()=>{
+      const enable=!gameData.skills.every(s=>s.auto);
+      for(const s of gameData.skills)s.auto=enable;
+      for(const toggle of panel.querySelectorAll('.skill-auto')){
+        toggle.setAttribute('aria-pressed',String(enable));
+        toggle.textContent=enable?'自动 开':'自动 关';
+      }
+      refreshFilters(panel);
+      sessionNotice('全部建筑技能已'+(enable?'开启':'关闭')+'自动释放');
+    };
+    bar.append(button);
+  }
+  panel.prepend(bar);
+  const empty=document.createElement('p');
+  empty.className='filter-empty';
+  empty.textContent='建造后，对应技能会显示在这里';
+  empty.hidden=true;
+  panel.append(empty);
+  refreshFilters(panel);
+}
+const controlTowers=new Set(['ice','storm','shockwave','magnetic']);
+function refreshFilters(panel,built){
+  const skills=panel.id==='skill-selection';
+  if(!panel.querySelector('.combat-filter'))return;
+  if(skills){
+    built??=new Set(gameData.towers.filter(t=>t.health>0).map(t=>t.type));
+    const all=panel.querySelector('#auto-all'),enabled=gameData.skills.every(s=>s.auto);
+    all.setAttribute('aria-pressed',String(enabled));
+    all.textContent=enabled?'关闭自动':'全自动';
+  }else{
+    const gift=panel.querySelector('[data-filter="gift"]');
+    gift.hidden=!gameData.vouchers?.length;
+    if(gift.hidden && panel.dataset.filter==='gift')panel.dataset.filter='all';
+  }
+  const mode=panel.dataset.filter;
+  for(const button of panel.querySelectorAll('.combat-filter [data-filter]'))
+    button.setAttribute('aria-pressed',String(mode===button.dataset.filter));
+  let visible=0;
+  for(const card of panel.querySelectorAll(skills?'.skill-option':'.tower-option')){
+    const id=card.dataset.id;
+    const show=mode==='all' || (mode==='built' && built.has(id)) ||
+      (mode==='air' && airTowers.has(id)) || (mode==='ground' && !['anti-air','repair'].includes(id)) ||
+      (mode==='control' && controlTowers.has(id)) || (mode==='gift' && bestVoucher(id));
+    card.hidden=!show;
+    if(show)visible++;
+  }
+  panel.querySelector('.filter-empty').hidden=visible!==0;
+}
+
 function generateTowerSelection() {
   // 清空炮塔选择界面
   towerSelection.innerHTML = '';
@@ -7378,6 +7530,7 @@ function generateTowerSelection() {
 
     towerSelection.appendChild(towerOption);
   });
+  buildFilters(towerSelection);
   if(gameData.vouchers?.length)updateVoucherLabels();
   if(isMobileVersion)refreshQuickBuild(true);
 }
@@ -7437,7 +7590,7 @@ function generateSkillSelection() {
       toggle.setAttribute('aria-pressed',String(!!skill.auto));
       toggle.textContent=skill.auto?'自动 开':'自动 关';
     };
-    toggle.onclick=()=>{skill.auto=!skill.auto; sync()};
+    toggle.onclick=()=>{skill.auto=!skill.auto;sync();refreshFilters(skillSelection)};
     sync();
     actions.append(skillOption.querySelector('.skill-activate-button'),toggle);
     skillOption.append(actions);
@@ -7452,6 +7605,8 @@ function generateSkillSelection() {
 
     skillSelection.appendChild(skillOption);
   });
+  buildFilters(skillSelection,true);
+  updateSkillSelection();
 }
 
 // 升级建筑技能
@@ -7499,7 +7654,7 @@ function autoCastSkills(tower) {
 function activateSkill(skillId) {
   // 检查技能是否在冷却中
   if (gameData.skillCooldowns[skillId] && gameData.skillCooldowns[skillId] > 0) {
-    showFloatingText(gameData.gridSize.width / 2, 50, '技能冷却中！', '#EF4444', 2);
+    sessionNotice('技能冷却中 · 剩余 '+Math.ceil(gameData.skillCooldowns[skillId])+' 秒');
     return;
   }
 
@@ -7507,6 +7662,14 @@ function activateSkill(skillId) {
   const skill = gameData.skills.find(s => s.id === skillId);
   if (!skill) return;
 
+  if (!gameData.towers.some(t=>t.type===skillId && t.health>0 && !t.isFrozen)) {
+    sessionNotice('没有可用的'+(gameData.towerTypes.find(t=>t.id===skillId)?.name||'建筑'));
+    return;
+  }
+  if (skillId==='rocket' && !gameData.monsters.some(m=>m.health>0 && !m.isGhostInvisible)) {
+    sessionNotice('没有可锁定的目标，齐射已保留');
+    return;
+  }
   if (skillId==='howitzer' && !gameData.towers.some(t=>t.type==='howitzer' && t.cooldown>0)) {
     sessionNotice('没有正在冷却的核弹发射井');
     return;
@@ -7522,8 +7685,10 @@ function activateSkill(skillId) {
   updateSkillSelection();
 
   // 显示技能激活提示
-  showFloatingText(gameData.gridSize.width / 2, 50, `${skill.name}已激活！`, '#EF4444', 2);
-  soundManager.playSound('alertSound');
+  if(!skill.auto){
+    sessionNotice(skill.name+' · 已激活');
+    soundManager.playSound('alertSound');
+  }
 }
 
 // 激活技能效果
@@ -7578,9 +7743,10 @@ function activateSkillEffect(skillId) {
       break;
     case 'rocket':
       towers.forEach(tower => {
-        for (let i = 0; i < 5; i++) {
-          gameData.pendingActions.push({tower,delay:i * 150});
-        }
+        if(tower.isFrozen || tower.health<=0)return;
+        const target = findTarget(tower) || findTarget(tower,Infinity);
+        if (!target) return;
+        for (let lane=-2; lane<=2; lane++) createRocketProjectile(tower,target,lane);
       });
       break;
     case 'electro':
@@ -7685,7 +7851,16 @@ function updateSkillSelection() {
   const skillSelection = document.getElementById('skill-selection');
   if (!skillSelection) return;
 
-  let hasChanged = false;
+  const built=new Set(),ready=new Set();
+  for(const t of gameData.towers)if(t.health>0){
+    built.add(t.type);
+    if(!t.isFrozen)ready.add(t.type);
+  }
+  const signature=[...built].join('/');
+  if(skillSelection.dataset.roster!==signature){
+    skillSelection.dataset.roster=signature;
+    refreshFilters(skillSelection,built);
+  }
   const skillOptions = skillSelection.querySelectorAll('.skill-option');
   skillOptions.forEach(option => {
     const skillId = option.dataset.id;
@@ -7694,7 +7869,8 @@ function updateSkillSelection() {
 
     const cooldown = gameData.skillCooldowns[skillId] || 0;
     const cooldownRemaining = Math.max(0, Math.ceil(cooldown));
-    const displayKey = [skill.level, skill.cooldown, skill.upgradeCostBase, cooldownRemaining].join('/');
+    const status=ready.has(skillId)?'':built.has(skillId)?'冻结中':'未建造';
+    const displayKey = [skill.level, skill.cooldown, skill.upgradeCostBase, cooldownRemaining,status].join('/');
     if (option.dataset.displayKey === displayKey) return;
     option.dataset.displayKey = displayKey;
     const isOnCooldown = cooldown > 0;
@@ -7721,8 +7897,8 @@ function updateSkillSelection() {
 
     const activateButton = option.querySelector('.skill-activate-button');
     if (activateButton) {
-      activateButton.disabled = isOnCooldown;
-      activateButton.textContent = isOnCooldown ? `冷却中 (${cooldownRemaining}s)` : '激活技能';
+      activateButton.disabled = isOnCooldown || !!status;
+      activateButton.textContent = status || (isOnCooldown ? `冷却 ${cooldownRemaining}s` : '激活技能');
     }
 
     const upgradeButton = option.querySelector('.skill-upgrade-button');
@@ -7836,6 +8012,7 @@ function bestVoucher(type) {
   return gameData.vouchers?.find(v=>v.type===type);
 }
 function updateVoucherLabels(){
+  refreshFilters(towerSelection);
   if(isMobileVersion)refreshQuickBuild();
   for(const el of towerSelection.querySelectorAll('.tower-option')){
     const list=gameData.vouchers.filter(v=>v.type===el.dataset.id);
@@ -7861,6 +8038,7 @@ function collectGift(box) {
   g.vouchers.sort((a,b)=>b.level-a.level);
   updateVoucherLabels();
   const card=towerSelection.querySelector('[data-id="'+box.type+'"]');
+  if(card.hidden){towerSelection.dataset.filter='gift';refreshFilters(towerSelection)}
   card.click();
   if(!isMobileVersion)card.scrollIntoView({block:'nearest'});
   const type=g.towerTypes.find(t=>t.id===box.type);
@@ -8554,6 +8732,36 @@ function handleCanvasClick(event) {
   }
 }
 
+// 技能按原有逆序结算，统一刷新战报和成就，不为玩家击杀发放金币。
+function strikeGroup(batch,monster,damage,color,meteor=false){
+  if(monster.health<=0)return;
+  const hit=damage*vulnerability(monster);
+  reduceHealth(monster,hit);
+  const {x,y}=monster.position;
+  const cell=Math.floor(x)+32*Math.floor(y);
+  if(batch.cells.size<32 && !batch.cells.has(cell)){
+    batch.cells.add(cell);
+    if(gameData.displaySettings.showDamageNumbers)showFloatingText(x,y,'-'+Math.floor(hit),color);
+    if(meteor)createHitEffect(x,y,'sky');
+  }
+  if(monster.health>0)return;
+  if(gameData.endlessMode.active)gameData.endlessMode.totalKills++;
+  batch.dead.push(monster);
+  if(monster.type===gameData.waveSettings.bossMonster)batch.boss=true;
+  showMonsterDefeat(monster);
+  handleKillStreak(monster,true);
+}
+
+function finishStrikes(batch){
+  if(!batch.dead.length)return;
+  compactDefeated(batch.dead);
+  if(batchingFrame)awardsDirty=true;
+  else checkAchievements();
+  updateGameInfo();
+  if(batch.boss)updateBossHealthBar();
+  soundManager.playSound('enemyDieSound');
+}
+
 // 执行天之降诞技能
 function executeSkySkill(gridX, gridY) {
   const skill = gameData.playerSkills.find(s => s.id === 'sky');
@@ -8562,6 +8770,7 @@ function executeSkySkill(gridX, gridY) {
   const damage = playerDamage(skill);
 
   // 对3x3区域造成伤害
+  const batch={dead:[],cells:new Set()};
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
     const dx = monster.position.x - gridX;
@@ -8569,34 +8778,10 @@ function executeSkySkill(gridX, gridY) {
     const distance = Math.sqrt(dx * dx + dy * dy);
 
     if (distance < 1.5) {
-      reduceHealth(monster,damage * vulnerability(monster));
-      if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#F59E0B', 1);
-      }
-      createHitEffect(monster.position.x, monster.position.y, 'sky');
-
-      if (monster.health <= 0) {
-        if (gameData.endlessMode.active) {
-          gameData.endlessMode.totalKills++;
-        }
-
-        // 创建击杀粒子效果
-        showMonsterDefeat(monster);
-
-        gameData.monsters.splice(i, 1);
-
-        const money = awardKill(monster,true);
-        updateGameInfo();
-
-        handleKillStreak(monster);
-
-        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-        soundManager.playSound('enemyDieSound');
-
-        refreshBossAfterRemoval(monster);
-      }
+      strikeGroup(batch,monster,damage,'#F59E0B',true);
     }
   }
+  finishStrikes(batch);
 
   // 创建陨石效果
   playerCast('sky',gridX,gridY,1.5,.72);
@@ -8624,6 +8809,7 @@ function executeWindSkill(gridX, gridY) {
   const pullRange = 6 + (skill.level - 1) * 1; // 增加聚集范围
 
   // 将一定范围内的怪物聚集到目标点
+  const batch={dead:[],cells:new Set()};
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
     const dx = gridX - monster.position.x;
@@ -8640,32 +8826,10 @@ function executeWindSkill(gridX, gridY) {
       monster.position.x += pullStrength ? (dx / distance) * pullStrength + offsetX * 0.15 : 0;
       monster.position.y += pullStrength ? (dy / distance) * pullStrength + offsetY * 0.15 : 0;
 
-      reduceHealth(monster,damage * vulnerability(monster));
-      if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#06B6D4', 1);
-      }
-
-      if (monster.health <= 0) {
-        if (gameData.endlessMode.active) {
-          gameData.endlessMode.totalKills++;
-        }
-
-        showMonsterDefeat(monster);
-
-        gameData.monsters.splice(i, 1);
-
-        const money = awardKill(monster,true);
-        updateGameInfo();
-
-        handleKillStreak(monster);
-
-        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-        soundManager.playSound('enemyDieSound');
-
-        refreshBossAfterRemoval(monster);
-      }
+      strikeGroup(batch,monster,damage,'#06B6D4');
     }
   }
+  finishStrikes(batch);
 
   // 创建风效果
   playerCast('wind',gridX,gridY,pullRange,.82);
@@ -8737,6 +8901,7 @@ function executeEarthSkill(gridX, gridY) {
   const damage = playerDamage(skill);
 
   // 对一定范围内的怪物进行击退和伤害
+  const batch={dead:[],cells:new Set()};
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
     const dx = monster.position.x - gridX;
@@ -8777,31 +8942,10 @@ function executeEarthSkill(gridX, gridY) {
         }
       }
 
-      reduceHealth(monster,damage * vulnerability(monster));
-      if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#8B5CF6', 1);
-      }
-
-      if (monster.health <= 0) {
-        if (gameData.endlessMode.active) {
-          gameData.endlessMode.totalKills++;
-        }
-
-        showMonsterDefeat(monster);
-
-        gameData.monsters.splice(i, 1);
-
-        const money = awardKill(monster,true);
-        handleKillStreak(monster);
-        updateGameInfo();
-
-        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-        soundManager.playSound('enemyDieSound');
-
-        refreshBossAfterRemoval(monster);
-      }
+      strikeGroup(batch,monster,damage,'#8B5CF6');
     }
   }
+  finishStrikes(batch);
 
   // 创建地震波效果
   playerCast('earth',gridX,gridY,pushRange,.85);
@@ -8857,7 +9001,7 @@ function createLightBeamEffect(x,y) {
 // 创建终极信任特效
 function createUltimateEffect(damage) {
   // 三道波纹共享命中记录，同一怪物每次施法只结算一次。
-  const damagedMonsters=[];
+  const damagedMonsters=new Set();
   for (let wave=0; wave<3; wave++) {
     const lifetime=1.5+wave*.3;
     gameData.effects.push({
@@ -8994,8 +9138,7 @@ function handleCanvasRightClick(event) {
 
   event.preventDefault();
   clearCanvasHover();
-  gameData.selectedTower = null;
-  document.querySelectorAll('.tower-option.selected').forEach(option => option.classList.remove('selected'));
+  clearBuildChoice();
 
   if (gameData.isHowitzerTargeting) {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '已取消', '#EF4444', 2);
@@ -9007,6 +9150,12 @@ function handleCanvasRightClick(event) {
   gameData.isSkySkillActive = gameData.isWindSkillActive = false;
   gameData.isEarthSkillActive = gameData.isIceSkillActive = false;
   updatePauseVisibility();
+}
+
+// 切换到选点模式只取消建造预览，不消耗免费额度。
+function clearBuildChoice(){
+  gameData.selectedTower=null;
+  document.querySelectorAll('.tower-option.selected').forEach(option=>option.classList.remove('selected'));
 }
 
 // 放置炮塔
@@ -9088,6 +9237,8 @@ function placeTower(x, y) {
 
   // 添加炮塔
   gameData.towers.push(tower);
+  updateSkillSelection();
+  if(gameData.isPaused)showBattleIntel();
 
   // 更新统计
   gameData.gameStats.towersBuilt++;
@@ -9338,6 +9489,7 @@ function startHowitzerTargeting(tower) {
   closeTowerInfo();
 
   // 进入目标选择模式
+  clearBuildChoice();
   gameData.isHowitzerTargeting = true;
   updatePauseVisibility();
   gameData.selectedHowitzer = tower;
@@ -9393,6 +9545,8 @@ function sellTower() {
   const index = gameData.towers.indexOf(tower);
   if (index !== -1) {
     gameData.towers.splice(index, 1);
+    updateSkillSelection();
+    if(gameData.isPaused)showBattleIntel();
   }
 
   // 隐藏炮塔信息界面
@@ -9407,9 +9561,9 @@ function updateGameInfo() {
   difficultyDisplay.textContent = `${getDifficultyName(gameData.difficulty)}`;
 
   // 无尽模式显示 ∞
-  const waveDisplayText = gameData.waveSettings.endlessMode && gameData.currentWave > gameData.waveSettings.maxBaseWave
+  const waveDisplayText = gameData.waveSettings.endlessMode
     ? `${gameData.currentWave} (∞)`
-    : `${gameData.currentWave}/${gameData.waveSettings.endlessMode?gameData.waveSettings.maxBaseWave:CAMPAIGN_WAVES}`;
+    : `${gameData.currentWave}/${CAMPAIGN_WAVES}`;
   waveDisplay.textContent = waveDisplayText;
 
   moneyDisplay.textContent = `${gameData.money}`;
@@ -9551,15 +9705,26 @@ function getDifficultyName(difficulty) {
 }
 
 // 显示浮动文本
-function showFloatingText(gridX, gridY, text, color) {
+function showFloatingText(gridX, gridY, text, color, kind) {
   if (gameData.displaySettings && !gameData.displaySettings.showFloatingText) return;
-
-  const x = gameData.gridOffset.x + gridX * gameData.cellSize + gameData.cellSize / 2;
-  const y = gameData.gridOffset.y + gridY * gameData.cellSize + gameData.cellSize / 2;
+  const list=gameData.floatingTexts;
+  const gold=kind==='gold';
+  if(gold){
+    const amount=Number(text.slice(1));
+    for(let i=list.length-1;i>=Math.max(0,list.length-12);i--){
+      const old=list[i];
+      if(old.time>.28)break;
+      if(old.gold && Math.abs(old.gridX-gridX)<1.15 && Math.abs(old.gridY-gridY)<1.15){
+        old.gold+=amount;
+        old.text='+'+old.gold;
+        return;
+      }
+    }
+  }
+  if(list.length>=96)list.splice(0,16);
 
   const floatingText = {
-    x,
-    y,
+    gridX,gridY,gold:gold?Number(text.slice(1)):0,
     text,
     color,
     time: 0
@@ -9574,6 +9739,7 @@ function createExplosion(gridX, gridY, radius) {
   const y = gameData.gridOffset.y + gridY * gameData.cellSize + gameData.cellSize / 2;
 
   const explosion = {
+    gridX,gridY,gridRadius:radius,
     x,
     y,
     radius: radius * gameData.cellSize,
@@ -9597,6 +9763,9 @@ function createLaser(startX, startY, endX, endY, towerType) {
 
   const laser = {
     type: 'laser',
+    gridX:(startX-gameData.gridOffset.x)/gameData.cellSize,
+    gridY:(startY-gameData.gridOffset.y)/gameData.cellSize,
+    gridLength:length/gameData.cellSize,
     towerType: towerType || 'laser',
     x: startX,
     y: startY,
@@ -10064,7 +10233,8 @@ function updateStep() {
 
 
   // 更新炮塔
-  updateTowers();
+  combatGrid.begin();
+  try {updateTowers()} finally {combatGrid.end()}
 
   // 更新怪物
   updateMonsters();
@@ -10076,7 +10246,8 @@ function updateStep() {
   checkCoreAlert();
 
   // 更新 projectile
-  updateProjectiles();
+  combatGrid.begin();
+  try {updateProjectiles()} finally {combatGrid.end()}
 
   // 更新爆炸效果
   updateExplosions();
@@ -10351,11 +10522,78 @@ function validLayer(type,m) {
   return type==='anti-air' ? m.type==='drone' : !air || airTowers.has(type);
 }
 
+// 同一批攻击共用 2×2 格的空间索引。每位对应原数组下标，按出场顺序
+// 枚举命中候选，平局、穿刺顺序和伤害仍由原规则裁定。
+const combatGrid=(()=>{
+  const columns=9,rows=6;
+  let masks=new Uint32Array(0), union=new Uint32Array(0);
+  const scratch=[];
+  let active=false,words=0,requests=0;
+  const clampX=x=>Math.min(columns-1,Math.max(0,Math.floor(x/2)));
+  const clampY=y=>Math.min(rows-1,Math.max(0,Math.floor(y/2)));
+  function mark(i,pos){
+    const cell=clampY(pos.y)*columns+clampX(pos.x);
+    masks[cell*words+(i>>>5)]|=1<<(i&31);
+  }
+  function build(list){
+    words=Math.ceil(list.length/32);
+    if(union.length<words){
+      union=new Uint32Array(words+32);
+      masks=new Uint32Array(union.length*columns*rows);
+    }else masks.fill(0,0,words*columns*rows);
+    for(let i=0;i<list.length;i++)mark(i,list[i].position);
+  }
+  return {
+    begin(){active=gameData.monsters.length>=384;words=requests=0},
+    end(){active=false;scratch.length=0},
+    moved(m){
+      // 只需补入新格。旧格中的候选仍会经过精确距离检查。
+      if(!active || !words)return;
+      const i=gameData.monsters.indexOf(m);
+      if(i>=0)mark(i,m.position);
+    },
+    query(x,y,r){
+      const list=gameData.monsters;
+      if(!active || r>=8 || ++requests<3)return list;
+      if(!words)build(list);
+      union.fill(0,0,words);
+      const x0=clampX(x-r),x1=clampX(x+r),y0=clampY(y-r),y1=clampY(y+r);
+      for(let row=y0;row<=y1;row++)for(let col=x0;col<=x1;col++){
+        const start=(row*columns+col)*words;
+        for(let i=0;i<words;i++)union[i]|=masks[start+i];
+      }
+      let n=0;
+      for(let i=0;i<words;i++){
+        let bits=union[i];
+        while(bits){
+          const bit=31-Math.clz32(bits&-bits);
+          scratch[n++]=list[(i<<5)+bit];
+          bits&=bits-1;
+        }
+      }
+      scratch.length=n;
+      return scratch;
+    }
+  };
+})();
+
+// 数组压缩会改变下标，命中缓存前始终校验对象身份。无需把索引写入存档。
+const targetIndices=new WeakMap();
+function onField(m) {
+  const list=gameData.monsters;
+  if(list.length<256)return list.includes(m);
+  if(list[targetIndices.get(m)]===m)return true;
+  const i=list.indexOf(m);
+  if(i<0)return false;
+  targetIndices.set(m,i);
+  return true;
+}
+
 // 先选直接命中的目标，再按距离选有限个邻居。挤在同一点也不能绕过数量上限。
 function nearbyHits(type,center,radius,count,primary) {
   const hits=[];
   const radius2=radius*radius;
-  for (const m of gameData.monsters) {
+  for (const m of combatGrid.query(center.x,center.y,radius)) {
     if (m.health<=0 || !validLayer(type,m)) continue;
     const d=(m.position.x-center.x)**2+(m.position.y-center.y)**2;
     if (d>radius2) continue;
@@ -10390,21 +10628,22 @@ function canAimAt(tower, m) {
 function findTarget(tower, range = attackRange(tower)) {
   const mode = tower.targetMode || 'nearest';
   const limit = range * range;
+  const nearest=mode==='nearest',x=tower.position.x,y=tower.position.y;
   let best = null, bestScore = Infinity, bestDistance = Infinity;
   // 使用当前帧存活列表，避免空间索引刷新前锁定已被移除的目标。
-  const targets=gameData.monsters;
+  const targets=combatGrid.query(tower.position.x,tower.position.y,range);
   for(let i=0;i<targets.length;i++) {
     const m=targets[i];
-    if (!canAimAt(tower,m)) continue;
-    const dx=m.position.x-tower.position.x, dy=m.position.y-tower.position.y;
+    const dx=m.position.x-x, dy=m.position.y-y;
     const distance=dx*dx+dy*dy;
-    if (distance > limit) continue;
+    if (distance>limit || (nearest && distance>=bestDistance) || !canAimAt(tower,m)) continue;
     const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
       mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) : distance;
     if (score < bestScore || (score === bestScore && distance < bestDistance)) {
       best=m;
       bestScore=score;
       bestDistance=distance;
+      if(nearest && distance===0)break;
     }
   }
   return best;
@@ -10705,7 +10944,7 @@ function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
   let closestTarget = null;
   let closestDistance = Infinity;
   const range=attackRange(tower);
-  for (const monster of gameData.monsters) {
+  for (const monster of combatGrid.query(currentTarget.position.x,currentTarget.position.y,2)) {
     // 排除已反射的目标
     if (reflectedTargets.includes(monster) || !canAimAt(tower,monster)) continue;
 
@@ -10777,13 +11016,16 @@ function createLaserReflectionEffect(tower, firstTarget) {
 }
 
 // 创建火箭 projectile
-function createRocketProjectile(tower, target) {
+function createRocketProjectile(tower, target, lane=0) {
   recordShot(tower, target.position);
+  // 同帧齐射的五枚弹从炮口两侧分开，沿各自的航线汇聚到同一落点。
+  const dx=target.position.x-tower.position.x, dy=target.position.y-tower.position.y;
+  const offset=lane*.19/(Math.hypot(dx,dy)||1);
   const projectile = {
     type: 'rocket',
     towerType: tower.type,
     damage: shotDamage(tower),
-    position: { ...tower.position },
+    position: {x:tower.position.x-dy*offset,y:tower.position.y+dx*offset},
     target: { ...target.position },
     lock: target,
     speed: 5, // 格/秒
@@ -10851,6 +11093,7 @@ function pullAlongRoute(m, center, budget) {
       m.pathIndex=i;
       m.progress=progress;
       m.position={x,y};
+      combatGrid.moved(m);
       m.magnetCooldown=3;
       m.nextPullDistance=remaining-.5; // 必须越过上次受力位置半格，不能永久困住慢速怪。
     }
@@ -10923,17 +11166,17 @@ function updateProjectiles() {
       case 'electro':
       case 'anti-air':
       case 'howitzer':
-        // 制导弹不随每帧的血量或设置变动改道。仅丢失原目标时重新索敌。
+        // 丢失锁定时冻结落点，剩余飞行过程不再引用原目标或改道。
         if (projectile.lock) {
-          if (!canAimAt(projectile.tower,projectile.lock) || !gameData.monsters.includes(projectile.lock)) {
-            projectile.lock = findTarget(projectile.tower);
-            if (!projectile.lock) {
-              gameData.projectiles.splice(i,1);
-              continue;
-            }
+          const lock=projectile.lock;
+          if (!lock.isGhostInvisible && lock.position) {
+            projectile.target.x=lock.position.x;
+            projectile.target.y=lock.position.y;
           }
-          projectile.target.x = projectile.lock.position.x;
-          projectile.target.y = projectile.lock.position.y;
+          if (!canAimAt(projectile.tower,lock) || !onField(lock)) {
+            projectile.lock=null;
+            projectile.lostLock=true;
+          }
         }
         // 获取目标位置
         let targetX, targetY;
@@ -10954,7 +11197,7 @@ function updateProjectiles() {
         // 狙击炮子弹速度很快，只追踪目标怪物
         if (projectile.type === 'sniper') {
           // 检查目标怪物是否还存在
-          if (!projectile.target || !gameData.monsters.includes(projectile.target)) {
+          if (!projectile.target || !onField(projectile.target)) {
             // 目标已消失，移除子弹
             gameData.projectiles.splice(i, 1);
             continue;
@@ -11005,12 +11248,14 @@ function updateProjectiles() {
           projectile.maxDistance - projectile.distance);
         const {x, y} = projectile.direction;
         const hits = [];
-        for (const monster of gameData.monsters) {
-          if (!validLayer('pierce',monster) || monster.health <= 0 || projectile.hitTargets.has(monster)) continue;
+        const half=step/2;
+        const candidates=combatGrid.query(projectile.position.x+x*half,projectile.position.y+y*half,half+.5);
+        for (const monster of candidates) {
           const dx = monster.position.x - projectile.position.x;
           const dy = monster.position.y - projectile.position.y;
           const along = Math.max(0, Math.min(step, dx*x + dy*y));
           if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
+          if (monster.health<=0 || !validLayer('pierce',monster) || projectile.hitTargets.has(monster)) continue;
           const rank=dx*x+dy*y, cap=projectile.penetration-projectile.hitTargets.size;
           if(hits.length===cap && hits[cap-1].along<=rank)continue;
           let j=hits.length;
@@ -11048,7 +11293,7 @@ function applyPoison(monster, dose) {
   layers.sort((a,b) => b-a);
   if (layers.length > 10) layers.pop();
   monster.poisonDamage = layers.reduce((sum,d) => sum+d,0);
-  monster.poisonDuration = 8;
+  monster.poisonDuration = 5;
   monster.vulnerableTime = 2;
   if (!monster.isPoisoned) monster.poisonTimer = 0;
   monster.isPoisoned = true;
@@ -11086,6 +11331,7 @@ function stormPush(m) {
   m.progress=Math.max(0,offset);
   const fraction=m.progress/(Math.hypot(dx,dy)||1);
   m.position={x:a.x+dx*fraction,y:a.y+dy*fraction};
+  combatGrid.moved(m);
 }
 
 function handleProjectileHit(projectile, targetMonster = null) {
@@ -11101,12 +11347,17 @@ function handleProjectileHit(projectile, targetMonster = null) {
   }
 
   if (projectile.type==='rocket'||projectile.type==='howitzer') return resolveBlast(projectile);
+  // 非范围型制导弹失锁后只有落点特效，不把伤害转给远处的新目标。
+  if (projectile.lostLock) {
+    createExplosion(projectile.position.x,projectile.position.y,.35);
+    return;
+  }
   switch (projectile.type) {
     case 'normal':
     case 'sniper':
       // 如果没有传入目标怪物，则寻找附近的怪物
       const aimed = projectile.aimedAt;
-      const hitAim = aimed && aimed.health > 0 && gameData.monsters.includes(aimed) &&
+      const hitAim = aimed && aimed.health > 0 && onField(aimed) &&
         Math.hypot(aimed.position.x-projectile.position.x,aimed.position.y-projectile.position.y) <= .5;
       const monsterToDamage = targetMonster || (hitAim ? aimed : findClosestMonster(projectile.position.x, projectile.position.y, 0.5, projectile.towerType));
       if (monsterToDamage && validLayer(projectile.towerType,monsterToDamage)) {
@@ -11300,16 +11551,16 @@ function findClosestMonster(x, y, radius, type) {
   let closestMonster = null;
   let closestDistance = Infinity;
 
-  gameData.monsters.forEach(monster => {
+  for (const monster of combatGrid.query(x,y,radius)) {
     const dx = monster.position.x - x;
     const dy = monster.position.y - y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
+    const distance = dx * dx + dy * dy;
 
-    if (validLayer(type,monster) && monster.health > 0 && !monster.isGhostInvisible && distance < closestDistance && distance <= radius) {
+    if (validLayer(type,monster) && monster.health > 0 && !monster.isGhostInvisible && distance < closestDistance && distance <= radius*radius) {
       closestDistance = distance;
       closestMonster = monster;
     }
-  });
+  }
 
   return closestMonster;
 }
@@ -11317,8 +11568,25 @@ function findClosestMonster(x, y, radius, type) {
 // 更新怪物
 // 同一逻辑步内的医疗兵共用受伤名单。持续伤害和离场同步改动该名单。
 let woundedThisStep=null;
+// 死亡按原有逆序即时结算。大波次只在本步结束时整理一次数组，
+// 保留幸存者和新召唤物的相对顺序，也不提前删除本步刚被毒死的敌人。
+const settledDeaths=[];
 function updateMonsters() {
-  try { advanceMonsters(); } finally { woundedThisStep=null; }
+  try { advanceMonsters(); } finally {
+    woundedThisStep=null;
+    if(settledDeaths.length)compactDefeated(settledDeaths);
+  }
+}
+function compactDefeated(dead){
+  const list=gameData.monsters;
+  let write=0,death=dead.length-1;
+  for(let read=0;read<list.length;read++){
+    if(death>=0 && list[read]===dead[death]){death--;continue}
+    if(write!==read)list[write]=list[read];
+    write++;
+  }
+  list.length=write;
+  dead.length=0;
 }
 function advanceMonsters() {
   const abilityTime = gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime;
@@ -11356,7 +11624,7 @@ function advanceMonsters() {
           const splitCoreDamage = monster.coreDamage;
 
           const splitMonster = {
-            id: `monster-${Date.now()}-${gameData.monsters.length}`,
+            id: `monster-${Date.now()}-${gameData.monsters.length-settledDeaths.length}`,
             type: 'splitter',
             name: '小分裂者',
             health: splitHealth,
@@ -11415,7 +11683,8 @@ function advanceMonsters() {
       showMonsterDefeat(monster);
 
       // 移除怪物
-      gameData.monsters.splice(i, 1);
+      if(gameData.monsters.length>=256)settledDeaths.push(monster);
+      else gameData.monsters.splice(i, 1);
 
       // 添加金钱
       const money = awardKill(monster);
@@ -11424,7 +11693,7 @@ function advanceMonsters() {
       handleKillStreak(monster);
 
       // 显示浮动文本
-      if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
+      if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#f8cd68', 'gold');
 
       // 播放敌人死亡音效
       soundManager.playSound('enemyDieSound');
@@ -11505,7 +11774,7 @@ function advanceMonsters() {
       if (monster.slowDuration <= 0) {
         monster.isSlowed = false;
         monster.speed = monster.originalSpeed ?? monster.speed;
-        delete monster.originalSpeed;
+        monster.originalSpeed=undefined;
       }
     }
 
@@ -11666,7 +11935,7 @@ function advanceMonsters() {
     } else if (monster.type === 'summoner') {
       // 召唤师：每隔8秒召唤一个普通士兵
       monster.summonTimer -= abilityTime;
-      if (monster.summonTimer <= 0 && gameData.monsters.length < 30) {
+      if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) {
         const monsterData = gameData.monsterTypes.find(m => m.id === 'normal');
         const difficulty = gameData.difficultySettings[gameData.difficulty];
         const {health, speed, coreDamage} = monsterStats(monsterData, monster.spawnWave ?? gameData.currentWave, difficulty);
@@ -11764,7 +12033,7 @@ function advanceMonsters() {
       // BOSS特殊效果 - 优化性能
       // 减少召唤频率和数量
       monster.summonTimer -= abilityTime;
-      if (monster.summonTimer <= 0 && gameData.monsters.length < 30) { // 限制最多30个怪物同时存在
+      if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) { // 限制最多30个怪物同时存在
         // 随机选择一个怪物类型
         const monsterType = gameData.waveSettings.allMonsters[Math.floor(Math.random() * gameData.waveSettings.allMonsters.length)];
         const monsterData = gameData.monsterTypes.find(m => m.id === monsterType);
@@ -12160,43 +12429,16 @@ function updateEffects() {
           const progress = 1 - (effect.lifetime / effect.maxLifetime);
           const currentX = effect.x + (effect.targetX - effect.x) * progress;
 
-          if (!effect.damagedMonsters) {
-            effect.damagedMonsters = [];
+          const hits=effect.damagedMonsters??=new Set();
+          const batch={dead:[],cells:new Set()};
+          const left=(effect.previousX??effect.x)-.5,right=currentX+.5;
+          for(let j=gameData.monsters.length-1;j>=0;j--){
+            const m=gameData.monsters[j];
+            if(m.position.x<left || m.position.x>right || hits.has(m))continue;
+            strikeGroup(batch,m,ultimateDamage,'#DC2626');
+            if(m.health>0)hits.add(m);
           }
-
-          for (let i = gameData.monsters.length - 1; i >= 0; i--) {
-            const monster = gameData.monsters[i];
-
-            if (effect.damagedMonsters.includes(monster)) {
-              continue;
-            }
-
-            // 检测上一帧至当前帧扫过的整条带，低帧率下也不会跳过目标。
-            if (monster.position.x >= (effect.previousX ?? effect.x)-.5 && monster.position.x <= currentX+.5) {
-              reduceHealth(monster,ultimateDamage * vulnerability(monster));
-              effect.damagedMonsters.push(monster);
-              showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(ultimateDamage * vulnerability(monster))}`, '#DC2626', 1);
-
-              if (monster.health <= 0) {
-                if (gameData.endlessMode.active) {
-                  gameData.endlessMode.totalKills++;
-                }
-
-                showMonsterDefeat(monster);
-
-                gameData.monsters.splice(i, 1);
-
-                const money = awardKill(monster,true);
-                handleKillStreak(monster);
-                updateGameInfo();
-
-                if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-                soundManager.playSound('enemyDieSound');
-
-                refreshBossAfterRemoval(monster);
-              }
-            }
-          }
+          finishStrikes(batch);
           effect.previousX=currentX;
         }
 
@@ -12214,7 +12456,7 @@ function updateFloatingTexts() {
     const text = gameData.floatingTexts[i];
 
     text.time += gameData.deltaTime;
-    text.y -= 30 * gameData.deltaTime; // 向上移动
+    // 用格子位置与经过时间绘制，旋转屏幕时浮字仍跟随原来的位置。
 
     if (text.time >= 1) {
       gameData.floatingTexts.splice(i, 1);
@@ -13843,17 +14085,20 @@ function renderExplosions() {
     const t=Math.min(1,explosion.time*4);
     if (t===1) return;
     ctx.save();
-    ctx.translate(explosion.x,explosion.y);
+    const {cellSize:s,gridOffset:o}=gameData;
+    const radius=explosion.gridRadius==null?explosion.radius:explosion.gridRadius*s;
+    if(explosion.gridX==null)ctx.translate(explosion.x,explosion.y);
+    else ctx.translate(o.x+(explosion.gridX+.5)*s,o.y+(explosion.gridY+.5)*s);
     ctx.strokeStyle='#ffb352';
     ctx.lineWidth=1.8;
     ctx.globalAlpha=.8*(1-t);
     ctx.beginPath();
-    ctx.arc(0,0,explosion.radius*(.3+.7*t),0,Math.PI*2);
+    ctx.arc(0,0,radius*(.3+.7*t),0,Math.PI*2);
     ctx.stroke();
     ctx.fillStyle='#ffdb89';
     for (let i=0;i<6;i++) {
       ctx.rotate(Math.PI/3);
-      ctx.fillRect(explosion.radius*(.2+t*.5),-1,explosion.radius*.24,2);
+      ctx.fillRect(radius*(.2+t*.5),-1,radius*.24,2);
     }
     ctx.restore();
   });
@@ -14055,21 +14300,25 @@ function renderEffects() {
           continue;
         }
 
-        const endX = effect.x + Math.cos(effect.angle) * effect.length;
-        const endY = effect.y + Math.sin(effect.angle) * effect.length;
+        const {cellSize:s,gridOffset:o}=gameData;
+        const x=effect.gridX==null?effect.x:o.x+effect.gridX*s;
+        const y=effect.gridY==null?effect.y:o.y+effect.gridY*s;
+        const length=effect.gridLength==null?effect.length:effect.gridLength*s;
+        const endX = x + Math.cos(effect.angle) * length;
+        const endY = y + Math.sin(effect.angle) * length;
 
         ctx.save();
 
         ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(effect.x,effect.y);ctx.lineTo(endX,endY);
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);
         ctx.strokeStyle='rgba('+glowColor+','+laserAlpha*.32+')';ctx.lineWidth=4;ctx.stroke();
         ctx.strokeStyle='rgba('+laserColor+','+laserAlpha+')';ctx.lineWidth=1.4;ctx.stroke();
-        if (ammoStyles[gameData.towerSkins.currentSkin] && effect.length>0) {
+        if (ammoStyles[gameData.towerSkins.currentSkin] && length>0) {
           const beam=ammoSprite(effect.towerType,towerColor);
-          ctx.translate(effect.x,effect.y);
+          ctx.translate(x,y);
           ctx.rotate(effect.angle);
           ctx.globalAlpha=laserAlpha*.85;
-          ctx.drawImage(beam.trail,0,-6,effect.length,12);
+          ctx.drawImage(beam.trail,0,-6,length,12);
         }
 
         ctx.restore();
@@ -14501,16 +14750,39 @@ function renderEffects() {
 }
 
 // 绘制浮动文本
+let comboDirty=false,comboBadge=null;
 function renderFloatingTexts() {
-  gameData.floatingTexts.forEach(text => {
-    const alpha = 1 - text.time; // 1秒内从1到0
-
-    ctx.fillStyle = `${text.color}${Math.floor(alpha * 255).toString(16).padStart(2, '0')}`;
-    ctx.font = 'bold 16px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text.text, text.x, text.y);
-  });
+  const g=gameData,cell=g.cellSize,ox=g.gridOffset.x,oy=g.gridOffset.y;
+  if(comboBadge && (g.killStreak<3 || !g.displaySettings.showFloatingText)){
+    comboBadge.remove();
+    comboBadge=null;
+  }
+  if(comboDirty){
+    if(!comboBadge && g.killStreak>=3 && g.displaySettings.showFloatingText){
+      comboBadge=document.createElement('span');
+      comboBadge.id='combo-badge';
+      gameCanvas.closest('.game-content').append(comboBadge);
+    }
+    if(comboBadge)comboBadge.textContent=g.killStreak+' 连杀';
+    comboDirty=false;
+  }
+  if(!g.floatingTexts.length)return;
+  const small=isMobileVersion && cell<30;
+  ctx.save();
+  ctx.font='bold '+(small?12:14)+'px system-ui';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='#081526d9';
+  for(const t of g.floatingTexts){
+    const margin=Math.min(cell*9,Math.max(18,String(t.text).length*(small?5:6)));
+    const x=Math.max(ox+margin,Math.min(ox+18*cell-margin,ox+(t.gridX+.5)*cell));
+    const y=Math.max(oy+9,Math.min(oy+12*cell-9,oy+(t.gridY+.5)*cell-30*t.time));
+    ctx.globalAlpha=Math.min(1,Math.max(0,(1-t.time)*1.65));
+    ctx.fillStyle=t.color;
+    ctx.strokeText(t.text,x,y);
+    ctx.fillText(t.text,x,y);
+  }
+  ctx.restore();
 }
 
 // 绘制怪物信息提示
@@ -14712,6 +14984,8 @@ function particleLimit() {
 }
 
 function showMonsterDefeat(monster) {
+  if(monster.type!==gameData.waveSettings.bossMonster && gameData.effects.length>=240 &&
+     gameData.particles.length>=particleLimit())return;
   const cell = gameData.effectiveCellSize || gameData.cellSize;
   const x = gameData.gridOffset.x + (monster.position.x + 0.5) * cell;
   const y = gameData.gridOffset.y + (monster.position.y + 0.5) * cell;
@@ -15120,7 +15394,10 @@ function encodeSession(root) {
     const index = nodes.length;
     ids.set(obj,index);
     nodes.push(null);
-    nodes[index] = obj instanceof Set ? ['set',Array.from(obj,ref)] :
+    // 坐标仍占用独立编号，子弹和怪物共享的位置引用不会断开。
+    nodes[index] = compact && typeof obj.x==='number' && typeof obj.y==='number' &&
+      Object.keys(obj).length===2 ? ['xy',[obj.x,obj.y]] :
+      obj instanceof Set ? ['set',Array.from(obj,ref)] :
       Array.isArray(obj) ? ['list',obj.map(ref)] :
       compact && Object.hasOwn(obj,'spawnWave') && Object.hasOwn(obj,'health') ? pack(obj) :
       ['object',Object.entries(obj).filter(([,v])=>v !== undefined).map(([k,v])=>[k,ref(v)])];
@@ -15179,7 +15456,8 @@ function decodeSession(text) {
   const read = v=>Array.isArray(v)?values[v[0]]:v;
   nodes.forEach(([kind,data],i)=>{
     const value = values[i];
-    if (kind==='set') for (const v of data) value.add(read(v));
+    if (kind==='xy'){value.x=data[0];value.y=data[1]}
+    else if (kind==='set') for (const v of data) value.add(read(v));
     else if (kind==='list') for (const v of data) value.push(read(v));
     else if(kind==='row'){
       const [keys,sample]=layouts[data[0]];
@@ -15367,6 +15645,13 @@ function resumeSession(slot=activeSlot) {
       }
       state.desktopRules=1;
     }
+    // 老存档的三道冲击波共用同一个数组，转换后仍共享一次命中记录。
+    const oldHits=new Map();
+    for(const e of state.effects)if(e.type==='ultimate_wave' && Array.isArray(e.damagedMonsters)){
+      const list=e.damagedMonsters;
+      if(!oldHits.has(list))oldHits.set(list,new Set(list));
+      e.damagedMonsters=oldHits.get(list);
+    }
     state.skillPoints ??= skillCapacity;
     state.regenLevel ??= 0;
     for (const monster of state.monsters) {
@@ -15380,6 +15665,8 @@ function resumeSession(slot=activeSlot) {
     refreshSlots();
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];
+    comboDirty=true;
+    document.getElementById('battle-intel').open=false;
     mapConfigs[state.selectedMap] = map;
     nextLane = save.nextLane;
     for (const batch of endless) endlessQueues.add(batch);
@@ -15426,6 +15713,7 @@ function updatePauseVisibility() {
 }
 function syncPauseTools() {
   updatePauseVisibility();
+  if(!gameData.isPaused)document.getElementById('battle-intel').open=false;
   if (gameData.isPaused) pauseStarted = Date.now();
   else if (pauseStarted) {
     gameData.waveStartTime += Date.now()-pauseStarted;
@@ -15434,15 +15722,185 @@ function syncPauseTools() {
   }
 }
 
+// 只在打开情报时统计。待入场数量取自生成队列，避免重复计算提前开的波次。
+function showBattleIntel(){
+  const g=gameData;
+  const details=document.getElementById('battle-intel');
+  if(!details.open){details.querySelector('section').replaceChildren();return}
+  if(!details.open || !g.isPaused || g.gameState!=='game')return;
+  const counts=new Map(),cores=mapCores();
+  const lanes=cores.map(()=>({ground:Infinity,air:Infinity,count:0,points:new Map()}));
+  let alive=0,waiting=0,air=0,bosses=0;
+  const rowFor=type=>{
+    if(!counts.has(type))counts.set(type,{type,alive:0,waiting:0});
+    return counts.get(type);
+  };
+  for(const m of g.monsters){
+    if(m.health<=0)continue;
+    rowFor(m.type).alive++;
+    alive++;
+    if(m.isFlying)air++;
+    if(m.type===g.waveSettings.bossMonster)bosses++;
+    const goal=monsterRoute(m)?.at(-1);
+    if(!goal)continue;
+    const lane=lanes[cores.findIndex(c=>c.x===goal.x && c.y===goal.y)];
+    if(!lane)continue;
+    const key=m.isFlying?'air':'ground';
+    lane[key]=Math.min(lane[key],remainingDistance(m));
+    if(cores.length>1){
+      const x=Math.round(m.position.x*2),y=Math.round(m.position.y*2);
+      const kind=m.type===g.waveSettings.bossMonster?2:m.isFlying?1:0;
+      lane.points.set(x+64*y+2048*kind,[x*10+10,y*10+10,kind]);
+    }
+    lane.count++;
+  }
+  for(const queue of [...spawnTimers.values(),...endlessQueues]){
+    for(const group of queue.groups)if(group.queue.length){
+      rowFor(group.type).waiting+=group.queue.length;
+      waiting+=group.queue.length;
+    }
+  }
+  const section=details.querySelector('section');
+  section.replaceChildren();
+  const line=(kind,...texts)=>{
+    const row=document.createElement('div');
+    row.className=kind;
+    for(const text of texts){
+      const el=document.createElement('span');
+      el.textContent=text;
+      row.append(el);
+    }
+    section.append(row);
+    return row;
+  };
+  line('intel-total','在场 '+alive,'待入场 '+waiting,'首领 '+bosses);
+  const airTowersReady=g.towers.some(t=>t.health>0 && !t.isFrozen && airTowers.has(t.type) && t.type!=='howitzer');
+  if((air || counts.get('drone')?.waiting) && !airTowersReady)
+    line('intel-warning','有无人机来袭，当前没有可自动对空的建筑');
+  let focus=-1,miniMap;
+  const routeRows=[];
+  if(cores.length>1){
+    miniMap=document.createElement('canvas');
+    miniMap.className='intel-map';
+    miniMap.setAttribute('role','img');
+    section.append(miniMap);
+    line('intel-legend','● 地面　◆ 无人机　★ 首领　·　点选下方核心查看路线');
+  }
+  line('intel-head','核心方向','地面剩余','空中直距');
+  const distance=d=>Number.isFinite(d)?Number(d.toFixed(1))+' 格':'—';
+  lanes.forEach((lane,i)=>{
+    const row=line('intel-route','核心 '+(i+1)+' · '+lane.count+' 只',distance(lane.ground),distance(lane.air));
+    if(alertRanges.ground && lane.ground<=alertRanges.ground)row.children[1].className='intel-danger';
+    if(alertRanges.airEnabled && alertRanges.air && lane.air<=alertRanges.air)row.children[2].className='intel-danger';
+    if(miniMap){
+      routeRows.push(row);
+      row.tabIndex=0;
+      row.setAttribute('role','button');
+      row.onclick=()=>{
+        focus=focus===i?-1:i;
+        drawIntelMap(miniMap,lanes,routeRows,focus);
+        const panel=details.parentElement;
+        if(miniMap.getBoundingClientRect().top<panel.getBoundingClientRect().top)
+          miniMap.scrollIntoView({block:'nearest'});
+      };
+      row.onkeydown=e=>{
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();row.click()}
+      };
+    }
+  });
+  if(miniMap)drawIntelMap(miniMap,lanes,routeRows,focus);
+  if(counts.size){
+    line('intel-head','敌人类型','在场','待入场');
+    const sorted=[...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting);
+    for(const row of sorted){
+      const type=g.monsterTypes.find(m=>m.id===row.type);
+      line('intel-enemy',type?.name||row.type,row.alive||'—',row.waiting||'—');
+    }
+  }else line('intel-empty','本波已清场');
+  const buffs=contracts.filter(c=>c.max && contractRank(c.id)).map(c=>c.name+' ×'+contractRank(c.id));
+  if(buffs.length)line('intel-buffs','肉鸽强化　'+buffs.join(' · '));
+}
+
+// 只在暂停查看时绘制。按实际终点匹配全部支路，保留共享道路。
+function drawIntelMap(canvas,lanes,rows,focus){
+  const map=mapConfigs[gameData.selectedMap],cores=map.cores;
+  drawPreview(canvas,map);
+  const c=canvas.getContext('2d');
+  canvas.setAttribute('aria-label',focus<0?'全部核心路线':'通向核心 '+(focus+1)+' 的路线');
+  if(focus>=0){
+    c.fillStyle='#081425b0';c.fillRect(0,0,360,240);
+    const core=cores[focus];
+    c.strokeStyle='#6ed9c6';c.lineWidth=4;c.lineJoin='round';
+    for(const route of map.routes){
+      const end=route.at(-1);
+      if(end.x!==core.x || end.y!==core.y)continue;
+      c.beginPath();
+      for(const p of route)c.lineTo(p.x*20+10,p.y*20+10);
+      c.stroke();
+    }
+  }
+  c.font='bold 16px system-ui';c.textAlign='center';c.textBaseline='middle';
+  for(let layer=0;layer<3;layer++)lanes.forEach((lane,i)=>{
+    if(focus>=0 && i!==focus)return;
+    c.fillStyle=['#ffac76','#91dfff','#ff6580'][layer];
+    c.lineWidth=2;c.strokeStyle='#081526';
+    for(const [x,y,kind] of lane.points.values()){
+      if(kind!==layer)continue;
+      if(kind===2){c.strokeText('★',x,y);c.fillText('★',x,y);continue}
+      c.beginPath();
+      if(kind===0)c.arc(x,y,4,0,Math.PI*2);
+      else{c.moveTo(x,y-6);c.lineTo(x+5,y);c.lineTo(x,y+6);c.lineTo(x-5,y);c.closePath()}
+      c.stroke();c.fill();
+    }
+  });
+  cores.forEach(({x,y},i)=>{
+    rows[i].setAttribute('aria-pressed',String(i===focus));
+    const cx=x*20+10,cy=y*20+10;
+    c.fillStyle=focus<0 || i===focus?'#aaf8e7':'#778da5';
+    c.beginPath();c.arc(cx,cy,10,0,Math.PI*2);c.fill();
+    c.fillStyle='#0b192b';c.fillText(String(i+1),cx,cy);
+  });
+}
+
+function openBattleIntel(){
+  if(gameData.gameState!=='game' || selectingTarget() || document.querySelector('dialog[open]'))return;
+  if(isMobileVersion && gameData.selectedTower)document.getElementById('mobile-cancel').click();
+  if(!gameData.isPaused)pauseBtn.click();
+  if(isMobileVersion)toggleMobilePanel();
+  else document.getElementById('player-skills').classList.add('hidden');
+  const intel=document.getElementById('battle-intel');
+  intel.open=true;
+  showBattleIntel();
+  intel.parentElement.scrollTop=0;
+}
+
+function pauseInBackground(){
+  if(gameData.gameState!=='game' || gameData.isGameOver || gameData.isVictory)return;
+  gameData.lastTime=0;
+  // 选卡界面本身已暂停，保留进入选卡前的暂停状态。选卡是主动操作。
+  if(!gameData.isPaused){
+    gameData.isPaused=true;
+    pauseBtn.textContent='继续';
+    syncPauseTools();
+  }
+  saveSession();
+}
+
 function initSession() {
   const labels = ['难度','波数','金币','场上怪物','核心生命','击杀','FPS'];
   document.querySelectorAll('.game-info .info-item').forEach((el,i)=>el.dataset.label=labels[i]);
   fpsDisplay.textContent = '—';
-  speedBtn.title = '点击恢复 1 倍速';
   document.body.insertAdjacentHTML('beforeend',
     '<div id="session-notice" role="status" hidden></div>'+
     '<div id="pause-tools" hidden><strong>战斗暂停</strong><button id="save-game">保存进度</button>'+
-    '<button id="save-as">另存为</button><details><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
+    '<button id="save-as">另存为</button>'+
+    '<details id="battle-intel" name="pause-sections"><summary>战场情报</summary><section></section></details>'+
+    '<details name="pause-sections"><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
+  document.getElementById('battle-intel').ontoggle=showBattleIntel;
+  waveStatus.parentElement.title='暂停并查看战场情报（I）';
+  waveStatus.parentElement.onclick=openBattleIntel;
+  pauseBtn.title='暂停 / 继续（空格）';
+  speedBtn.title='点击恢复 1 倍速，数字键 1、2、4、8 快速调速';
   document.body.insertAdjacentHTML('beforeend','<dialog id="slot-dialog" aria-labelledby="slot-title"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="slot-title"></h2><p></p><div class="slot-list"></div></dialog>');
   scanSlots();
   window.addEventListener('storage',e=>{if(!e.key || slotNumbers.some(n=>slotKey(n)===e.key))scanSlots()});
@@ -15486,8 +15944,11 @@ function initSession() {
   document.getElementById('save-game').onclick = ()=>saveSession(true);
   document.getElementById('resume-game').onclick = ()=>openSlots('load');
   document.getElementById('save-as').onclick = ()=>openSlots('save');
-  window.addEventListener('pagehide',()=>saveSession());
-  document.addEventListener('visibilitychange',()=>{if (document.hidden) saveSession();});
+  window.addEventListener('pagehide',()=>{if(!document.hidden)pauseInBackground()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)pauseInBackground();
+    else gameData.lastTime=0;
+  });
 }
 
 </script>

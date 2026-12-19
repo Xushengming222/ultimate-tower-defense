@@ -263,6 +263,7 @@ function initEventListeners() {
     nextWaveBtn.addEventListener('click', () => {
       if (!gameData.isGameOver) {
         startNextWave();
+        if(gameData.isPaused)showBattleIntel();
         soundManager.playSound('buttonClickSound');
       }
     });
@@ -287,7 +288,7 @@ function initEventListeners() {
       pauseBtn.className = gameData.isPaused ?
         'bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg btn-3d transition-all' :
         'bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg btn-3d transition-all';
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, gameData.isPaused ? '游戏暂停' : '游戏继续', '#F59E0B', 2);
+      gameData.lastTime=0;
       soundManager.playSound('buttonClickSound');
     });
   }
@@ -585,8 +586,33 @@ const buildingSkillKeyMap = {
 document.addEventListener('keydown', (event) => {
   if (gameData.gameState !== 'game') return;
 
-  if (event.target.matches?.('input,textarea')) return;
+  if (event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+      event.target.matches?.('input,textarea,select,[contenteditable=true]') || document.querySelector('dialog[open]')) return;
   const key = event.key.toLowerCase();
+  if(key==='escape'){
+    if(!towerInfoScreen.classList.contains('hidden'))document.getElementById('close-tower-info').click();
+    else if(selectingTarget() || gameData.selectedTower){
+      handleCanvasRightClick(event);
+      if(isMobileVersion)syncMobileChoice();
+    } else if(isMobileVersion)toggleMobilePanel();
+    else document.getElementById('player-skills').classList.add('hidden');
+    return;
+  }
+  if(key===' ' || key==='p'){
+    if(key===' ' && event.target.matches?.('summary,[role=button],button:focus-visible') && event.target!==pauseBtn)return;
+    event.preventDefault();
+    pauseBtn.click();
+    return;
+  }
+  if(!towerInfoScreen.classList.contains('hidden'))return;
+  if(key==='i'){openBattleIntel();return}
+  if(['1','2','4','8'].includes(key)){
+    const slider=document.getElementById('speed-slider');
+    slider.value=key;
+    slider.dispatchEvent(new Event('input'));
+    slider.dispatchEvent(new Event('change'));
+    return;
+  }
 
   if (buildingSkillKeyMap[key]) {
     activateSkill(buildingSkillKeyMap[key]);
@@ -702,6 +728,7 @@ function changeGameState(state) {
       if (state === 'victory' || state === 'game-over') clearSession();
       else saveSession();
       document.getElementById('pause-tools').hidden = true;
+      document.getElementById('battle-intel').open=false;
     }
     gameData.gameState = state;
 
@@ -785,7 +812,8 @@ function changeGameState(state) {
         break;
       case 'game':
         gameScreen.classList.remove('hidden');
-        if(isMobileVersion){toggleMobilePanel();syncMobileChoice();resizeCanvas()}
+        if(isMobileVersion){toggleMobilePanel();syncMobileChoice()}
+        resizeCanvas();
         const playerSkillsContainer = document.getElementById('player-skills-container');
         if (playerSkillsContainer) {
           playerSkillsContainer.classList.remove('hidden');
@@ -1262,6 +1290,7 @@ function usePlayerSkill(skillId) {
   executePlayerSkill(skill);
   refreshEnergy();
   if (['sky','wind','earth','ice'].includes(skillId)) {
+    clearBuildChoice();
     if (isMobileVersion) toggleMobilePanel();
     else document.getElementById('player-skills').classList.add('hidden');
   }
@@ -1491,6 +1520,7 @@ function startGame(difficulty) {
 // 重置游戏
 function resetGame() {
   resetWaveQueues();
+  comboDirty=true;
   pauseStarted = 0;
   gameData.pendingActions = [];
   gameData.shieldMonsters = [];
@@ -1588,16 +1618,14 @@ function resetGame() {
 }
 
 // 连杀奖励系统（已取消）
-function handleKillStreak(monster) {
+function handleKillStreak(monster,defer=false) {
   gameData.killStreak++;
   gameData.killStreakTimer = 3; // 3秒内击杀下一个怪物算连杀
 
   gameData.currentGameKills++;
-  updateAchievementKills(monster);
+  updateAchievementKills(monster,defer);
 
-  if (gameData.killStreak >= 3) {
-    showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${gameData.killStreak}连杀!`, '#F59E0B', 2);
-  }
+  if (gameData.killStreak>=3 && gameData.displaySettings.showFloatingText)comboDirty=true;
 }
 
 function updateKillStreak(deltaTime) {
@@ -1944,14 +1972,14 @@ function reduceHealth(monster,amount) {
   gameData.gameStats.totalDamage+=actual;
   gameData.achievements.totalDamage+=actual;
 }
-function updateAchievementKills(monster) {
+function updateAchievementKills(monster,defer=false) {
   const a=gameData.achievements, p=progress(), wave=monster.spawnWave??gameData.currentWave;
   a.totalKills++;
   if(monster.type===gameData.waveSettings.bossMonster)a.bossKills++;
   a.maxCombo=Math.max(a.maxCombo,gameData.killStreak);
   p.kills[wave]=(p.kills[wave]||0)+1;
   a.maxWaveKills=Math.max(a.maxWaveKills,p.kills[wave]);
-  if(batchingFrame)awardsDirty=true;else checkAchievements();
+  if(!defer){if(batchingFrame)awardsDirty=true;else checkAchievements()}
 }
 
 function updateAchievementCompletion(noDamage) {
@@ -2006,6 +2034,79 @@ function generatePath() {
 function layerLabel(type) {
   return type==='anti-air'?'仅对空':type==='repair'?'支援':airTowers.has(type)?'空地':'仅对地';
 }
+// 面板只切换已有卡片的可见性，保留自动开关、等级、快捷键和礼盒额度。
+function buildFilters(panel,skills=false){
+  const bar=document.createElement('nav');
+  bar.className='combat-filter';
+  bar.setAttribute('aria-label',skills?'建筑技能筛选':'建筑筛选');
+  panel.dataset.filter='all';
+  const choices=skills?[['all','全部'],['built','已建']]:
+    [['all','全部'],['ground','对地'],['air','对空'],['control','控制'],['gift','免费']];
+  for(const [key,label] of choices){
+    const button=document.createElement('button');
+    button.dataset.filter=key;
+    button.textContent=label;
+    button.onclick=()=>{
+      hideAbilityTip();
+      panel.dataset.filter=key;
+      refreshFilters(panel);
+      (panel.closest('.mobile-panel')||panel).scrollTop=0;
+    };
+    bar.append(button);
+  }
+  if(skills){
+    const button=document.createElement('button');
+    button.id='auto-all';
+    button.title='切换本局所有建筑技能的自动释放，包括之后建造的建筑';
+    button.onclick=()=>{
+      const enable=!gameData.skills.every(s=>s.auto);
+      for(const s of gameData.skills)s.auto=enable;
+      for(const toggle of panel.querySelectorAll('.skill-auto')){
+        toggle.setAttribute('aria-pressed',String(enable));
+        toggle.textContent=enable?'自动 开':'自动 关';
+      }
+      refreshFilters(panel);
+      sessionNotice('全部建筑技能已'+(enable?'开启':'关闭')+'自动释放');
+    };
+    bar.append(button);
+  }
+  panel.prepend(bar);
+  const empty=document.createElement('p');
+  empty.className='filter-empty';
+  empty.textContent='建造后，对应技能会显示在这里';
+  empty.hidden=true;
+  panel.append(empty);
+  refreshFilters(panel);
+}
+const controlTowers=new Set(['ice','storm','shockwave','magnetic']);
+function refreshFilters(panel,built){
+  const skills=panel.id==='skill-selection';
+  if(!panel.querySelector('.combat-filter'))return;
+  if(skills){
+    built??=new Set(gameData.towers.filter(t=>t.health>0).map(t=>t.type));
+    const all=panel.querySelector('#auto-all'),enabled=gameData.skills.every(s=>s.auto);
+    all.setAttribute('aria-pressed',String(enabled));
+    all.textContent=enabled?'关闭自动':'全自动';
+  }else{
+    const gift=panel.querySelector('[data-filter="gift"]');
+    gift.hidden=!gameData.vouchers?.length;
+    if(gift.hidden && panel.dataset.filter==='gift')panel.dataset.filter='all';
+  }
+  const mode=panel.dataset.filter;
+  for(const button of panel.querySelectorAll('.combat-filter [data-filter]'))
+    button.setAttribute('aria-pressed',String(mode===button.dataset.filter));
+  let visible=0;
+  for(const card of panel.querySelectorAll(skills?'.skill-option':'.tower-option')){
+    const id=card.dataset.id;
+    const show=mode==='all' || (mode==='built' && built.has(id)) ||
+      (mode==='air' && airTowers.has(id)) || (mode==='ground' && !['anti-air','repair'].includes(id)) ||
+      (mode==='control' && controlTowers.has(id)) || (mode==='gift' && bestVoucher(id));
+    card.hidden=!show;
+    if(show)visible++;
+  }
+  panel.querySelector('.filter-empty').hidden=visible!==0;
+}
+
 function generateTowerSelection() {
   // 清空炮塔选择界面
   towerSelection.innerHTML = '';
@@ -2039,6 +2140,7 @@ function generateTowerSelection() {
 
     towerSelection.appendChild(towerOption);
   });
+  buildFilters(towerSelection);
   if(gameData.vouchers?.length)updateVoucherLabels();
   if(isMobileVersion)refreshQuickBuild(true);
 }
@@ -2098,7 +2200,7 @@ function generateSkillSelection() {
       toggle.setAttribute('aria-pressed',String(!!skill.auto));
       toggle.textContent=skill.auto?'自动 开':'自动 关';
     };
-    toggle.onclick=()=>{skill.auto=!skill.auto; sync()};
+    toggle.onclick=()=>{skill.auto=!skill.auto;sync();refreshFilters(skillSelection)};
     sync();
     actions.append(skillOption.querySelector('.skill-activate-button'),toggle);
     skillOption.append(actions);
@@ -2113,6 +2215,8 @@ function generateSkillSelection() {
 
     skillSelection.appendChild(skillOption);
   });
+  buildFilters(skillSelection,true);
+  updateSkillSelection();
 }
 
 // 升级建筑技能
@@ -2160,7 +2264,7 @@ function autoCastSkills(tower) {
 function activateSkill(skillId) {
   // 检查技能是否在冷却中
   if (gameData.skillCooldowns[skillId] && gameData.skillCooldowns[skillId] > 0) {
-    showFloatingText(gameData.gridSize.width / 2, 50, '技能冷却中！', '#EF4444', 2);
+    sessionNotice('技能冷却中 · 剩余 '+Math.ceil(gameData.skillCooldowns[skillId])+' 秒');
     return;
   }
 
@@ -2168,6 +2272,14 @@ function activateSkill(skillId) {
   const skill = gameData.skills.find(s => s.id === skillId);
   if (!skill) return;
 
+  if (!gameData.towers.some(t=>t.type===skillId && t.health>0 && !t.isFrozen)) {
+    sessionNotice('没有可用的'+(gameData.towerTypes.find(t=>t.id===skillId)?.name||'建筑'));
+    return;
+  }
+  if (skillId==='rocket' && !gameData.monsters.some(m=>m.health>0 && !m.isGhostInvisible)) {
+    sessionNotice('没有可锁定的目标，齐射已保留');
+    return;
+  }
   if (skillId==='howitzer' && !gameData.towers.some(t=>t.type==='howitzer' && t.cooldown>0)) {
     sessionNotice('没有正在冷却的核弹发射井');
     return;
@@ -2183,8 +2295,10 @@ function activateSkill(skillId) {
   updateSkillSelection();
 
   // 显示技能激活提示
-  showFloatingText(gameData.gridSize.width / 2, 50, `${skill.name}已激活！`, '#EF4444', 2);
-  soundManager.playSound('alertSound');
+  if(!skill.auto){
+    sessionNotice(skill.name+' · 已激活');
+    soundManager.playSound('alertSound');
+  }
 }
 
 // 激活技能效果
@@ -2239,9 +2353,10 @@ function activateSkillEffect(skillId) {
       break;
     case 'rocket':
       towers.forEach(tower => {
-        for (let i = 0; i < 5; i++) {
-          gameData.pendingActions.push({tower,delay:i * 150});
-        }
+        if(tower.isFrozen || tower.health<=0)return;
+        const target = findTarget(tower) || findTarget(tower,Infinity);
+        if (!target) return;
+        for (let lane=-2; lane<=2; lane++) createRocketProjectile(tower,target,lane);
       });
       break;
     case 'electro':
@@ -2346,7 +2461,16 @@ function updateSkillSelection() {
   const skillSelection = document.getElementById('skill-selection');
   if (!skillSelection) return;
 
-  let hasChanged = false;
+  const built=new Set(),ready=new Set();
+  for(const t of gameData.towers)if(t.health>0){
+    built.add(t.type);
+    if(!t.isFrozen)ready.add(t.type);
+  }
+  const signature=[...built].join('/');
+  if(skillSelection.dataset.roster!==signature){
+    skillSelection.dataset.roster=signature;
+    refreshFilters(skillSelection,built);
+  }
   const skillOptions = skillSelection.querySelectorAll('.skill-option');
   skillOptions.forEach(option => {
     const skillId = option.dataset.id;
@@ -2355,7 +2479,8 @@ function updateSkillSelection() {
 
     const cooldown = gameData.skillCooldowns[skillId] || 0;
     const cooldownRemaining = Math.max(0, Math.ceil(cooldown));
-    const displayKey = [skill.level, skill.cooldown, skill.upgradeCostBase, cooldownRemaining].join('/');
+    const status=ready.has(skillId)?'':built.has(skillId)?'冻结中':'未建造';
+    const displayKey = [skill.level, skill.cooldown, skill.upgradeCostBase, cooldownRemaining,status].join('/');
     if (option.dataset.displayKey === displayKey) return;
     option.dataset.displayKey = displayKey;
     const isOnCooldown = cooldown > 0;
@@ -2382,8 +2507,8 @@ function updateSkillSelection() {
 
     const activateButton = option.querySelector('.skill-activate-button');
     if (activateButton) {
-      activateButton.disabled = isOnCooldown;
-      activateButton.textContent = isOnCooldown ? `冷却中 (${cooldownRemaining}s)` : '激活技能';
+      activateButton.disabled = isOnCooldown || !!status;
+      activateButton.textContent = status || (isOnCooldown ? `冷却 ${cooldownRemaining}s` : '激活技能');
     }
 
     const upgradeButton = option.querySelector('.skill-upgrade-button');
@@ -2497,6 +2622,7 @@ function bestVoucher(type) {
   return gameData.vouchers?.find(v=>v.type===type);
 }
 function updateVoucherLabels(){
+  refreshFilters(towerSelection);
   if(isMobileVersion)refreshQuickBuild();
   for(const el of towerSelection.querySelectorAll('.tower-option')){
     const list=gameData.vouchers.filter(v=>v.type===el.dataset.id);
@@ -2522,6 +2648,7 @@ function collectGift(box) {
   g.vouchers.sort((a,b)=>b.level-a.level);
   updateVoucherLabels();
   const card=towerSelection.querySelector('[data-id="'+box.type+'"]');
+  if(card.hidden){towerSelection.dataset.filter='gift';refreshFilters(towerSelection)}
   card.click();
   if(!isMobileVersion)card.scrollIntoView({block:'nearest'});
   const type=g.towerTypes.find(t=>t.id===box.type);
@@ -3215,6 +3342,36 @@ function handleCanvasClick(event) {
   }
 }
 
+// 技能按原有逆序结算，统一刷新战报和成就，不为玩家击杀发放金币。
+function strikeGroup(batch,monster,damage,color,meteor=false){
+  if(monster.health<=0)return;
+  const hit=damage*vulnerability(monster);
+  reduceHealth(monster,hit);
+  const {x,y}=monster.position;
+  const cell=Math.floor(x)+32*Math.floor(y);
+  if(batch.cells.size<32 && !batch.cells.has(cell)){
+    batch.cells.add(cell);
+    if(gameData.displaySettings.showDamageNumbers)showFloatingText(x,y,'-'+Math.floor(hit),color);
+    if(meteor)createHitEffect(x,y,'sky');
+  }
+  if(monster.health>0)return;
+  if(gameData.endlessMode.active)gameData.endlessMode.totalKills++;
+  batch.dead.push(monster);
+  if(monster.type===gameData.waveSettings.bossMonster)batch.boss=true;
+  showMonsterDefeat(monster);
+  handleKillStreak(monster,true);
+}
+
+function finishStrikes(batch){
+  if(!batch.dead.length)return;
+  compactDefeated(batch.dead);
+  if(batchingFrame)awardsDirty=true;
+  else checkAchievements();
+  updateGameInfo();
+  if(batch.boss)updateBossHealthBar();
+  soundManager.playSound('enemyDieSound');
+}
+
 // 执行天之降诞技能
 function executeSkySkill(gridX, gridY) {
   const skill = gameData.playerSkills.find(s => s.id === 'sky');
@@ -3223,6 +3380,7 @@ function executeSkySkill(gridX, gridY) {
   const damage = playerDamage(skill);
 
   // 对3x3区域造成伤害
+  const batch={dead:[],cells:new Set()};
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
     const dx = monster.position.x - gridX;
@@ -3230,34 +3388,10 @@ function executeSkySkill(gridX, gridY) {
     const distance = Math.sqrt(dx * dx + dy * dy);
 
     if (distance < 1.5) {
-      reduceHealth(monster,damage * vulnerability(monster));
-      if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#F59E0B', 1);
-      }
-      createHitEffect(monster.position.x, monster.position.y, 'sky');
-
-      if (monster.health <= 0) {
-        if (gameData.endlessMode.active) {
-          gameData.endlessMode.totalKills++;
-        }
-
-        // 创建击杀粒子效果
-        showMonsterDefeat(monster);
-
-        gameData.monsters.splice(i, 1);
-
-        const money = awardKill(monster,true);
-        updateGameInfo();
-
-        handleKillStreak(monster);
-
-        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-        soundManager.playSound('enemyDieSound');
-
-        refreshBossAfterRemoval(monster);
-      }
+      strikeGroup(batch,monster,damage,'#F59E0B',true);
     }
   }
+  finishStrikes(batch);
 
   // 创建陨石效果
   playerCast('sky',gridX,gridY,1.5,.72);
@@ -3285,6 +3419,7 @@ function executeWindSkill(gridX, gridY) {
   const pullRange = 6 + (skill.level - 1) * 1; // 增加聚集范围
 
   // 将一定范围内的怪物聚集到目标点
+  const batch={dead:[],cells:new Set()};
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
     const dx = gridX - monster.position.x;
@@ -3301,32 +3436,10 @@ function executeWindSkill(gridX, gridY) {
       monster.position.x += pullStrength ? (dx / distance) * pullStrength + offsetX * 0.15 : 0;
       monster.position.y += pullStrength ? (dy / distance) * pullStrength + offsetY * 0.15 : 0;
 
-      reduceHealth(monster,damage * vulnerability(monster));
-      if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#06B6D4', 1);
-      }
-
-      if (monster.health <= 0) {
-        if (gameData.endlessMode.active) {
-          gameData.endlessMode.totalKills++;
-        }
-
-        showMonsterDefeat(monster);
-
-        gameData.monsters.splice(i, 1);
-
-        const money = awardKill(monster,true);
-        updateGameInfo();
-
-        handleKillStreak(monster);
-
-        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-        soundManager.playSound('enemyDieSound');
-
-        refreshBossAfterRemoval(monster);
-      }
+      strikeGroup(batch,monster,damage,'#06B6D4');
     }
   }
+  finishStrikes(batch);
 
   // 创建风效果
   playerCast('wind',gridX,gridY,pullRange,.82);
@@ -3398,6 +3511,7 @@ function executeEarthSkill(gridX, gridY) {
   const damage = playerDamage(skill);
 
   // 对一定范围内的怪物进行击退和伤害
+  const batch={dead:[],cells:new Set()};
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
     const dx = monster.position.x - gridX;
@@ -3438,31 +3552,10 @@ function executeEarthSkill(gridX, gridY) {
         }
       }
 
-      reduceHealth(monster,damage * vulnerability(monster));
-      if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#8B5CF6', 1);
-      }
-
-      if (monster.health <= 0) {
-        if (gameData.endlessMode.active) {
-          gameData.endlessMode.totalKills++;
-        }
-
-        showMonsterDefeat(monster);
-
-        gameData.monsters.splice(i, 1);
-
-        const money = awardKill(monster,true);
-        handleKillStreak(monster);
-        updateGameInfo();
-
-        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-        soundManager.playSound('enemyDieSound');
-
-        refreshBossAfterRemoval(monster);
-      }
+      strikeGroup(batch,monster,damage,'#8B5CF6');
     }
   }
+  finishStrikes(batch);
 
   // 创建地震波效果
   playerCast('earth',gridX,gridY,pushRange,.85);
@@ -3518,7 +3611,7 @@ function createLightBeamEffect(x,y) {
 // 创建终极信任特效
 function createUltimateEffect(damage) {
   // 三道波纹共享命中记录，同一怪物每次施法只结算一次。
-  const damagedMonsters=[];
+  const damagedMonsters=new Set();
   for (let wave=0; wave<3; wave++) {
     const lifetime=1.5+wave*.3;
     gameData.effects.push({
@@ -3655,8 +3748,7 @@ function handleCanvasRightClick(event) {
 
   event.preventDefault();
   clearCanvasHover();
-  gameData.selectedTower = null;
-  document.querySelectorAll('.tower-option.selected').forEach(option => option.classList.remove('selected'));
+  clearBuildChoice();
 
   if (gameData.isHowitzerTargeting) {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '已取消', '#EF4444', 2);
@@ -3668,6 +3760,12 @@ function handleCanvasRightClick(event) {
   gameData.isSkySkillActive = gameData.isWindSkillActive = false;
   gameData.isEarthSkillActive = gameData.isIceSkillActive = false;
   updatePauseVisibility();
+}
+
+// 切换到选点模式只取消建造预览，不消耗免费额度。
+function clearBuildChoice(){
+  gameData.selectedTower=null;
+  document.querySelectorAll('.tower-option.selected').forEach(option=>option.classList.remove('selected'));
 }
 
 // 放置炮塔
@@ -3749,6 +3847,8 @@ function placeTower(x, y) {
 
   // 添加炮塔
   gameData.towers.push(tower);
+  updateSkillSelection();
+  if(gameData.isPaused)showBattleIntel();
 
   // 更新统计
   gameData.gameStats.towersBuilt++;
@@ -3999,6 +4099,7 @@ function startHowitzerTargeting(tower) {
   closeTowerInfo();
 
   // 进入目标选择模式
+  clearBuildChoice();
   gameData.isHowitzerTargeting = true;
   updatePauseVisibility();
   gameData.selectedHowitzer = tower;
@@ -4054,6 +4155,8 @@ function sellTower() {
   const index = gameData.towers.indexOf(tower);
   if (index !== -1) {
     gameData.towers.splice(index, 1);
+    updateSkillSelection();
+    if(gameData.isPaused)showBattleIntel();
   }
 
   // 隐藏炮塔信息界面
@@ -4068,9 +4171,9 @@ function updateGameInfo() {
   difficultyDisplay.textContent = `${getDifficultyName(gameData.difficulty)}`;
 
   // 无尽模式显示 ∞
-  const waveDisplayText = gameData.waveSettings.endlessMode && gameData.currentWave > gameData.waveSettings.maxBaseWave
+  const waveDisplayText = gameData.waveSettings.endlessMode
     ? `${gameData.currentWave} (∞)`
-    : `${gameData.currentWave}/${gameData.waveSettings.endlessMode?gameData.waveSettings.maxBaseWave:CAMPAIGN_WAVES}`;
+    : `${gameData.currentWave}/${CAMPAIGN_WAVES}`;
   waveDisplay.textContent = waveDisplayText;
 
   moneyDisplay.textContent = `${gameData.money}`;
@@ -4212,15 +4315,26 @@ function getDifficultyName(difficulty) {
 }
 
 // 显示浮动文本
-function showFloatingText(gridX, gridY, text, color) {
+function showFloatingText(gridX, gridY, text, color, kind) {
   if (gameData.displaySettings && !gameData.displaySettings.showFloatingText) return;
-
-  const x = gameData.gridOffset.x + gridX * gameData.cellSize + gameData.cellSize / 2;
-  const y = gameData.gridOffset.y + gridY * gameData.cellSize + gameData.cellSize / 2;
+  const list=gameData.floatingTexts;
+  const gold=kind==='gold';
+  if(gold){
+    const amount=Number(text.slice(1));
+    for(let i=list.length-1;i>=Math.max(0,list.length-12);i--){
+      const old=list[i];
+      if(old.time>.28)break;
+      if(old.gold && Math.abs(old.gridX-gridX)<1.15 && Math.abs(old.gridY-gridY)<1.15){
+        old.gold+=amount;
+        old.text='+'+old.gold;
+        return;
+      }
+    }
+  }
+  if(list.length>=96)list.splice(0,16);
 
   const floatingText = {
-    x,
-    y,
+    gridX,gridY,gold:gold?Number(text.slice(1)):0,
     text,
     color,
     time: 0
@@ -4235,6 +4349,7 @@ function createExplosion(gridX, gridY, radius) {
   const y = gameData.gridOffset.y + gridY * gameData.cellSize + gameData.cellSize / 2;
 
   const explosion = {
+    gridX,gridY,gridRadius:radius,
     x,
     y,
     radius: radius * gameData.cellSize,
@@ -4258,6 +4373,9 @@ function createLaser(startX, startY, endX, endY, towerType) {
 
   const laser = {
     type: 'laser',
+    gridX:(startX-gameData.gridOffset.x)/gameData.cellSize,
+    gridY:(startY-gameData.gridOffset.y)/gameData.cellSize,
+    gridLength:length/gameData.cellSize,
     towerType: towerType || 'laser',
     x: startX,
     y: startY,

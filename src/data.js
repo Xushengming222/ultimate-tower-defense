@@ -275,7 +275,7 @@ const gameData = {
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退，改为减速20%持续0.1秒' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
-    { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
+    { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒5秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
     { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' }
   ],
 
@@ -747,7 +747,7 @@ const baseTowerHealth = 2000;
     prism:'最多折射2次，每次伤害降低40%，折射距离最多2格',
     shockwave:'半径0.8格内最多眩晕3个目标0.75秒，Boss时间为1/4，机械士兵免疫'
   };
-  const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮依次发射5枚火箭弹',
+  const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮同时发射5枚火箭弹',
     magnetic:'10秒内减速提升至45%，牵引距离提升至1.6格',prism:'10秒内最多折射4次，伤害提升50%',
     poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标',flame:'10秒内灼烧0.75格内最多3个目标'};
   for (const t of gameData.towerTypes) if (info[t.id]) t.special=info[t.id];
@@ -808,9 +808,12 @@ function monsterStats(base, wave, difficulty) {
   // 普通波同时增加人数与单体血量；20 波后改为较缓的独立曲线。
   const early = Math.min(n, 19);
   const pressure = Math.max(0, wave - 70);
-  // 只在桌面无尽模式逐渐拉开难度，标准战役沿用原曲线。
+  // 无尽模式逐渐拉开难度，标准战役沿用原曲线。
   const tuning = gameData.waveSettings.endlessMode && endlessTuning[gameData.difficulty];
-  const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2 : 1;
+  // 简单模式满级阵容的余量较大，300 波以后逐渐提高压力，不改变前期或其他难度。
+  const lateEasy=tuning===endlessTuning.easy ? Math.max(0,wave-300)/200 : 0;
+  const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2
+    + .78*lateEasy*lateEasy : 1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :
     1 + 0.10 * early + 0.009 * early * early + late * (0.23 + 0.00065 * late)
     + 0.0009 * pressure * pressure;

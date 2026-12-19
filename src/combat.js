@@ -223,7 +223,8 @@ function updateStep() {
 
 
   // 更新炮塔
-  updateTowers();
+  combatGrid.begin();
+  try {updateTowers()} finally {combatGrid.end()}
 
   // 更新怪物
   updateMonsters();
@@ -235,7 +236,8 @@ function updateStep() {
   checkCoreAlert();
 
   // 更新 projectile
-  updateProjectiles();
+  combatGrid.begin();
+  try {updateProjectiles()} finally {combatGrid.end()}
 
   // 更新爆炸效果
   updateExplosions();
@@ -510,11 +512,78 @@ function validLayer(type,m) {
   return type==='anti-air' ? m.type==='drone' : !air || airTowers.has(type);
 }
 
+// 同一批攻击共用 2×2 格的空间索引。每位对应原数组下标，按出场顺序
+// 枚举命中候选，平局、穿刺顺序和伤害仍由原规则裁定。
+const combatGrid=(()=>{
+  const columns=9,rows=6;
+  let masks=new Uint32Array(0), union=new Uint32Array(0);
+  const scratch=[];
+  let active=false,words=0,requests=0;
+  const clampX=x=>Math.min(columns-1,Math.max(0,Math.floor(x/2)));
+  const clampY=y=>Math.min(rows-1,Math.max(0,Math.floor(y/2)));
+  function mark(i,pos){
+    const cell=clampY(pos.y)*columns+clampX(pos.x);
+    masks[cell*words+(i>>>5)]|=1<<(i&31);
+  }
+  function build(list){
+    words=Math.ceil(list.length/32);
+    if(union.length<words){
+      union=new Uint32Array(words+32);
+      masks=new Uint32Array(union.length*columns*rows);
+    }else masks.fill(0,0,words*columns*rows);
+    for(let i=0;i<list.length;i++)mark(i,list[i].position);
+  }
+  return {
+    begin(){active=gameData.monsters.length>=384;words=requests=0},
+    end(){active=false;scratch.length=0},
+    moved(m){
+      // 只需补入新格。旧格中的候选仍会经过精确距离检查。
+      if(!active || !words)return;
+      const i=gameData.monsters.indexOf(m);
+      if(i>=0)mark(i,m.position);
+    },
+    query(x,y,r){
+      const list=gameData.monsters;
+      if(!active || r>=8 || ++requests<3)return list;
+      if(!words)build(list);
+      union.fill(0,0,words);
+      const x0=clampX(x-r),x1=clampX(x+r),y0=clampY(y-r),y1=clampY(y+r);
+      for(let row=y0;row<=y1;row++)for(let col=x0;col<=x1;col++){
+        const start=(row*columns+col)*words;
+        for(let i=0;i<words;i++)union[i]|=masks[start+i];
+      }
+      let n=0;
+      for(let i=0;i<words;i++){
+        let bits=union[i];
+        while(bits){
+          const bit=31-Math.clz32(bits&-bits);
+          scratch[n++]=list[(i<<5)+bit];
+          bits&=bits-1;
+        }
+      }
+      scratch.length=n;
+      return scratch;
+    }
+  };
+})();
+
+// 数组压缩会改变下标，命中缓存前始终校验对象身份。无需把索引写入存档。
+const targetIndices=new WeakMap();
+function onField(m) {
+  const list=gameData.monsters;
+  if(list.length<256)return list.includes(m);
+  if(list[targetIndices.get(m)]===m)return true;
+  const i=list.indexOf(m);
+  if(i<0)return false;
+  targetIndices.set(m,i);
+  return true;
+}
+
 // 先选直接命中的目标，再按距离选有限个邻居。挤在同一点也不能绕过数量上限。
 function nearbyHits(type,center,radius,count,primary) {
   const hits=[];
   const radius2=radius*radius;
-  for (const m of gameData.monsters) {
+  for (const m of combatGrid.query(center.x,center.y,radius)) {
     if (m.health<=0 || !validLayer(type,m)) continue;
     const d=(m.position.x-center.x)**2+(m.position.y-center.y)**2;
     if (d>radius2) continue;
@@ -549,21 +618,22 @@ function canAimAt(tower, m) {
 function findTarget(tower, range = attackRange(tower)) {
   const mode = tower.targetMode || 'nearest';
   const limit = range * range;
+  const nearest=mode==='nearest',x=tower.position.x,y=tower.position.y;
   let best = null, bestScore = Infinity, bestDistance = Infinity;
   // 使用当前帧存活列表，避免空间索引刷新前锁定已被移除的目标。
-  const targets=gameData.monsters;
+  const targets=combatGrid.query(tower.position.x,tower.position.y,range);
   for(let i=0;i<targets.length;i++) {
     const m=targets[i];
-    if (!canAimAt(tower,m)) continue;
-    const dx=m.position.x-tower.position.x, dy=m.position.y-tower.position.y;
+    const dx=m.position.x-x, dy=m.position.y-y;
     const distance=dx*dx+dy*dy;
-    if (distance > limit) continue;
+    if (distance>limit || (nearest && distance>=bestDistance) || !canAimAt(tower,m)) continue;
     const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
       mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) : distance;
     if (score < bestScore || (score === bestScore && distance < bestDistance)) {
       best=m;
       bestScore=score;
       bestDistance=distance;
+      if(nearest && distance===0)break;
     }
   }
   return best;
@@ -864,7 +934,7 @@ function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
   let closestTarget = null;
   let closestDistance = Infinity;
   const range=attackRange(tower);
-  for (const monster of gameData.monsters) {
+  for (const monster of combatGrid.query(currentTarget.position.x,currentTarget.position.y,2)) {
     // 排除已反射的目标
     if (reflectedTargets.includes(monster) || !canAimAt(tower,monster)) continue;
 
@@ -936,13 +1006,16 @@ function createLaserReflectionEffect(tower, firstTarget) {
 }
 
 // 创建火箭 projectile
-function createRocketProjectile(tower, target) {
+function createRocketProjectile(tower, target, lane=0) {
   recordShot(tower, target.position);
+  // 同帧齐射的五枚弹从炮口两侧分开，沿各自的航线汇聚到同一落点。
+  const dx=target.position.x-tower.position.x, dy=target.position.y-tower.position.y;
+  const offset=lane*.19/(Math.hypot(dx,dy)||1);
   const projectile = {
     type: 'rocket',
     towerType: tower.type,
     damage: shotDamage(tower),
-    position: { ...tower.position },
+    position: {x:tower.position.x-dy*offset,y:tower.position.y+dx*offset},
     target: { ...target.position },
     lock: target,
     speed: 5, // 格/秒
@@ -1010,6 +1083,7 @@ function pullAlongRoute(m, center, budget) {
       m.pathIndex=i;
       m.progress=progress;
       m.position={x,y};
+      combatGrid.moved(m);
       m.magnetCooldown=3;
       m.nextPullDistance=remaining-.5; // 必须越过上次受力位置半格，不能永久困住慢速怪。
     }
@@ -1082,17 +1156,17 @@ function updateProjectiles() {
       case 'electro':
       case 'anti-air':
       case 'howitzer':
-        // 制导弹不随每帧的血量或设置变动改道。仅丢失原目标时重新索敌。
+        // 丢失锁定时冻结落点，剩余飞行过程不再引用原目标或改道。
         if (projectile.lock) {
-          if (!canAimAt(projectile.tower,projectile.lock) || !gameData.monsters.includes(projectile.lock)) {
-            projectile.lock = findTarget(projectile.tower);
-            if (!projectile.lock) {
-              gameData.projectiles.splice(i,1);
-              continue;
-            }
+          const lock=projectile.lock;
+          if (!lock.isGhostInvisible && lock.position) {
+            projectile.target.x=lock.position.x;
+            projectile.target.y=lock.position.y;
           }
-          projectile.target.x = projectile.lock.position.x;
-          projectile.target.y = projectile.lock.position.y;
+          if (!canAimAt(projectile.tower,lock) || !onField(lock)) {
+            projectile.lock=null;
+            projectile.lostLock=true;
+          }
         }
         // 获取目标位置
         let targetX, targetY;
@@ -1113,7 +1187,7 @@ function updateProjectiles() {
         // 狙击炮子弹速度很快，只追踪目标怪物
         if (projectile.type === 'sniper') {
           // 检查目标怪物是否还存在
-          if (!projectile.target || !gameData.monsters.includes(projectile.target)) {
+          if (!projectile.target || !onField(projectile.target)) {
             // 目标已消失，移除子弹
             gameData.projectiles.splice(i, 1);
             continue;
@@ -1164,12 +1238,14 @@ function updateProjectiles() {
           projectile.maxDistance - projectile.distance);
         const {x, y} = projectile.direction;
         const hits = [];
-        for (const monster of gameData.monsters) {
-          if (!validLayer('pierce',monster) || monster.health <= 0 || projectile.hitTargets.has(monster)) continue;
+        const half=step/2;
+        const candidates=combatGrid.query(projectile.position.x+x*half,projectile.position.y+y*half,half+.5);
+        for (const monster of candidates) {
           const dx = monster.position.x - projectile.position.x;
           const dy = monster.position.y - projectile.position.y;
           const along = Math.max(0, Math.min(step, dx*x + dy*y));
           if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
+          if (monster.health<=0 || !validLayer('pierce',monster) || projectile.hitTargets.has(monster)) continue;
           const rank=dx*x+dy*y, cap=projectile.penetration-projectile.hitTargets.size;
           if(hits.length===cap && hits[cap-1].along<=rank)continue;
           let j=hits.length;
@@ -1207,7 +1283,7 @@ function applyPoison(monster, dose) {
   layers.sort((a,b) => b-a);
   if (layers.length > 10) layers.pop();
   monster.poisonDamage = layers.reduce((sum,d) => sum+d,0);
-  monster.poisonDuration = 8;
+  monster.poisonDuration = 5;
   monster.vulnerableTime = 2;
   if (!monster.isPoisoned) monster.poisonTimer = 0;
   monster.isPoisoned = true;
@@ -1245,6 +1321,7 @@ function stormPush(m) {
   m.progress=Math.max(0,offset);
   const fraction=m.progress/(Math.hypot(dx,dy)||1);
   m.position={x:a.x+dx*fraction,y:a.y+dy*fraction};
+  combatGrid.moved(m);
 }
 
 function handleProjectileHit(projectile, targetMonster = null) {
@@ -1260,12 +1337,17 @@ function handleProjectileHit(projectile, targetMonster = null) {
   }
 
   if (projectile.type==='rocket'||projectile.type==='howitzer') return resolveBlast(projectile);
+  // 非范围型制导弹失锁后只有落点特效，不把伤害转给远处的新目标。
+  if (projectile.lostLock) {
+    createExplosion(projectile.position.x,projectile.position.y,.35);
+    return;
+  }
   switch (projectile.type) {
     case 'normal':
     case 'sniper':
       // 如果没有传入目标怪物，则寻找附近的怪物
       const aimed = projectile.aimedAt;
-      const hitAim = aimed && aimed.health > 0 && gameData.monsters.includes(aimed) &&
+      const hitAim = aimed && aimed.health > 0 && onField(aimed) &&
         Math.hypot(aimed.position.x-projectile.position.x,aimed.position.y-projectile.position.y) <= .5;
       const monsterToDamage = targetMonster || (hitAim ? aimed : findClosestMonster(projectile.position.x, projectile.position.y, 0.5, projectile.towerType));
       if (monsterToDamage && validLayer(projectile.towerType,monsterToDamage)) {
@@ -1459,16 +1541,16 @@ function findClosestMonster(x, y, radius, type) {
   let closestMonster = null;
   let closestDistance = Infinity;
 
-  gameData.monsters.forEach(monster => {
+  for (const monster of combatGrid.query(x,y,radius)) {
     const dx = monster.position.x - x;
     const dy = monster.position.y - y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
+    const distance = dx * dx + dy * dy;
 
-    if (validLayer(type,monster) && monster.health > 0 && !monster.isGhostInvisible && distance < closestDistance && distance <= radius) {
+    if (validLayer(type,monster) && monster.health > 0 && !monster.isGhostInvisible && distance < closestDistance && distance <= radius*radius) {
       closestDistance = distance;
       closestMonster = monster;
     }
-  });
+  }
 
   return closestMonster;
 }
@@ -1476,8 +1558,25 @@ function findClosestMonster(x, y, radius, type) {
 // 更新怪物
 // 同一逻辑步内的医疗兵共用受伤名单。持续伤害和离场同步改动该名单。
 let woundedThisStep=null;
+// 死亡按原有逆序即时结算。大波次只在本步结束时整理一次数组，
+// 保留幸存者和新召唤物的相对顺序，也不提前删除本步刚被毒死的敌人。
+const settledDeaths=[];
 function updateMonsters() {
-  try { advanceMonsters(); } finally { woundedThisStep=null; }
+  try { advanceMonsters(); } finally {
+    woundedThisStep=null;
+    if(settledDeaths.length)compactDefeated(settledDeaths);
+  }
+}
+function compactDefeated(dead){
+  const list=gameData.monsters;
+  let write=0,death=dead.length-1;
+  for(let read=0;read<list.length;read++){
+    if(death>=0 && list[read]===dead[death]){death--;continue}
+    if(write!==read)list[write]=list[read];
+    write++;
+  }
+  list.length=write;
+  dead.length=0;
 }
 function advanceMonsters() {
   const abilityTime = gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime;
@@ -1515,7 +1614,7 @@ function advanceMonsters() {
           const splitCoreDamage = monster.coreDamage;
 
           const splitMonster = {
-            id: `monster-${Date.now()}-${gameData.monsters.length}`,
+            id: `monster-${Date.now()}-${gameData.monsters.length-settledDeaths.length}`,
             type: 'splitter',
             name: '小分裂者',
             health: splitHealth,
@@ -1574,7 +1673,8 @@ function advanceMonsters() {
       showMonsterDefeat(monster);
 
       // 移除怪物
-      gameData.monsters.splice(i, 1);
+      if(gameData.monsters.length>=256)settledDeaths.push(monster);
+      else gameData.monsters.splice(i, 1);
 
       // 添加金钱
       const money = awardKill(monster);
@@ -1583,7 +1683,7 @@ function advanceMonsters() {
       handleKillStreak(monster);
 
       // 显示浮动文本
-      if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
+      if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#f8cd68', 'gold');
 
       // 播放敌人死亡音效
       soundManager.playSound('enemyDieSound');
@@ -1664,7 +1764,7 @@ function advanceMonsters() {
       if (monster.slowDuration <= 0) {
         monster.isSlowed = false;
         monster.speed = monster.originalSpeed ?? monster.speed;
-        delete monster.originalSpeed;
+        monster.originalSpeed=undefined;
       }
     }
 
@@ -1825,7 +1925,7 @@ function advanceMonsters() {
     } else if (monster.type === 'summoner') {
       // 召唤师：每隔8秒召唤一个普通士兵
       monster.summonTimer -= abilityTime;
-      if (monster.summonTimer <= 0 && gameData.monsters.length < 30) {
+      if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) {
         const monsterData = gameData.monsterTypes.find(m => m.id === 'normal');
         const difficulty = gameData.difficultySettings[gameData.difficulty];
         const {health, speed, coreDamage} = monsterStats(monsterData, monster.spawnWave ?? gameData.currentWave, difficulty);
@@ -1923,7 +2023,7 @@ function advanceMonsters() {
       // BOSS特殊效果 - 优化性能
       // 减少召唤频率和数量
       monster.summonTimer -= abilityTime;
-      if (monster.summonTimer <= 0 && gameData.monsters.length < 30) { // 限制最多30个怪物同时存在
+      if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) { // 限制最多30个怪物同时存在
         // 随机选择一个怪物类型
         const monsterType = gameData.waveSettings.allMonsters[Math.floor(Math.random() * gameData.waveSettings.allMonsters.length)];
         const monsterData = gameData.monsterTypes.find(m => m.id === monsterType);
@@ -2319,43 +2419,16 @@ function updateEffects() {
           const progress = 1 - (effect.lifetime / effect.maxLifetime);
           const currentX = effect.x + (effect.targetX - effect.x) * progress;
 
-          if (!effect.damagedMonsters) {
-            effect.damagedMonsters = [];
+          const hits=effect.damagedMonsters??=new Set();
+          const batch={dead:[],cells:new Set()};
+          const left=(effect.previousX??effect.x)-.5,right=currentX+.5;
+          for(let j=gameData.monsters.length-1;j>=0;j--){
+            const m=gameData.monsters[j];
+            if(m.position.x<left || m.position.x>right || hits.has(m))continue;
+            strikeGroup(batch,m,ultimateDamage,'#DC2626');
+            if(m.health>0)hits.add(m);
           }
-
-          for (let i = gameData.monsters.length - 1; i >= 0; i--) {
-            const monster = gameData.monsters[i];
-
-            if (effect.damagedMonsters.includes(monster)) {
-              continue;
-            }
-
-            // 检测上一帧至当前帧扫过的整条带，低帧率下也不会跳过目标。
-            if (monster.position.x >= (effect.previousX ?? effect.x)-.5 && monster.position.x <= currentX+.5) {
-              reduceHealth(monster,ultimateDamage * vulnerability(monster));
-              effect.damagedMonsters.push(monster);
-              showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(ultimateDamage * vulnerability(monster))}`, '#DC2626', 1);
-
-              if (monster.health <= 0) {
-                if (gameData.endlessMode.active) {
-                  gameData.endlessMode.totalKills++;
-                }
-
-                showMonsterDefeat(monster);
-
-                gameData.monsters.splice(i, 1);
-
-                const money = awardKill(monster,true);
-                handleKillStreak(monster);
-                updateGameInfo();
-
-                if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-                soundManager.playSound('enemyDieSound');
-
-                refreshBossAfterRemoval(monster);
-              }
-            }
-          }
+          finishStrikes(batch);
           effect.previousX=currentX;
         }
 
@@ -2373,7 +2446,7 @@ function updateFloatingTexts() {
     const text = gameData.floatingTexts[i];
 
     text.time += gameData.deltaTime;
-    text.y -= 30 * gameData.deltaTime; // 向上移动
+    // 用格子位置与经过时间绘制，旋转屏幕时浮字仍跟随原来的位置。
 
     if (text.time >= 1) {
       gameData.floatingTexts.splice(i, 1);

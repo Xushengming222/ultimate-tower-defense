@@ -793,6 +793,12 @@ canvas {
   background:linear-gradient(90deg,#d54d62,#ff9b75);transition:transform .1s linear}
 @media(max-width:940px){.boss-row{font-size:10px;flex-wrap:wrap;padding:3px 6px 6px}}
 .tower-option p.voucher-price {color:#ffda89!important;background:#432f1c;border-radius:5px;font-weight:bold;padding:3px 5px}
+#combo-badge {position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:18;
+  padding:3px 12px;background:#1a2639ed;color:#ffd28a;border:1px solid #85683e;
+  border-radius:20px;font:700 13px/1.45 system-ui;pointer-events:none;white-space:nowrap}
+#combo-badge[hidden],body:has(.wave-notification.show,#mobile-cancel:not([hidden]),#pause-tools:not([hidden])) #combo-badge {display:none}
+[data-device=desktop] #combo-badge {bottom:75px}
+body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px}
 #award-toast {position:fixed;right:16px;bottom:76px;z-index:1300;pointer-events:none;
   background:#101f32f5;border:1px solid #40516a;border-left:3px solid #e3b562;border-radius:10px;
   padding:10px 15px;max-width:min(300px,85vw);box-shadow:0 4px 18px #0003;text-align:left}
@@ -1889,6 +1895,28 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 .ability button:hover:not(:disabled) {filter:brightness(1.12)}
 .ability button:active:not(:disabled) {transform:scale(.97)}
 .level-limit {opacity:.55;pointer-events:none}
+#game-screen .info-item:has(#wave-status) {cursor:pointer}
+#wave-status::after {content:' ⓘ';font-size:11px;color:#91b7d2}
+#pause-tools {overscroll-behavior:contain;scrollbar-width:thin}
+#pause-tools:has(#battle-intel[open]) {width:min(360px,95vw);max-height:65dvh}
+#pause-tools details+details {border-top:1px solid #304861;margin-top:6px}
+#pause-tools summary {padding:3px 0}
+#battle-intel section {font-size:13px;font-variant-numeric:tabular-nums}
+#battle-intel section>div {display:grid;grid-template-columns:1.35fr repeat(2,1fr);align-items:center;gap:4px;padding:4px 6px}
+#battle-intel section span:not(:first-child) {text-align:right}
+#battle-intel .intel-head {font-size:12px;background:#0b192d;color:#a5bfd6;border-radius:5px;margin:6px 0 2px}
+#battle-intel .intel-total {color:#78e1d3;font-weight:700}
+#battle-intel .intel-enemy:nth-child(odd) {background:#ffffff05}
+#battle-intel .intel-route {color:#b9dcff}
+#battle-intel .intel-map {display:block;width:min(100%,29dvh);height:auto;aspect-ratio:3/2;margin:7px auto;border-radius:8px}
+#battle-intel .intel-legend {font-size:11px;text-align:center;color:#bdd2e7}
+#battle-intel .intel-route[role=button] {cursor:pointer;min-height:36px;border-radius:6px}
+#battle-intel .intel-route[role=button]:hover {background:#1a3550}
+#battle-intel .intel-route[aria-pressed=true] {background:#164746;color:#aaf8e7;box-shadow:inset 3px 0 #63ddce}
+#battle-intel .intel-warning,#battle-intel .intel-danger {color:#ffbd87;font-weight:600}
+#battle-intel .intel-buffs {color:#d1c2ff}
+#battle-intel section span:only-child {grid-column:1/-1}
+@media(max-height:500px){#pause-tools:has(#battle-intel[open]){max-height:82dvh;bottom:6dvh}}
 #pause-tools,#session-notice {
   position:fixed;left:50%;transform:translateX(-50%);z-index:200000;
   color:#eff7ff;background:#13253b;border:1px solid #426689;
@@ -1993,6 +2021,24 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
   .home-console h1 {font-size:40px;margin:4px 0 14px}
   #menu-screen .menu-button,#menu-screen :is(#start-game,#resume-game) {height:36px;font-size:15px}
 }
+.combat-filter {
+  display:flex;gap:3px;position:sticky;top:-9px;grid-column:1/-1;
+  z-index:12;background:#0e1b30;flex:none;padding:5px 0 7px;box-shadow:0 4px 6px #07101d55;
+}
+.combat-filter button {
+  flex:1;border:1px solid #314861;color:#bfd5f0;background:#162a43;
+  font-size:12px;min-height:34px;padding:2px 0;border-radius:7px;font-weight:600;white-space:nowrap;
+}
+.combat-filter button:hover {background:#244367}
+.combat-filter button[aria-pressed=true] {border-color:#4eafab;background:#183e49;color:#87efde}
+.combat-filter #auto-all {flex:1.4;color:#ffda94}
+.combat-filter #auto-all[aria-pressed=true] {color:#91efdd}
+#game-screen .combat-filter button[hidden],#game-screen .tower-option[hidden],
+#game-screen .skill-option[hidden],#game-screen .filter-empty[hidden] {display:none!important}
+.filter-empty {font-size:13px;color:#9fbad5;padding:20px 8px;text-align:center;grid-column:1/-1}
+.mobile-panel .combat-filter {top:53px;background:#0b192c;gap:6px;padding:5px 0 9px}
+.mobile-panel .combat-filter button {min-height:40px;font-size:14px}
+
 /* 战况与控制 */
 #game-screen .game-info {background:#101e33 !important;border-bottom:1px solid #273d56;padding:0 14px !important;gap:12px}
 #game-screen .info-items {flex:1;min-width:0;gap:8px !important;justify-content:space-between;align-items:center;max-width:1040px}
@@ -2072,7 +2118,7 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
   #point-panel progress { grid-area:2/1/3/3; height:6px }
   #upgrade-regen { font-size:12px; padding:7px 4px }
 }
-body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #player-skills:not(.hidden),.mobile-panel:not(.hidden)) #pause-tools { display:none !important }
+body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #player-skills:not(.hidden),.mobile-panel:not(.hidden),#mobile-cancel:not([hidden])) #pause-tools { display:none !important }
 #ability-tip {
   position:fixed; z-index:210000; width:min(244px,92vw); box-sizing:border-box;
   pointer-events:none; color:#e3efff; background:#101e34; padding:11px 14px;
@@ -2122,6 +2168,8 @@ body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #
 }
 /* 电脑版边栏收起后宽度归零，折叠按钮保留在画布边缘。 */
 html[data-device="desktop"] .game-content {overflow:hidden}
+html[data-device="desktop"] #game-screen .map-container {min-width:0;min-height:0}
+html[data-device="desktop"] #game-canvas {flex:none}
 #skill-selection-container,#tower-selection-container {flex:none;min-width:0;transition:width .2s ease!important}
 #skill-selection-container.skill-selection-collapsed,#tower-selection-container.tower-selection-collapsed {width:0!important}
 .skill-selection-collapsed #skill-selection,.tower-selection-collapsed #tower-selection {display:none!important}

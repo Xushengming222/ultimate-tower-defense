@@ -1,32 +1,18 @@
-// 调整画布大小
+// 两侧面板已占用布局宽度，按实际可用空间缩放地图，给收起按钮、技能栏留出位置。
 function resizeCanvas() {
-  const container = gameCanvas.parentElement;
-  const containerWidth = container.clientWidth;
-  const containerHeight = container.clientHeight;
-
-  // 计算合适的画布大小，确保游戏内容完全可见
-  const gameWidth = gameData.gridSize.width * gameData.cellSize + 200; // 200像素用于右侧炮塔选择面板
-  const gameHeight = gameData.gridSize.height * gameData.cellSize + 100; // 100像素用于顶部信息栏
-
-  // 获取设备像素比，用于高分辨率屏幕
-  const pixelRatio = window.devicePixelRatio || 1;
-
-  // 设置画布大小，使用更高的分辨率以提高清晰度
-  gameCanvas.width = Math.max(gameWidth, containerWidth) * pixelRatio;
-  gameCanvas.height = Math.max(gameHeight, containerHeight) * pixelRatio;
-
-  // 设置CSS显示大小
-  gameCanvas.style.width = Math.max(gameWidth, containerWidth) + 'px';
-  gameCanvas.style.height = Math.max(gameHeight, containerHeight) + 'px';
-
-  // 重新计算网格偏移，确保居中显示
-  gameData.gridOffset = {
-    x: (gameCanvas.width / pixelRatio - gameData.gridSize.width * gameData.cellSize) / 2,
-    y: (gameCanvas.height / pixelRatio - gameData.gridSize.height * gameData.cellSize) / 2
-  };
-
-  // 保存像素比供渲染使用
-  gameData.pixelRatio = pixelRatio;
+  const host=gameCanvas.parentElement,w=host.clientWidth,h=host.clientHeight;
+  if(!w || !h)return;
+  const ratio=window.devicePixelRatio||1;
+  const {width,height}=gameData.gridSize;
+  const inset=Math.min(30,w*.1),top=Math.min(38,h*.08),bottom=Math.min(76,h*.18);
+  const size=Math.min((w-2*inset)/width,(h-top-bottom)/height);
+  const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
+  if(gameCanvas.width!==pw)gameCanvas.width=pw;
+  if(gameCanvas.height!==ph)gameCanvas.height=ph;
+  gameCanvas.style.width=w+"px";gameCanvas.style.height=h+"px";
+  gameData.gridOffset={x:(w-size*width)/2,y:top+(h-top-bottom-size*height)/2};
+  gameData.cellSize=size;
+  gameData.pixelRatio=ratio;
 }
 
 // 移动端触摸支持

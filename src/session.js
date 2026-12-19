@@ -133,7 +133,10 @@ function encodeSession(root) {
     const index = nodes.length;
     ids.set(obj,index);
     nodes.push(null);
-    nodes[index] = obj instanceof Set ? ['set',Array.from(obj,ref)] :
+    // 坐标仍占用独立编号，子弹和怪物共享的位置引用不会断开。
+    nodes[index] = compact && typeof obj.x==='number' && typeof obj.y==='number' &&
+      Object.keys(obj).length===2 ? ['xy',[obj.x,obj.y]] :
+      obj instanceof Set ? ['set',Array.from(obj,ref)] :
       Array.isArray(obj) ? ['list',obj.map(ref)] :
       compact && Object.hasOwn(obj,'spawnWave') && Object.hasOwn(obj,'health') ? pack(obj) :
       ['object',Object.entries(obj).filter(([,v])=>v !== undefined).map(([k,v])=>[k,ref(v)])];
@@ -192,7 +195,8 @@ function decodeSession(text) {
   const read = v=>Array.isArray(v)?values[v[0]]:v;
   nodes.forEach(([kind,data],i)=>{
     const value = values[i];
-    if (kind==='set') for (const v of data) value.add(read(v));
+    if (kind==='xy'){value.x=data[0];value.y=data[1]}
+    else if (kind==='set') for (const v of data) value.add(read(v));
     else if (kind==='list') for (const v of data) value.push(read(v));
     else if(kind==='row'){
       const [keys,sample]=layouts[data[0]];
@@ -380,6 +384,13 @@ function resumeSession(slot=activeSlot) {
       }
       state.desktopRules=1;
     }
+    // 老存档的三道冲击波共用同一个数组，转换后仍共享一次命中记录。
+    const oldHits=new Map();
+    for(const e of state.effects)if(e.type==='ultimate_wave' && Array.isArray(e.damagedMonsters)){
+      const list=e.damagedMonsters;
+      if(!oldHits.has(list))oldHits.set(list,new Set(list));
+      e.damagedMonsters=oldHits.get(list);
+    }
     state.skillPoints ??= skillCapacity;
     state.regenLevel ??= 0;
     for (const monster of state.monsters) {
@@ -393,6 +404,8 @@ function resumeSession(slot=activeSlot) {
     refreshSlots();
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];
+    comboDirty=true;
+    document.getElementById('battle-intel').open=false;
     mapConfigs[state.selectedMap] = map;
     nextLane = save.nextLane;
     for (const batch of endless) endlessQueues.add(batch);
@@ -439,6 +452,7 @@ function updatePauseVisibility() {
 }
 function syncPauseTools() {
   updatePauseVisibility();
+  if(!gameData.isPaused)document.getElementById('battle-intel').open=false;
   if (gameData.isPaused) pauseStarted = Date.now();
   else if (pauseStarted) {
     gameData.waveStartTime += Date.now()-pauseStarted;
@@ -447,15 +461,185 @@ function syncPauseTools() {
   }
 }
 
+// 只在打开情报时统计。待入场数量取自生成队列，避免重复计算提前开的波次。
+function showBattleIntel(){
+  const g=gameData;
+  const details=document.getElementById('battle-intel');
+  if(!details.open){details.querySelector('section').replaceChildren();return}
+  if(!details.open || !g.isPaused || g.gameState!=='game')return;
+  const counts=new Map(),cores=mapCores();
+  const lanes=cores.map(()=>({ground:Infinity,air:Infinity,count:0,points:new Map()}));
+  let alive=0,waiting=0,air=0,bosses=0;
+  const rowFor=type=>{
+    if(!counts.has(type))counts.set(type,{type,alive:0,waiting:0});
+    return counts.get(type);
+  };
+  for(const m of g.monsters){
+    if(m.health<=0)continue;
+    rowFor(m.type).alive++;
+    alive++;
+    if(m.isFlying)air++;
+    if(m.type===g.waveSettings.bossMonster)bosses++;
+    const goal=monsterRoute(m)?.at(-1);
+    if(!goal)continue;
+    const lane=lanes[cores.findIndex(c=>c.x===goal.x && c.y===goal.y)];
+    if(!lane)continue;
+    const key=m.isFlying?'air':'ground';
+    lane[key]=Math.min(lane[key],remainingDistance(m));
+    if(cores.length>1){
+      const x=Math.round(m.position.x*2),y=Math.round(m.position.y*2);
+      const kind=m.type===g.waveSettings.bossMonster?2:m.isFlying?1:0;
+      lane.points.set(x+64*y+2048*kind,[x*10+10,y*10+10,kind]);
+    }
+    lane.count++;
+  }
+  for(const queue of [...spawnTimers.values(),...endlessQueues]){
+    for(const group of queue.groups)if(group.queue.length){
+      rowFor(group.type).waiting+=group.queue.length;
+      waiting+=group.queue.length;
+    }
+  }
+  const section=details.querySelector('section');
+  section.replaceChildren();
+  const line=(kind,...texts)=>{
+    const row=document.createElement('div');
+    row.className=kind;
+    for(const text of texts){
+      const el=document.createElement('span');
+      el.textContent=text;
+      row.append(el);
+    }
+    section.append(row);
+    return row;
+  };
+  line('intel-total','在场 '+alive,'待入场 '+waiting,'首领 '+bosses);
+  const airTowersReady=g.towers.some(t=>t.health>0 && !t.isFrozen && airTowers.has(t.type) && t.type!=='howitzer');
+  if((air || counts.get('drone')?.waiting) && !airTowersReady)
+    line('intel-warning','有无人机来袭，当前没有可自动对空的建筑');
+  let focus=-1,miniMap;
+  const routeRows=[];
+  if(cores.length>1){
+    miniMap=document.createElement('canvas');
+    miniMap.className='intel-map';
+    miniMap.setAttribute('role','img');
+    section.append(miniMap);
+    line('intel-legend','● 地面　◆ 无人机　★ 首领　·　点选下方核心查看路线');
+  }
+  line('intel-head','核心方向','地面剩余','空中直距');
+  const distance=d=>Number.isFinite(d)?Number(d.toFixed(1))+' 格':'—';
+  lanes.forEach((lane,i)=>{
+    const row=line('intel-route','核心 '+(i+1)+' · '+lane.count+' 只',distance(lane.ground),distance(lane.air));
+    if(alertRanges.ground && lane.ground<=alertRanges.ground)row.children[1].className='intel-danger';
+    if(alertRanges.airEnabled && alertRanges.air && lane.air<=alertRanges.air)row.children[2].className='intel-danger';
+    if(miniMap){
+      routeRows.push(row);
+      row.tabIndex=0;
+      row.setAttribute('role','button');
+      row.onclick=()=>{
+        focus=focus===i?-1:i;
+        drawIntelMap(miniMap,lanes,routeRows,focus);
+        const panel=details.parentElement;
+        if(miniMap.getBoundingClientRect().top<panel.getBoundingClientRect().top)
+          miniMap.scrollIntoView({block:'nearest'});
+      };
+      row.onkeydown=e=>{
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();row.click()}
+      };
+    }
+  });
+  if(miniMap)drawIntelMap(miniMap,lanes,routeRows,focus);
+  if(counts.size){
+    line('intel-head','敌人类型','在场','待入场');
+    const sorted=[...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting);
+    for(const row of sorted){
+      const type=g.monsterTypes.find(m=>m.id===row.type);
+      line('intel-enemy',type?.name||row.type,row.alive||'—',row.waiting||'—');
+    }
+  }else line('intel-empty','本波已清场');
+  const buffs=contracts.filter(c=>c.max && contractRank(c.id)).map(c=>c.name+' ×'+contractRank(c.id));
+  if(buffs.length)line('intel-buffs','肉鸽强化　'+buffs.join(' · '));
+}
+
+// 只在暂停查看时绘制。按实际终点匹配全部支路，保留共享道路。
+function drawIntelMap(canvas,lanes,rows,focus){
+  const map=mapConfigs[gameData.selectedMap],cores=map.cores;
+  drawPreview(canvas,map);
+  const c=canvas.getContext('2d');
+  canvas.setAttribute('aria-label',focus<0?'全部核心路线':'通向核心 '+(focus+1)+' 的路线');
+  if(focus>=0){
+    c.fillStyle='#081425b0';c.fillRect(0,0,360,240);
+    const core=cores[focus];
+    c.strokeStyle='#6ed9c6';c.lineWidth=4;c.lineJoin='round';
+    for(const route of map.routes){
+      const end=route.at(-1);
+      if(end.x!==core.x || end.y!==core.y)continue;
+      c.beginPath();
+      for(const p of route)c.lineTo(p.x*20+10,p.y*20+10);
+      c.stroke();
+    }
+  }
+  c.font='bold 16px system-ui';c.textAlign='center';c.textBaseline='middle';
+  for(let layer=0;layer<3;layer++)lanes.forEach((lane,i)=>{
+    if(focus>=0 && i!==focus)return;
+    c.fillStyle=['#ffac76','#91dfff','#ff6580'][layer];
+    c.lineWidth=2;c.strokeStyle='#081526';
+    for(const [x,y,kind] of lane.points.values()){
+      if(kind!==layer)continue;
+      if(kind===2){c.strokeText('★',x,y);c.fillText('★',x,y);continue}
+      c.beginPath();
+      if(kind===0)c.arc(x,y,4,0,Math.PI*2);
+      else{c.moveTo(x,y-6);c.lineTo(x+5,y);c.lineTo(x,y+6);c.lineTo(x-5,y);c.closePath()}
+      c.stroke();c.fill();
+    }
+  });
+  cores.forEach(({x,y},i)=>{
+    rows[i].setAttribute('aria-pressed',String(i===focus));
+    const cx=x*20+10,cy=y*20+10;
+    c.fillStyle=focus<0 || i===focus?'#aaf8e7':'#778da5';
+    c.beginPath();c.arc(cx,cy,10,0,Math.PI*2);c.fill();
+    c.fillStyle='#0b192b';c.fillText(String(i+1),cx,cy);
+  });
+}
+
+function openBattleIntel(){
+  if(gameData.gameState!=='game' || selectingTarget() || document.querySelector('dialog[open]'))return;
+  if(isMobileVersion && gameData.selectedTower)document.getElementById('mobile-cancel').click();
+  if(!gameData.isPaused)pauseBtn.click();
+  if(isMobileVersion)toggleMobilePanel();
+  else document.getElementById('player-skills').classList.add('hidden');
+  const intel=document.getElementById('battle-intel');
+  intel.open=true;
+  showBattleIntel();
+  intel.parentElement.scrollTop=0;
+}
+
+function pauseInBackground(){
+  if(gameData.gameState!=='game' || gameData.isGameOver || gameData.isVictory)return;
+  gameData.lastTime=0;
+  // 选卡界面本身已暂停，保留进入选卡前的暂停状态。选卡是主动操作。
+  if(!gameData.isPaused){
+    gameData.isPaused=true;
+    pauseBtn.textContent='继续';
+    syncPauseTools();
+  }
+  saveSession();
+}
+
 function initSession() {
   const labels = ['难度','波数','金币','场上怪物','核心生命','击杀','FPS'];
   document.querySelectorAll('.game-info .info-item').forEach((el,i)=>el.dataset.label=labels[i]);
   fpsDisplay.textContent = '—';
-  speedBtn.title = '点击恢复 1 倍速';
   document.body.insertAdjacentHTML('beforeend',
     '<div id="session-notice" role="status" hidden></div>'+
     '<div id="pause-tools" hidden><strong>战斗暂停</strong><button id="save-game">保存进度</button>'+
-    '<button id="save-as">另存为</button><details><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
+    '<button id="save-as">另存为</button>'+
+    '<details id="battle-intel" name="pause-sections"><summary>战场情报</summary><section></section></details>'+
+    '<details name="pause-sections"><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
+  document.getElementById('battle-intel').ontoggle=showBattleIntel;
+  waveStatus.parentElement.title='暂停并查看战场情报（I）';
+  waveStatus.parentElement.onclick=openBattleIntel;
+  pauseBtn.title='暂停 / 继续（空格）';
+  speedBtn.title='点击恢复 1 倍速，数字键 1、2、4、8 快速调速';
   document.body.insertAdjacentHTML('beforeend','<dialog id="slot-dialog" aria-labelledby="slot-title"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="slot-title"></h2><p></p><div class="slot-list"></div></dialog>');
   scanSlots();
   window.addEventListener('storage',e=>{if(!e.key || slotNumbers.some(n=>slotKey(n)===e.key))scanSlots()});
@@ -499,6 +683,9 @@ function initSession() {
   document.getElementById('save-game').onclick = ()=>saveSession(true);
   document.getElementById('resume-game').onclick = ()=>openSlots('load');
   document.getElementById('save-as').onclick = ()=>openSlots('save');
-  window.addEventListener('pagehide',()=>saveSession());
-  document.addEventListener('visibilitychange',()=>{if (document.hidden) saveSession();});
+  window.addEventListener('pagehide',()=>{if(!document.hidden)pauseInBackground()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)pauseInBackground();
+    else gameData.lastTime=0;
+  });
 }

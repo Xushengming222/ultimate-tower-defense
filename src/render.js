@@ -894,17 +894,20 @@ function renderExplosions() {
     const t=Math.min(1,explosion.time*4);
     if (t===1) return;
     ctx.save();
-    ctx.translate(explosion.x,explosion.y);
+    const {cellSize:s,gridOffset:o}=gameData;
+    const radius=explosion.gridRadius==null?explosion.radius:explosion.gridRadius*s;
+    if(explosion.gridX==null)ctx.translate(explosion.x,explosion.y);
+    else ctx.translate(o.x+(explosion.gridX+.5)*s,o.y+(explosion.gridY+.5)*s);
     ctx.strokeStyle='#ffb352';
     ctx.lineWidth=1.8;
     ctx.globalAlpha=.8*(1-t);
     ctx.beginPath();
-    ctx.arc(0,0,explosion.radius*(.3+.7*t),0,Math.PI*2);
+    ctx.arc(0,0,radius*(.3+.7*t),0,Math.PI*2);
     ctx.stroke();
     ctx.fillStyle='#ffdb89';
     for (let i=0;i<6;i++) {
       ctx.rotate(Math.PI/3);
-      ctx.fillRect(explosion.radius*(.2+t*.5),-1,explosion.radius*.24,2);
+      ctx.fillRect(radius*(.2+t*.5),-1,radius*.24,2);
     }
     ctx.restore();
   });
@@ -1106,21 +1109,25 @@ function renderEffects() {
           continue;
         }
 
-        const endX = effect.x + Math.cos(effect.angle) * effect.length;
-        const endY = effect.y + Math.sin(effect.angle) * effect.length;
+        const {cellSize:s,gridOffset:o}=gameData;
+        const x=effect.gridX==null?effect.x:o.x+effect.gridX*s;
+        const y=effect.gridY==null?effect.y:o.y+effect.gridY*s;
+        const length=effect.gridLength==null?effect.length:effect.gridLength*s;
+        const endX = x + Math.cos(effect.angle) * length;
+        const endY = y + Math.sin(effect.angle) * length;
 
         ctx.save();
 
         ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(effect.x,effect.y);ctx.lineTo(endX,endY);
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);
         ctx.strokeStyle='rgba('+glowColor+','+laserAlpha*.32+')';ctx.lineWidth=4;ctx.stroke();
         ctx.strokeStyle='rgba('+laserColor+','+laserAlpha+')';ctx.lineWidth=1.4;ctx.stroke();
-        if (ammoStyles[gameData.towerSkins.currentSkin] && effect.length>0) {
+        if (ammoStyles[gameData.towerSkins.currentSkin] && length>0) {
           const beam=ammoSprite(effect.towerType,towerColor);
-          ctx.translate(effect.x,effect.y);
+          ctx.translate(x,y);
           ctx.rotate(effect.angle);
           ctx.globalAlpha=laserAlpha*.85;
-          ctx.drawImage(beam.trail,0,-6,effect.length,12);
+          ctx.drawImage(beam.trail,0,-6,length,12);
         }
 
         ctx.restore();
@@ -1552,16 +1559,39 @@ function renderEffects() {
 }
 
 // 绘制浮动文本
+let comboDirty=false,comboBadge=null;
 function renderFloatingTexts() {
-  gameData.floatingTexts.forEach(text => {
-    const alpha = 1 - text.time; // 1秒内从1到0
-
-    ctx.fillStyle = `${text.color}${Math.floor(alpha * 255).toString(16).padStart(2, '0')}`;
-    ctx.font = 'bold 16px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text.text, text.x, text.y);
-  });
+  const g=gameData,cell=g.cellSize,ox=g.gridOffset.x,oy=g.gridOffset.y;
+  if(comboBadge && (g.killStreak<3 || !g.displaySettings.showFloatingText)){
+    comboBadge.remove();
+    comboBadge=null;
+  }
+  if(comboDirty){
+    if(!comboBadge && g.killStreak>=3 && g.displaySettings.showFloatingText){
+      comboBadge=document.createElement('span');
+      comboBadge.id='combo-badge';
+      gameCanvas.closest('.game-content').append(comboBadge);
+    }
+    if(comboBadge)comboBadge.textContent=g.killStreak+' 连杀';
+    comboDirty=false;
+  }
+  if(!g.floatingTexts.length)return;
+  const small=isMobileVersion && cell<30;
+  ctx.save();
+  ctx.font='bold '+(small?12:14)+'px system-ui';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='#081526d9';
+  for(const t of g.floatingTexts){
+    const margin=Math.min(cell*9,Math.max(18,String(t.text).length*(small?5:6)));
+    const x=Math.max(ox+margin,Math.min(ox+18*cell-margin,ox+(t.gridX+.5)*cell));
+    const y=Math.max(oy+9,Math.min(oy+12*cell-9,oy+(t.gridY+.5)*cell-30*t.time));
+    ctx.globalAlpha=Math.min(1,Math.max(0,(1-t.time)*1.65));
+    ctx.fillStyle=t.color;
+    ctx.strokeText(t.text,x,y);
+    ctx.fillText(t.text,x,y);
+  }
+  ctx.restore();
 }
 
 // 绘制怪物信息提示
@@ -1763,6 +1793,8 @@ function particleLimit() {
 }
 
 function showMonsterDefeat(monster) {
+  if(monster.type!==gameData.waveSettings.bossMonster && gameData.effects.length>=240 &&
+     gameData.particles.length>=particleLimit())return;
   const cell = gameData.effectiveCellSize || gameData.cellSize;
   const x = gameData.gridOffset.x + (monster.position.x + 0.5) * cell;
   const y = gameData.gridOffset.y + (monster.position.y + 0.5) * cell;

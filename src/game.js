@@ -398,6 +398,7 @@ function initEventListeners() {
     });
   }
 
+  if (!isMobileVersion) setupMapPages();
   document.querySelectorAll('.map-card').forEach(card => {
     card.addEventListener('click', () => {
       const mapId = card.dataset.map;
@@ -638,6 +639,52 @@ function showBattleReport(won) {
   screen.querySelector('.report-home').onclick=()=>changeGameState('menu');
   screen.querySelector('button:last-child').onclick=()=>startGame(g.difficulty);
   screen.classList.remove('hidden');
+}
+
+// 在绑定选图事件前加入扩展地图，随机地图始终可用。
+function setupMapPages() {
+  const grid=mapScreen.querySelector('.map-selection-container');
+  const bar=document.createElement('nav');
+  bar.className='map-pages';
+  bar.setAttribute('aria-label','地图分组');
+  grid.before(bar);
+  const random=document.getElementById('random-map');
+  const shortcut=document.createElement('button');
+  shortcut.className='random-shortcut';
+  shortcut.innerHTML='<i class="fa fa-random"></i> 随机地图';
+  shortcut.onclick=()=>random.click();
+  bar.append(shortcut);
+  for(const id of Object.keys(extraMaps)) {
+    const map=mapConfigs[id],card=document.createElement('div');
+    card.className='map-card btn-3d';
+    card.dataset.map=id;
+    card.innerHTML='<i></i><h3>'+map.name+'</h3><p>'+map.description+'</p>';
+    grid.append(card);
+  }
+  const cards=[...grid.querySelectorAll('.map-card')];
+  for(const card of cards) {
+    const map=mapConfigs[card.dataset.map];
+    const badge=document.createElement('span');
+    badge.textContent=card===random?'1–5 核':map.routes.length+' 路 · '+map.cores.length+' 核';
+    card.querySelector('h3').append(badge);
+    card.tabIndex=0;
+    card.setAttribute('role','button');
+  }
+  const buttons=['经典战区','进阶战区'].map((title,page)=>{
+    const button=document.createElement('button');
+    button.textContent=title+'  '+(page===0?'1–7':'8–15');
+    button.onclick=()=>{
+      cards.forEach((card,i)=>card.hidden=Math.floor(i/8)!==page);
+      buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+      grid.scrollTop=0;
+    };
+    bar.insertBefore(button,shortcut);
+    return button;
+  });
+  buttons[0].click();
+  for(const card of cards)card.addEventListener('keydown',event=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();card.click()}
+  });
 }
 
 function changeGameState(state) {

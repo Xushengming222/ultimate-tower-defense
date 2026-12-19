@@ -15,7 +15,15 @@ const assert = require('node:assert/strict');
       await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
       await page.goto(pathToFileURL('dist/'+file+'.html').href);
       await page.click('#select-map');
-      await page.click('#random-map');
+      if(!mobile) {
+        assert.equal(await page.locator('.map-card').count(),16);
+        assert.equal(await page.locator('.map-card:visible').count(),8);
+        await page.click('.map-pages button:nth-child(2)');
+        assert.equal(await page.locator('.map-card:visible').count(),8);
+        assert.ok(await page.isVisible('[data-map="delta"]'));
+        assert.equal(await page.locator('.map-card canvas').count(),16);
+      }
+      await page.click(mobile?'#random-map':'.random-shortcut');
       await page.fill('#random-map-length', '10.5');
       assert.ok(await page.isDisabled('#generate-random-map'));
       await page.fill('#random-map-length', '114');
@@ -62,6 +70,15 @@ const assert = require('node:assert/strict');
           check(map.cores.length===k && map.routes.length===k,'count');
           for(const {x,y} of map.cores) check(!x || !y || x===17 || y===11,'boundary');
           for(const route of map.routes) verify(route,n);
+          if(isMobileVersion)continue;
+          const starts=map.routes.map(r=>r[0]);
+          for(const [i,p] of starts.entries()) {
+            check(starts.every((q,j)=>j===i || Math.hypot(p.x-q.x,p.y-q.y)>=2),'entry spacing');
+            check(!map.routes.some((r,j)=>j!==i && r.some(q=>p.x===q.x && p.y===q.y)),'shared entry');
+          }
+          if(k>1)check(new Set(starts.map(p=>p.x)).size>1 && new Set(starts.map(p=>p.y)).size>1,'aligned entries');
+          const [a,b]=starts;
+          if(k>2)check(starts.some(p=>(p.x-a.x)*(b.y-a.y)!==(p.y-a.y)*(b.x-a.x)),'collinear entries');
         }
         for(const [id,map] of Object.entries(mapConfigs)) {
           gameData.selectedMap=id;

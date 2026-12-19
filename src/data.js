@@ -498,7 +498,7 @@ const mapConfigs = {
     [[0,1],[5,1],[5,6],[3,6],[3,3],[1,3],[1,10],[7,10],[7,1],[11,1],[11,4],
      [9,4],[9,8],[12,8],[12,10],[16,10],[16,6],[14,6],[14,1],[17,1]]),
   dual: makeMap('双通道地图', '#91a3ff',
-    [[0,1],[4,1],[4,4],[8,4],[8,1],[14,1],[14,5],[17,5]],
+    [isMobileVersion?[0,1]:[1,0],[1,1],[4,1],[4,4],[8,4],[8,1],[14,1],[14,5],[17,5]],
     [[0,9],[4,9],[4,6],[8,6],[8,9],[14,9],[14,5],[17,5]]),
   fortress: makeMap('堡垒地图', '#35d6d0',
     [[0,10],[2,10],[2,1],[5,1],[5,3],[7,3],[7,1],[10,1],[10,3],[12,3],[12,1],
@@ -506,10 +506,95 @@ const mapConfigs = {
   random: makeMap('随机地图', '#ff995f')
 };
 
+// 电脑版第二批手工路线，卡片和对局共用同一份数据。
+const extraMaps = isMobileVersion ? {} : {
+  pulse: ['脉冲电网','#62e8bb','高低脉冲，塔位可兼顾多段路线',
+    [[0,6],[2,6],[2,3],[4,3],[4,8],[6,8],[6,1],[8,1],[8,10],[10,10],[10,4],[12,4],[12,8],[14,8],[14,5],[17,5]]],
+  crown: ['王冠高地','#ffd05b','穿越三座尖塔，回守王座',
+    [[0,2],[1,2],[1,9],[16,9],[16,2],[14,2],[14,5],[11,5],[11,3],[10,3],[10,0],[7,0],[7,3],[6,3],[6,5],[3,5],[3,7],[9,7]]],
+  wings: ['蝶翼回廊','#fa93d4','两翼包夹，中央合流',
+    [[0,1],[7,1],[7,4],[4,4],[4,7],[1,7],[1,10],[8,10],[8,6]],
+    [[17,2],[17,1],[10,1],[10,4],[13,4],[13,7],[16,7],[16,10],[10,10],[10,6],[8,6]]],
+  tide: ['逆流海峡','#40c9ff','海峡两岸反向行军，分守双核',
+    [[0,1],[5,1],[5,4],[10,4],[10,1],[15,1],[15,4],[17,4]],
+    [[17,10],[12,10],[12,7],[7,7],[7,10],[2,10],[2,7],[0,7]]],
+  fork: ['霜刃山口','#9ddfff','共用前段，山口分流至上下双核',
+    [[0,5],[2,5],[2,1],[5,1],[5,9],[8,9],[8,5],[11,5],[11,1],[15,1],[15,3],[17,3]],
+    [[0,5],[2,5],[2,1],[5,1],[5,9],[8,9],[8,5],[11,5],[11,9],[15,9],[15,7],[17,7]]],
+  trident: ['三叉戟港','#bfa3ff','三路并进，留意中线突袭',
+    [[0,0],[4,0],[4,3],[9,3],[9,0],[14,0],[14,2],[17,2]],
+    [[2,5],[6,5],[6,7],[11,7],[11,5],[17,5]],
+    [[0,11],[4,11],[4,9],[9,9],[9,11],[14,11],[14,9],[17,9]]],
+  compass: ['四方风眼','#ff797e','四面来袭，最后齐聚风眼',
+    [[0,1],[7,1],[7,3],[3,3],[3,5],[8,5]],
+    [[17,10],[10,10],[10,8],[14,8],[14,6],[8,6],[8,5]],
+    [[16,0],[16,4],[12,4],[12,1],[9,1],[9,5],[8,5]],
+    [[1,11],[1,7],[5,7],[5,10],[7,10],[7,5],[8,5]]],
+  delta: ['星河三角洲','#64dfec','一条长干道，五处分流出口',
+    ...[1,3,5,7,9].map(y=>[[0,6],[2,6],[2,1],[6,1],[6,10],[9,10],[9,5],[12,5],[12,y],[17,y]])]
+};
+for (const [id,[name,color,description,...lanes]] of Object.entries(extraMaps)) {
+  mapConfigs[id]={...makeMap(name,color,...lanes),description};
+}
+
+// 从核心向入口反向铺路。两端各自分叉，分支长度互补，怪物不会穿过其他虫洞。
+function branchedMap(length,count) {
+  const choose=list=>list[Math.floor(Math.random()*list.length)];
+  const offsets=[null,null,[-4,2],[-4,0,4],[-4,-2,2,4],[-4,-2,0,2,4]][count];
+  const center=choose([4,5,6,7]);
+  const flipX=Math.random()<.5, flipY=Math.random()<.5;
+  const point=(x,y)=>[flipX?17-x:x,flipY?11-y:y];
+  // 水平步数 + 纵向步数 + 两端分支的额外步数 = 长度 - 1。
+  // 每列只走一个方向。最短走法直达终点行，最长走法交替触及上下边界。
+  function possible(cols,row,end,left) {
+    if(!cols)return row===end && left===0;
+    const direct=Math.abs(row-end);
+    const max=(cols-1)*11+(cols%2?direct:Math.abs(11-row-end));
+    return left>=direct && left<=max && (left-direct)%2===0;
+  }
+  const options=[];
+  for(let extra=5;extra<=8;extra++) {
+    for(let join=4;join<=17-extra;join++){
+      const vertical=length-1-join-extra;
+      for(let end=4;end<=7;end++){
+        if(possible(join-2,center,end,vertical))options.push({extra,join,vertical,end});
+      }
+    }
+  }
+  const {extra,join,vertical,end}=choose(options);
+  const trunk=[];
+  let row=center,left=vertical;
+  for(let x=2;x<join;x++){
+    trunk.push(point(x,row));
+    const choices=[];
+    for(let next=0;next<12;next++){
+      if(possible(join-x-1,next,end,left-Math.abs(next-row)))choices.push(next);
+    }
+    const next=choose(choices);
+    left-=Math.abs(next-row);
+    row=next;
+    trunk.push(point(x,row));
+  }
+  trunk.push(point(join,end));
+  const lanes=offsets.map(offset=>{
+    const y=center+offset;
+    const lead=extra-Math.abs(offset);
+    const route=[point(0,y),point(1,y),point(1,center),...trunk];
+    if(!offset) route.push(point(join+lead,end));
+    else {
+      const side=Math.abs(offset)>=3 ? 0 : choose([2,3,4].filter(dx=>dx<lead && lead-dx<=4));
+      route.push(point(join+side,end),point(join+side,end+Math.sign(offset)*(lead-side)));
+    }
+    return route.reverse();
+  });
+  return makeMap('随机地图','#ff995f',...lanes);
+}
+
 // 从外围向内反向构造公共干道。每条支路分别截取等长路线，经过的格子只禁建一次。
 function generateRandomMap(length, count = 1) {
   if (!Number.isInteger(length) || length < 10 || length > 114) throw RangeError('路径长度须为 10–114 格');
   if (!Number.isInteger(count) || count < 1 || count > 5) throw RangeError('核心数量须为 1–5');
+  if (!isMobileVersion && count>1) return branchedMap(length,count);
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const vertical = Math.random() < 0.5;
   const width = vertical ? 12 : 18;

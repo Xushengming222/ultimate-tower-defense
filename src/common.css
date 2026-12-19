@@ -2149,3 +2149,22 @@ html[data-device="desktop"] .game-content {overflow:hidden}
 #game-screen #skill-selection .skill-auto[aria-pressed=true] {color:#8affda!important;border-color:#42c2a9!important;background:#144343!important}
 #tower-readout {position:fixed;z-index:1100;pointer-events:none;border:1px solid #426689;border-radius:12px;background:#0b192ef7;color:#deebfa;padding:12px 15px;max-width:238px;white-space:pre-line;font:13px/1.75 system-ui;box-shadow:0 10px 22px #0006}
 #tower-readout::first-line {color:#74e5d4;font-weight:700;font-size:15px}
+#map-screen .map-card[hidden] {display:none}
+#map-screen .map-pages {
+  display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap;
+  margin:12px 0 0; color:#b6cbe7; font-size:14px;
+}
+.map-pages button,.map-pages .random-shortcut {
+  border:1px solid #3d5875; border-radius:10px; padding:8px 16px;
+  background:#152740; cursor:pointer; font-weight:600;
+}
+.map-pages button[aria-pressed=true] {background:#65decd;color:#062731;border-color:#65decd}
+.map-pages .random-shortcut {color:#ffd38b;border-color:#966338;background:#322534}
+.map-pages :is(button,.random-shortcut):hover {border-color:white}
+#map-screen .map-card h3 span {font-size:11px;margin-left:8px;color:#b7cee7;font-weight:500;white-space:nowrap}
+#map-screen .map-pages + .map-selection-container {grid-auto-rows:max-content;max-height: min(65vh,calc(100vh - 200px))}
+#map-screen .map-pages + .map-selection-container canvas {width:auto;flex:none}
+@media(max-width:600px) {
+  .map-pages button,.map-pages .random-shortcut {padding:7px;font-size:12px}
+  #map-screen .map-card h3 span {display:block;margin:2px 0 0}
+}

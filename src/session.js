@@ -1,4 +1,4 @@
-// 每个设备、版本各自保留一个未结束的战局。
+// 每个设备、版本各自保留三个独立战局。
 const sessionKey = 'td.session.v1.' + document.documentElement.dataset.device + '.' + document.documentElement.dataset.edition;
 const alertRanges = {ground: 6, air: 5, airEnabled:true};
 const routeLengths = new WeakMap();
@@ -54,7 +54,7 @@ function bindSpeedSlider(slider) {
   slider.addEventListener('input',()=>{
     const speed=Math.min(maxGameSpeed,slider.valueAsNumber);
     pending=0;
-    if (!isMobileVersion && speed>1 && performance.now()>=forcedSpeedUntil && coreThreat()) {
+    if (speed>1 && performance.now()>=forcedSpeedUntil && coreThreat()) {
       pending=speed;
       gameData.gameSpeed=1;
       speedBtn.textContent='1×';
@@ -89,7 +89,7 @@ function advanceActions(ms) {
       if (target) createRocketProjectile(tower,target);
     } else if (monster && monster.health > 0 && gameData.monsters.includes(monster)) {
       damageMonster(monster,damage,true);
-      if (!isMobileVersion && monster.health<=0) monster.playerKill=true;
+      if (monster.health<=0) monster.playerKill=true;
       createLightBeamEffect(monster.position.x,monster.position.y);
     }
     return false;
@@ -143,8 +143,49 @@ function encodeSession(root) {
   return JSON.stringify(compact?{layouts,nodes}:nodes);
 }
 
+// 大型战局中数字、逗号和方括号占据绝大多数空间。每三个常用字符
+// 合为一个私用区码元，保留浏览器同步写入能力，普通存档仍使用原 JSON。
+const packedAlphabet='0123456789.,[]-:';
+function packLargeSave(text){
+  if(text.length<500000)return text;
+  const digits=new Int8Array(128).fill(-1);
+  for(let i=0;i<16;i++)digits[packedAlphabet.charCodeAt(i)]=i;
+  const chunks=['~1'],buffer=new Uint16Array(8192);
+  let count=0;
+  function append(code){
+    buffer[count++]=code;
+    if(count===buffer.length){chunks.push(String.fromCharCode(...buffer));count=0}
+  }
+  for(let i=0;i<text.length;i++){
+    const code=text.charCodeAt(i),a=digits[code];
+    if(a>=0 && digits[text.charCodeAt(i+1)]>=0 && digits[text.charCodeAt(i+2)]>=0){
+      append(0xe000+(a<<8)+(digits[text.charCodeAt(i+1)]<<4)+digits[text.charCodeAt(i+2)]);
+      i+=2;
+    }else{
+      if(code>=0xe000 && code<=0xf000)append(0xf000);
+      append(code);
+    }
+  }
+  chunks.push(String.fromCharCode(...buffer.subarray(0,count)));
+  return chunks.join('');
+}
+function unpackLargeSave(text){
+  if(!text.startsWith('~1'))return text;
+  const buffer=new Uint16Array(8192),chunks=[];
+  let count=0;
+  for(let i=2;i<text.length;i++){
+    const code=text.charCodeAt(i);
+    if(code>=0xe000 && code<0xf000){
+      for(let shift=8;shift>=0;shift-=4)buffer[count++]=packedAlphabet.charCodeAt((code>>shift)&15);
+    }else buffer[count++]=code===0xf000?text.charCodeAt(++i):code;
+    if(count>=8190){chunks.push(String.fromCharCode(...buffer.subarray(0,count)));count=0}
+  }
+  chunks.push(String.fromCharCode(...buffer.subarray(0,count)));
+  return chunks.join('');
+}
+
 function decodeSession(text) {
-  const data=JSON.parse(text);
+  const data=JSON.parse(unpackLargeSave(text));
   const nodes=Array.isArray(data)?data:data.nodes;
   const layouts=data.layouts;
   const values = nodes.map(([kind])=>kind==='list'?[]:kind==='set'?new Set():{});
@@ -171,29 +212,113 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'killStreak killStreakReward killStreakTimer pendingWaveGold repairHistory repairUsed repairTime '+
   'towers monsters projectiles effects explosions pendingActions skillClock forceMultiplier forceUntil '+
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
-  'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
+  'isHowitzerTargeting selectedHowitzer selectedTargetCell isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
-if (!isMobileVersion) savedFields.push('desktopRules','rogue','gifts','vouchers');
-function showResume(wave) {
-  const button = document.getElementById('resume-game');
-  button.classList.toggle('hidden', !wave);
-  document.getElementById('save-warning').hidden = !wave;
-  button.textContent = '继续游戏 · 第 '+wave+' 波';
+savedFields.push('desktopRules','rogue','gifts','vouchers');
+// 1 号位沿用原键，升级前的存档无需迁移或复制。
+const slotNumbers=[1,2,3];
+const slotKey=n=>n===1?sessionKey:sessionKey+'.slot'+n;
+const slots=new Map();
+let activeSlot=1,storageAvailable=true;
+function slotSummary({state,map,savedAt,now}) {
+  if(!state.currentWave || !map.routes?.length || !state.waveSettings) throw Error('存档不完整');
+  const mode=[{easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty],
+    state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':''].filter(Boolean).join(' · ');
+  return {wave:state.currentWave,map,mode,hp:state.coreHealth,gold:Math.floor(state.money),time:savedAt||now};
+}
+function scanSlots() {
+  for(const n of slotNumbers) {
+    try {
+      let data;
+      try {data=localStorage.getItem(slotKey(n));storageAvailable=true}
+      catch {storageAvailable=false;slots.clear();break}
+      if(data===null)slots.delete(n);
+      else slots.set(n,slotSummary(decodeSession(data)));
+    } catch {slots.set(n,{broken:true})}
+  }
+  refreshSlots();
+}
+function refreshSlots() {
+  const button=document.getElementById('resume-game');
+  button.classList.remove('hidden');
+  button.toggleAttribute('data-empty',!slots.size);
+  button.disabled=!storageAvailable;
+  button.textContent=!storageAvailable?'存储不可用':(slots.size?'继续游戏':'存档管理')+' · '+slots.size+'/3';
+  document.getElementById('save-game').textContent='保存到 '+activeSlot+' 号位';
+  const warning=document.getElementById('save-warning');
+  warning.hidden=false;
+  warning.textContent=!storageAvailable?'浏览器不允许本地存储，本局无法保存。':slots.size?'选择难度后指定存档位，覆盖前会询问。':'首次开局自动保存到 1 号位，暂停时可另存。';
+}
+function startInSlot(difficulty) {
+  if(storageAvailable && slots.size)openSlots('new',difficulty);
+  else {activeSlot=1;startGame(difficulty)}
+}
+function openSlots(mode,difficulty) {
+  const dialog=document.getElementById('slot-dialog');
+  const list=dialog.querySelector('.slot-list');
+  const note=dialog.querySelector('p');
+  dialog.querySelector('h2').textContent={load:'继续游戏',new:'选择新游戏存档位',save:'另存战局'}[mode];
+  note.textContent={load:'读取后将暂停在 1 倍速。进度保存在当前浏览器。',new:'每个位置保留一场战局，优先选择空位。',save:'另存后自动保存到新位置，原位置保留当前进度。'}[mode];
+  list.replaceChildren();
+  for(const n of slotNumbers) {
+    const s=slots.get(n);
+    const current=mode==='save' && activeSlot===n;
+    const item=document.createElement('section');
+    item.dataset.slot=n;
+    item.innerHTML='<b></b><div><strong></strong><small></small><small></small></div><aside></aside>';
+    item.querySelector('b').textContent='0'+n;
+    item.querySelector('strong').textContent=!s?'空存档位':s.broken?'无法读取的存档':s.map.name+' · 第 '+s.wave+' 波';
+    const [info,time]=item.querySelectorAll('small');
+    info.textContent=!s?(mode==='load'?'从主菜单开始新游戏':'可保存新战局'):s.broken?'可删除或选择覆盖':s.mode+' · 生命 '+s.hp+' · '+s.gold+' 金币';
+    if(s?.time)time.textContent=new Date(s.time).toLocaleString('zh-CN',{hour12:false});
+    function action(type,label,click) {
+      const btn=document.createElement('button');
+      btn.dataset.action=type;
+      btn.textContent=label;
+      btn.onclick=click;
+      item.querySelector('aside').append(btn);
+    }
+    if(mode==='load') {
+      if(s && !s.broken) action('load','继续',()=>{dialog.close();resumeSession(n)});
+      if(s)action('delete','删除',()=>{
+        if(!confirm('确定删除 '+n+' 号位的存档？删除后无法恢复。'))return;
+        try {localStorage.removeItem(slotKey(n));slots.delete(n);refreshSlots();openSlots(mode)}
+        catch {note.textContent='删除失败，请检查浏览器存储权限。'}
+      });
+    } else if(current) {
+      item.querySelector('aside').textContent='当前';
+    } else action('write',s?'覆盖':mode==='save'?'另存':'开局',()=>{
+      if(s && !confirm('确定覆盖 '+n+' 号位的存档？原进度将无法恢复。'))return;
+      if(mode==='save' && !saveSession(true,n)) {
+        note.textContent='保存失败，请检查浏览器剩余空间。当前存档位未切换。';
+        return;
+      }
+      dialog.close();
+      if(mode==='new'){activeSlot=n;startGame(difficulty)}
+    });
+    list.append(item);
+  }
+  if(!dialog.open)dialog.showModal();
 }
 
-function saveSession(manual=false) {
+function saveSession(manual=false,slot=activeSlot) {
   const g = gameData;
   if (g.gameState !== 'game' || g.isGameOver || g.isVictory || g.coreHealth <= 0) return;
   saveAchievements();
   lastSaved = performance.now();
   try {
+    if(!storageAvailable){if(manual)sessionNotice('浏览器未允许本地存储');return false}
     const state = Object.fromEntries(savedFields.map(k=>[k,g[k]]));
     const now = pauseStarted || Date.now();
-    const data = encodeSession({state,map:mapConfigs[g.selectedMap],nextLane,now,
-      normal:[...spawnTimers.values()],endless:[...endlessQueues]});
-    localStorage.setItem(sessionKey,data);
-    showResume(g.currentWave);
-    if (manual) sessionNotice('已保存 · 第 '+g.currentWave+' 波');
+    const snapshot = {state,savedAt:Date.now(),map:mapConfigs[g.selectedMap],nextLane,now,
+      normal:[...spawnTimers.values()],endless:[...endlessQueues]};
+    const summary=slotSummary(snapshot);
+    localStorage.setItem(slotKey(slot),packLargeSave(encodeSession(snapshot)));
+    activeSlot=slot;
+    slots.set(slot,summary);
+    refreshSlots();
+    if (manual) sessionNotice('已保存至 '+slot+' 号位 · 第 '+g.currentWave+' 波');
+    return true;
   } catch {
     sessionNotice('存档失败，请检查浏览器存储权限和剩余空间');
   }
@@ -204,14 +329,14 @@ function autoSaveSession() {
 }
 
 function clearSession() {
-  try { localStorage.removeItem(sessionKey); } catch {}
-  showResume(0);
+  try { localStorage.removeItem(slotKey(activeSlot)); slots.delete(activeSlot); } catch {}
+  refreshSlots();
   pauseStarted = 0;
 }
 
-function resumeSession() {
+function resumeSession(slot=activeSlot) {
   try {
-    const save = decodeSession(localStorage.getItem(sessionKey));
+    const save = decodeSession(localStorage.getItem(slotKey(slot)));
     const {state,map,normal,endless,now} = save;
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
     // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
@@ -222,7 +347,10 @@ function resumeSession() {
       for (const saved of state[key]) {
         const fresh = gameData[key].find(item=>item.id===saved.id);
         if (!fresh) continue;
-        if (key==='playerSkills' && (state.skillPoints==null || saved.id==='ultimate')) saved.cost=fresh.cost;
+        if (key==='playerSkills') {
+          if(state.skillPoints==null || saved.id==='ultimate')saved.cost=fresh.cost;
+          if(!state.desktopRules)saved.upgradeCostBase=playerUpgradeBase;
+        }
         if (fresh.description) saved.description=fresh.description;
         if (fresh.special) saved.special=fresh.special;
         if (saved.id==='electro') saved.name=fresh.name;
@@ -231,28 +359,26 @@ function resumeSession() {
     for (const tower of state.towers) {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
-    if (!isMobileVersion) {
-      state.gifts??=[];state.vouchers??=[];
-      state.playerSkillCooldowns={};
-      for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
-      if (!state.desktopRules) {
-        // 把旧等级按升级进度折算，保留损伤比例和正在生效的技能。
-        for (const t of state.towers) {
-          const base=t.baseStats || state.towerTypes.find(b=>b.id===t.type);
-          const ratio=t.health/t.maxHealth;
-          t.level=Math.min(50,1+Math.round((t.level-1)*49/59));
-          const stats=levelStats(base,t.level);
-          for (const key of ['damage','range','fireRate']) {
-            const original='original'+key[0].toUpperCase()+key.slice(1);
-            const buff=t[original] ? t[key]/t[original] : 1;
-            if (t[original]!==undefined) t[original]=stats[key];
-            t[key]=stats[key]*buff;
-          }
-          t.maxHealth=stats.maxHealth;
-          t.health=Math.ceil(stats.maxHealth*ratio);
+    state.rogue??=null;state.gifts??=[];state.vouchers??=[];
+    state.playerSkillCooldowns={};
+    for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
+    if (!state.desktopRules) {
+      // 把旧等级按升级进度折算，保留损伤比例和正在生效的技能。
+      for (const t of state.towers) {
+        const base=t.baseStats || state.towerTypes.find(b=>b.id===t.type);
+        const ratio=t.health/t.maxHealth;
+        t.level=Math.min(50,1+Math.round((t.level-1)*49/59));
+        const stats=levelStats(base,t.level);
+        for (const key of ['damage','range','fireRate']) {
+          const original='original'+key[0].toUpperCase()+key.slice(1);
+          const buff=t[original] ? t[key]/t[original] : 1;
+          if (t[original]!==undefined) t[original]=stats[key];
+          t[key]=stats[key]*buff;
         }
-        state.desktopRules=1;
+        t.maxHealth=stats.maxHealth;
+        t.health=Math.ceil(stats.maxHealth*ratio);
       }
+      state.desktopRules=1;
     }
     state.skillPoints ??= skillCapacity;
     state.regenLevel ??= 0;
@@ -263,6 +389,8 @@ function resumeSession() {
     state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
     // 老存档不补记此前的完美波次。
     if(!state.gameStats.progress)state.gameStats.progress={income:0,kills:{},damaged:{},lost:0,cleared:state.currentWave};
+    activeSlot=slot;
+    refreshSlots();
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];
     mapConfigs[state.selectedMap] = map;
@@ -274,6 +402,7 @@ function resumeSession() {
       waveStartTime:Date.now()-(now-state.waveStartTime)});
     gameData.gameStats.startTime += Date.now()-now;
     changeGameState('game');
+    resizeCanvas();
     generatePath();
     updateSpatialGrid();
     generateTowerSelection();
@@ -289,12 +418,10 @@ function resumeSession() {
     mode.textContent = gameData.waveSettings.endlessMode ? '已启用':'已禁用';
     pauseBtn.textContent = '继续';
     syncPauseTools();
-    if(!isMobileVersion){
-      const toggle=document.getElementById('rogue-toggle');
-      toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
-      toggle.textContent=gameData.rogue?'已启用':'已禁用';
-      showContracts();
-    }
+    const toggle=document.getElementById('rogue-toggle');
+    toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
+    toggle.textContent=gameData.rogue?'已启用':'已禁用';
+    showContracts();
     for (const batch of normal) scheduleBatch(batch);
     lastSaved = performance.now();
   } catch (err) {
@@ -328,10 +455,11 @@ function initSession() {
   document.body.insertAdjacentHTML('beforeend',
     '<div id="session-notice" role="status" hidden></div>'+
     '<div id="pause-tools" hidden><strong>战斗暂停</strong><button id="save-game">保存进度</button>'+
-    '<details><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
+    '<button id="save-as">另存为</button><details><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
+  document.body.insertAdjacentHTML('beforeend','<dialog id="slot-dialog" aria-labelledby="slot-title"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="slot-title"></h2><p></p><div class="slot-list"></div></dialog>');
+  scanSlots();
+  window.addEventListener('storage',e=>{if(!e.key || slotNumbers.some(n=>slotKey(n)===e.key))scanSlots()});
   try {
-    const saved = localStorage.getItem(sessionKey);
-    if (saved) showResume(decodeSession(saved).state.currentWave);
     const prefs = JSON.parse(localStorage.getItem(sessionKey+'.alert'));
     alertRanges.airEnabled = prefs?.airEnabled !== false;
     for (const k of ['ground','air']) if (Number.isInteger(prefs?.[k]) && prefs[k]>=0 && prefs[k]<=999) alertRanges[k]=prefs[k];
@@ -369,7 +497,8 @@ function initSession() {
     panel.insertAdjacentHTML('beforeend','<small>进入范围自动降至 1 倍速，填 0 关闭该项。</small>');
   }
   document.getElementById('save-game').onclick = ()=>saveSession(true);
-  document.getElementById('resume-game').onclick = resumeSession;
+  document.getElementById('resume-game').onclick = ()=>openSlots('load');
+  document.getElementById('save-as').onclick = ()=>openSlots('save');
   window.addEventListener('pagehide',()=>saveSession());
   document.addEventListener('visibilitychange',()=>{if (document.hidden) saveSession();});
 }

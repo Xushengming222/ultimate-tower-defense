@@ -449,10 +449,10 @@ const gameData = {
 
 // 保存初始数据（用于重置）
 
-if (!isMobileVersion) gameData.monsterTypes.find(m=>m.id==='boss').special=
+gameData.monsterTypes.find(m=>m.id==='boss').special=
   '免疫击退，风暴炮命中减速20%持续0.1秒，眩晕时长为普通怪的1/4，减速幅度为普通怪的1/2。可召唤援军，无尽阶段每8秒发射最多2枚火箭，每枚对建筑造成200点耐久伤害，可被防空炮拦截';
 gameData.monsterTypes.find(m=>m.id==='boss').special += '。抵达任意核心造成200点伤害，立即战败。';
-const reinforcements = isMobileVersion ? [] : [
+const reinforcements = [
   {id:'bulwark',name:'盾壳卫士',from:6,health:165,speed:2.5,coreDamage:6,reward:20,special:'前两次非真实伤害降低 75%，适合用速射炮先破防。'},
   {id:'mender',name:'再生体',from:9,health:145,speed:2.8,coreDamage:7,reward:21,special:'连续 2 秒未受伤后每秒恢复 5% 生命，持续伤害可中断再生。'},
   {id:'phase',name:'相位行者',from:12,health:135,speed:3.1,coreDamage:8,reward:23,special:'每隔 4 秒进入 1 秒相位状态，非真实伤害降低 65%。紫环亮起时可用真实伤害穿透。'},
@@ -507,7 +507,7 @@ const mapConfigs = {
     [[0,1],[5,1],[5,6],[3,6],[3,3],[1,3],[1,10],[7,10],[7,1],[11,1],[11,4],
      [9,4],[9,8],[12,8],[12,10],[16,10],[16,6],[14,6],[14,1],[17,1]]),
   dual: makeMap('双通道地图', '#91a3ff',
-    [isMobileVersion?[0,1]:[1,0],[1,1],[4,1],[4,4],[8,4],[8,1],[14,1],[14,5],[17,5]],
+    [[1,0],[1,1],[4,1],[4,4],[8,4],[8,1],[14,1],[14,5],[17,5]],
     [[0,9],[4,9],[4,6],[8,6],[8,9],[14,9],[14,5],[17,5]]),
   fortress: makeMap('堡垒地图', '#35d6d0',
     [[0,10],[2,10],[2,1],[5,1],[5,3],[7,3],[7,1],[10,1],[10,3],[12,3],[12,1],
@@ -516,7 +516,7 @@ const mapConfigs = {
 };
 
 // 电脑版第二批手工路线，卡片和对局共用同一份数据。
-const extraMaps = isMobileVersion ? {} : {
+const extraMaps = {
   pulse: ['脉冲电网','#62e8bb','高低脉冲，塔位可兼顾多段路线',
     [[0,6],[2,6],[2,3],[4,3],[4,8],[6,8],[6,1],[8,1],[8,10],[10,10],[10,4],[12,4],[12,8],[14,8],[14,5],[17,5]]],
   crown: ['王冠高地','#ffd05b','穿越三座尖塔，回守王座',
@@ -731,7 +731,7 @@ function mapCores(map = mapConfigs[gameData.selectedMap]) {
 
 // 平衡参数以建造时的数据为基准，技能加成和升级互不覆盖。
 const baseTowerHealth = 2000;
-if (!isMobileVersion) {
+{
   gameData.towerTypes.push({id:'hunter',name:'追猎炮',range:6,damage:46,fireRate:.52,
     price:900,special:'只对地。连续射击同一目标，每发增加20%基础伤害，最多5层。更换目标后重新积累。'});
   gameData.skills.push({id:'hunter',name:'猎手直觉',description:'8秒内追猎炮直接以满层伤害射击，切换目标时也生效。',cooldown:30,level:1,upgradeCostBase:800});
@@ -754,8 +754,8 @@ if (!isMobileVersion) {
   for (const s of gameData.skills) if (skills[s.id]) s.description=skills[s.id];
 }
 const initialTowerTypes = JSON.parse(JSON.stringify(gameData.towerTypes));
-const MAX_TOWER_LEVEL = isMobileVersion ? 60 : 50;
-const playerLevelCap = isMobileVersion ? Infinity : 20;
+const MAX_TOWER_LEVEL = 50;
+const playerLevelCap = 20;
 function levelStats(base, level, cap=MAX_TOWER_LEVEL) {
   const n = (level - 1)*59/(cap-1);
   const fixedRange = ['sniper','repair','howitzer'].includes(base.id);
@@ -809,7 +809,7 @@ function monsterStats(base, wave, difficulty) {
   const early = Math.min(n, 19);
   const pressure = Math.max(0, wave - 70);
   // 只在桌面无尽模式逐渐拉开难度，标准战役沿用原曲线。
-  const tuning = !isMobileVersion && gameData.waveSettings.endlessMode && endlessTuning[gameData.difficulty];
+  const tuning = gameData.waveSettings.endlessMode && endlessTuning[gameData.difficulty];
   const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2 : 1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :
     1 + 0.10 * early + 0.009 * early * early + late * (0.23 + 0.00065 * late)
@@ -852,7 +852,7 @@ function earnGold(amount) {
 }
 
 function awardKill(monster,player=false) {
-  if (!isMobileVersion && (player || monster.playerKill)) return 0;
+  if ((player || monster.playerKill)) return 0;
   const base = monster.reward ?? gameData.monsterTypes.find(m => m.id === monster.type)?.reward ?? 14;
   const multiplier = gameData.difficultySettings[gameData.difficulty].rewardMultiplier;
   const wave = monster.spawnWave ?? gameData.currentWave;
@@ -867,13 +867,12 @@ function awardKill(monster,player=false) {
 
 function waveBonus(wave) {
   const base = Math.min(300, 50 + 7 * wave);
-  // 仅普通无尽模式提供稳定的后期补给，不依赖击杀数或随机事件。
-  if(!isMobileVersion && gameData.waveSettings.endlessMode) {
+  // 无尽模式按难度提供后期补给，不依赖击杀数或随机事件。
+  if(gameData.waveSettings.endlessMode) {
     const rate=endlessTuning[gameData.difficulty].stipend;
     return base + Math.floor(Math.min(750,Math.max(0,wave-50)*rate));
   }
-  if (gameData.difficulty !== 'normal' || !gameData.waveSettings.endlessMode) return base;
-  return base + Math.min(1000, Math.max(0, wave - 50) * 4);
+  return base;
 }
 
 function shieldCapacity(health, wave) {

@@ -1935,10 +1935,10 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #menu-screen .menu-button i {color:#87bcff;font-size:18px}
 #menu-screen .menu-button::before {display:none}
 #menu-screen :is(#start-game,#resume-game) {grid-column:1/-1;font-size:20px;letter-spacing:.06em;height:62px}
-#menu-screen #resume-game,#menu-screen #resume-game.hidden + #start-game {
+#menu-screen #resume-game:not([data-empty]),#menu-screen #resume-game[data-empty] + #start-game {
   background:linear-gradient(100deg,#55e6ce,#89eeff);color:#07283a;border:0;box-shadow:0 6px 26px #3dddc123;
 }
-#menu-screen #resume-game.hidden + #start-game i {color:#07283a}
+#menu-screen #resume-game[data-empty] + #start-game i {color:#07283a}
 #menu-screen .menu-button:hover,#back-from-difficulty:hover {background:#25486c;border-color:#79b7fc;transform:translateY(-2px);filter:brightness(1.08)}
 #menu-screen .volume-controls {color:#97b6d7;right:6vw !important;bottom:4vh !important}
 #menu-screen .volume-slider {accent-color:#6be5dc}
@@ -2186,3 +2186,31 @@ html[data-device="desktop"] .game-content {overflow:hidden}
 #random-map-input-screen #random-preview {width:min(82vw,450px,max(200px,calc(150vh - 560px)))}
 #aim-panel [data-aim="core"] {flex:1.4}
 @media(max-width:550px){.aim-options{display:grid;grid-template-columns:repeat(3,1fr)}#aim-panel [data-aim="core"]{grid-column:span 2}}
+/* 三个存档位共用原生对话框，键盘和触摸均可操作。 */
+#slot-dialog {
+  margin:auto; width:min(540px,94vw); max-height:90dvh; overflow:auto;
+  background:linear-gradient(145deg,#152b46,#0b182c); color:#eef6ff;
+  border:1px solid #3a577b; border-radius:20px; padding:clamp(14px,4vw,24px);
+  box-shadow:0 24px 80px #020817a6; text-align:left;
+}
+#slot-dialog::backdrop {background:#020815c9;backdrop-filter:blur(4px)}
+#slot-dialog h2 {font-size:22px;font-weight:800;line-height:40px}
+#slot-dialog p {font-size:13px;color:#b4cbe4; margin:6px 0 16px}
+#slot-dialog section {display:flex;align-items:center;gap:12px;padding:12px;border-radius:13px;background:#10233b;border:1px solid #304d6c}
+#slot-dialog section+section {margin-top:10px}
+#slot-dialog b {color:#72daca;font:700 20px monospace}
+#slot-dialog strong {font-size:15px;display:block}
+#slot-dialog small {display:block;font-size:12px;color:#b7cde6;line-height:1.6}
+#slot-dialog aside {margin-left:auto;display:flex;gap:6px;color:#82ddcf;align-items:center;flex-shrink:0}
+#slot-dialog button {padding:0 12px;min-height:40px;border-radius:9px;background:#72dfce;color:#092d32;font-weight:bold;font-size:14px}
+#slot-dialog [data-action=delete] {background:#392a3c;color:#ffb4ae}
+#slot-dialog form button {float:right;background:#213955;color:#dceeff;font-size:24px;width:40px}
+#pause-tools {width:max-content;min-width:min(306px,94vw)}
+#pause-tools button {margin-left:7px;float:none;min-height:36px}
+#pause-tools #save-as {background:#294567;color:#e4f0ff}
+@media(max-width:480px) {
+  #slot-dialog aside {flex-direction:column}
+  #slot-dialog section {gap:9px;padding:10px}
+  #slot-dialog b {font-size:16px}
+  #slot-dialog button {min-height:42px}
+}

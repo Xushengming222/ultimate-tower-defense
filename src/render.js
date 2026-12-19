@@ -219,23 +219,9 @@ function paintRoutes(c, map, cell, preview) {
   }
   c.restore();
   const portalTime=preview?0:performance.now();
-  function marker(point) {
-    if (!isMobileVersion) {
-      markerArt(c,gameData.towerSkins.currentSkin,false,(point.x+.5)*cell,(point.y+.5)*cell,cell,portalTime);
-      return;
-    }
-    const {x, y} = point;
-    c.fillStyle = preview ? '#37f5ba' : '#128263';
-    c.fillRect(x * cell, y * cell, cell, cell);
-    if (!preview) {
-      c.fillStyle = 'white';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.font = 'bold ' + Math.floor(cell * 0.56) + 'px sans-serif';
-      c.fillText('入', (x + 0.5) * cell, (y + 0.55) * cell);
-    }
+  for (const point of entries.values()) {
+    markerArt(c,gameData.towerSkins.currentSkin,false,(point.x+.5)*cell,(point.y+.5)*cell,cell,portalTime);
   }
-  for (const entry of entries.values()) marker(entry);
   if (preview) for (const core of map.cores) drawCore(c,core,cell,true);
   c.restore();
 }
@@ -256,60 +242,8 @@ function renderPath() {
 // 以格子为单位绘制能量晶体。外环表示共享生命，蓝色护圈表示护盾。
 function drawCore(c, point, size, preview, time = 0) {
   const life = preview ? 1 : Math.max(0, Math.min(1, gameData.coreHealth / 100));
-  if (!isMobileVersion) {
-    markerArt(c,gameData.towerSkins.currentSkin,true,(point.x+.5)*size,(point.y+.5)*size,size,
-      preview?0:time,life,!preview && gameData.coreShield>0);
-    return;
-  }
-  const pulse = preview ? 0 : Math.sin(time * (life < 0.3 ? 0.009 : 0.003));
-  const color = life < 0.3 ? '#ff405c' : '#ff9475';
-  c.save();
-  c.translate((point.x + 0.5) * size, (point.y + 0.5) * size);
-  c.scale(size, size);
-  const tau = 2 * Math.PI;
-  function ring(radius, width, stroke, fraction = 1) {
-    c.lineWidth = width;
-    c.strokeStyle = stroke;
-    c.beginPath();
-    c.arc(0, 0, radius, -Math.PI / 2, tau * fraction - Math.PI / 2);
-    c.stroke();
-  }
-  c.beginPath();
-  for (let i=0; i<8; i++) {
-    const a = (i+0.5) * tau / 8;
-    c.lineTo(Math.cos(a)*0.515, Math.sin(a)*0.515);
-  }
-  c.closePath();
-  c.fillStyle = '#1c1524';
-  c.fill();
-  c.strokeStyle = '#e96554';
-  c.lineWidth = 0.032;
-  c.stroke();
-  ring(0.407,0.065,'#5e3040');
-  ring(0.407,0.065,color,life);
-  if (!preview && gameData.coreShield > 0) {
-    c.setLineDash([0.18,0.07]);
-    ring(0.472,0.048,'#68eaff');
-    c.setLineDash([]);
-  }
-  const glow = c.createRadialGradient(0,0,0.04,0,0,0.48);
-  glow.addColorStop(0,'#fff7be');
-  glow.addColorStop(0.5,'#ff563baa');
-  glow.addColorStop(1,'#ef314300');
-  c.fillStyle = glow;
-  c.fillRect(-0.48,-0.48,0.96,0.96);
-  c.scale(1+pulse*0.07,1+pulse*0.07);
-  const vertices = [[0,-0.34],[0.25,-0.04],[0,0.34],[-0.25,-0.04]];
-  const facets = ['#ffcf82','#f24a43','#ff8663','#fff6ce'];
-  vertices.forEach(([x,y],i) => {
-    c.fillStyle = facets[i];
-    c.beginPath();
-    c.moveTo(-0.04,0);
-    c.lineTo(x,y);
-    c.lineTo(...vertices[(i+1)%4]);
-    c.fill();
-  });
-  c.restore();
+  markerArt(c,gameData.towerSkins.currentSkin,true,(point.x+.5)*size,(point.y+.5)*size,size,
+    preview?0:time,life,!preview && gameData.coreShield>0);
 }
 
 function renderCoreHealth() {
@@ -487,10 +421,10 @@ function renderTowers() {
       const color = tower.guardTime > 0 ? '#60eaff' : tower.isFrozen ? '#83eaff' : tower.isPoisoned ? '#a8ee45' : '#ffda58';
       ctx.beginPath();
       ctx.arc(x,y,size*.4,0,Math.PI*2);
-      ctx.fillStyle = color + (tower.isFrozen ? '80' : tower.skillActive && !isMobileVersion ? '08' : '25');
+      ctx.fillStyle = color + (tower.isFrozen ? '80' : tower.skillActive ? '08' : '25');
       ctx.fill();
       ctx.lineWidth = 1.6;
-      ctx.strokeStyle = tower.skillActive && !isMobileVersion && !tower.isFrozen && !tower.isPoisoned && !(tower.guardTime>0) ? '#cfad6988' : color;
+      ctx.strokeStyle = tower.skillActive && !tower.isFrozen && !tower.isPoisoned && !(tower.guardTime>0) ? '#cfad6988' : color;
       ctx.stroke();
     }
     if (active) drawDischarge(tower.type,shot,progress,x,y);
@@ -557,15 +491,15 @@ function updateTowerReadout() {
   readout.textContent=lines.join('\n');
   readout.hidden=false;
   const rect=gameCanvas.getBoundingClientRect(),size=g.cellSize;
-  const x=rect.left+(g.gridOffset.x+(t.position.x+.5)*size)*rect.width*(g.pixelRatio||1)/gameCanvas.width;
-  const y=rect.top+(g.gridOffset.y+(t.position.y+.5)*size)*rect.height*(g.pixelRatio||1)/gameCanvas.height;
+  const x=rect.left+(g.gridOffset.x+(t.position.x+.5)*size)*rect.width*(g.pixelRatio||window.devicePixelRatio||1)/gameCanvas.width;
+  const y=rect.top+(g.gridOffset.y+(t.position.y+.5)*size)*rect.height*(g.pixelRatio||window.devicePixelRatio||1)/gameCanvas.height;
   const gap=size*.8+6;
   readout.style.left=Math.max(6,x+gap+readout.offsetWidth<innerWidth?x+gap:x-gap-readout.offsetWidth)+'px';
   readout.style.top=Math.max(6,Math.min(innerHeight-readout.offsetHeight-6,y-readout.offsetHeight/2))+'px';
 }
 
 function renderTowerRangePreview() {
-  if (!isMobileVersion) updateTowerReadout();
+  updateTowerReadout();
   let tower, x, y;
 
   if (gameData.hoverTower && gameData.hoverStartTime !== 0) {
@@ -794,7 +728,7 @@ function decorateAmmo(c,f,style,skin,paint) {
 }
 
 function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
-  if (isMobileVersion || kind==='hostile') skin='default';
+  if (kind==='hostile') skin='default';
   const key = skin+'/'+kind+'/'+paint;
   if (ammoSprites.has(key)) return ammoSprites.get(key);
   const hostile = kind === 'hostile';
@@ -957,36 +891,22 @@ function renderProjectiles() {
 // 绘制爆炸效果
 function renderExplosions() {
   gameData.explosions.forEach(explosion => {
-    if (!isMobileVersion) {
-      const t=Math.min(1,explosion.time*4);
-      if (t===1) return;
-      ctx.save();
-      ctx.translate(explosion.x,explosion.y);
-      ctx.strokeStyle='#ffb352';
-      ctx.lineWidth=1.8;
-      ctx.globalAlpha=.8*(1-t);
-      ctx.beginPath();
-      ctx.arc(0,0,explosion.radius*(.3+.7*t),0,Math.PI*2);
-      ctx.stroke();
-      ctx.fillStyle='#ffdb89';
-      for (let i=0;i<6;i++) {
-        ctx.rotate(Math.PI/3);
-        ctx.fillRect(explosion.radius*(.2+t*.5),-1,explosion.radius*.24,2);
-      }
-      ctx.restore();
-      return;
+    const t=Math.min(1,explosion.time*4);
+    if (t===1) return;
+    ctx.save();
+    ctx.translate(explosion.x,explosion.y);
+    ctx.strokeStyle='#ffb352';
+    ctx.lineWidth=1.8;
+    ctx.globalAlpha=.8*(1-t);
+    ctx.beginPath();
+    ctx.arc(0,0,explosion.radius*(.3+.7*t),0,Math.PI*2);
+    ctx.stroke();
+    ctx.fillStyle='#ffdb89';
+    for (let i=0;i<6;i++) {
+      ctx.rotate(Math.PI/3);
+      ctx.fillRect(explosion.radius*(.2+t*.5),-1,explosion.radius*.24,2);
     }
-    const alpha = 1 - explosion.time * 2; // 0.5秒内从1到0
-
-    ctx.fillStyle = `rgba(245, 158, 11, ${alpha})`;
-    ctx.beginPath();
-    ctx.arc(explosion.x, explosion.y, explosion.radius * explosion.time * 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = `rgba(239, 68, 68, ${alpha * 0.7})`;
-    ctx.beginPath();
-    ctx.arc(explosion.x, explosion.y, explosion.radius * explosion.time * 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
   });
 }
 
@@ -1195,7 +1115,7 @@ function renderEffects() {
         ctx.beginPath();ctx.moveTo(effect.x,effect.y);ctx.lineTo(endX,endY);
         ctx.strokeStyle='rgba('+glowColor+','+laserAlpha*.32+')';ctx.lineWidth=4;ctx.stroke();
         ctx.strokeStyle='rgba('+laserColor+','+laserAlpha+')';ctx.lineWidth=1.4;ctx.stroke();
-        if (!isMobileVersion && ammoStyles[gameData.towerSkins.currentSkin] && effect.length>0) {
+        if (ammoStyles[gameData.towerSkins.currentSkin] && effect.length>0) {
           const beam=ammoSprite(effect.towerType,towerColor);
           ctx.translate(effect.x,effect.y);
           ctx.rotate(effect.angle);

@@ -348,7 +348,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             <button class="difficulty-button" data-difficulty="hard" style="--tone:#ffca73"><strong>困难</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
             <button class="difficulty-button" data-difficulty="hell" style="--tone:#ff8387"><strong>地狱</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
             <small>血量和移速以普通难度怪物为基准。点击难度开战。</small>
-            <small id="save-warning" hidden>开始新游戏会覆盖上次存档</small>
+            <small id="save-warning" hidden>战局自动保存</small>
           </div>
         </div>
       </section>

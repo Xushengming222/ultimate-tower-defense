@@ -69,7 +69,7 @@ const assert = require('node:assert/strict');
         const cost=towerUpgradeCost(toxin,3);
         handleUpgrade10Click();
         upgradeTower();
-        check(toxin.level===(isMobileVersion?60:50) && g.money===1e6-cost,'cap and price');
+        check(toxin.level===(50) && g.money===1e6-cost,'cap and price');
         document.querySelector('#close-tower-info').click();
         Object.assign(m,{isFlying:false,isFrozen:true,frozenDuration:10,health:100000});
         g.monsters=[m];
@@ -103,6 +103,7 @@ const assert = require('node:assert/strict');
       });
       await page.reload();
       await page.click('#resume-game');
+      await page.click('[data-slot="1"] [data-action="load"]');
       await page.evaluate(([count,total,routes])=>{
         const g=gameData;
         function check(ok,msg){if(!ok)throw Error(msg)}
@@ -127,6 +128,7 @@ const assert = require('node:assert/strict');
       });
       await page.reload();
       await page.click('#resume-game');
+      await page.click('[data-slot="1"] [data-action="load"]');
       const before = await page.evaluate(()=>[gameData.monsters.length,gameData.totalMonstersInWave]);
       assert.ok(before[0]<before[1]);
       await page.click('#pause-btn');

@@ -216,7 +216,7 @@ function initEventListeners() {
   document.querySelectorAll('.difficulty-button').forEach(button => {
     button.addEventListener('click', () => {
       const difficulty = button.dataset.difficulty;
-      startGame(difficulty);
+      startInSlot(difficulty);
       soundManager.playSound('buttonClickSound');
     });
   });
@@ -394,7 +394,7 @@ function initEventListeners() {
     });
   }
 
-  if (!isMobileVersion) {setupMapPages();setupRogue()}
+  setupMapPages();setupRogue();
   document.querySelectorAll('.map-card').forEach(card => {
     card.addEventListener('click', () => {
       const mapId = card.dataset.map;
@@ -425,7 +425,7 @@ function initEventListeners() {
   }
   let candidate;
   let routeStyle='any';
-  if(!isMobileVersion){
+  {
     const row=document.createElement('div');
     row.className='core-options route-style';
     row.innerHTML='<span>路线偏好</span><button data-style="any" aria-pressed="true">随机</button><button data-style="cluster" aria-pressed="false">集中火力</button><button data-style="spread" aria-pressed="false">分散防守</button>';
@@ -481,11 +481,6 @@ function initEventListeners() {
     });
   });
 
-  if (isMobileVersion) {
-    console.log('设置画布事件监听器');
-    console.log('  gameCanvas元素:', gameCanvas);
-    console.log('  gameCanvas宽高:', gameCanvas.width, gameCanvas.height);
-  }
   gameCanvas.addEventListener('click', handleCanvasClick);
   gameCanvas.addEventListener('mousemove', handleCanvasMouseMove);
   gameScreen.addEventListener('contextmenu', handleCanvasRightClick);
@@ -495,19 +490,6 @@ function initEventListeners() {
   gameCanvas.addEventListener('touchmove', handleCanvasTouchMove, { passive: false });
   gameCanvas.addEventListener('touchend', handleCanvasTouchEnd, { passive: false });
 
-  if (isMobileVersion) {
-    console.log('画布事件监听器已设置');
-
-    // 测试map-container的点击事件
-    const mapContainer = document.querySelector('.map-container');
-    if (mapContainer) {
-      mapContainer.addEventListener('click', (event) => {
-        console.log('map-container被点击', event.clientX, event.clientY);
-        console.log('  event.target:', event.target);
-      });
-      console.log('map-container点击监听器已设置');
-    }
-  }
   document.getElementById('upgrade-tower').addEventListener('click', () => {
     upgradeTower();
     soundManager.playSound('buttonClickSound');
@@ -712,7 +694,7 @@ function setupMapPages() {
 }
 
 function changeGameState(state) {
-  if (!isMobileVersion && state!=='game') {clearCanvasHover();updateTowerReadout()}
+  if (state!=='game') {clearCanvasHover();updateTowerReadout()}
   hideAbilityTip();
   console.log('改变游戏状态到:', state);
   try {
@@ -760,7 +742,7 @@ function changeGameState(state) {
           card.style.setProperty('--route', map.color);
           const oldPreview=card.querySelector('canvas');
           if (oldPreview) {
-            if (!isMobileVersion) drawPreview(oldPreview,id==='random'?oldPreview.previewMap:map);
+            drawPreview(oldPreview,id==='random'?oldPreview.previewMap:map);
             return;
           }
           const canvas = document.createElement('canvas');
@@ -803,6 +785,7 @@ function changeGameState(state) {
         break;
       case 'game':
         gameScreen.classList.remove('hidden');
+        if(isMobileVersion){toggleMobilePanel();syncMobileChoice();resizeCanvas()}
         const playerSkillsContainer = document.getElementById('player-skills-container');
         if (playerSkillsContainer) {
           playerSkillsContainer.classList.remove('hidden');
@@ -904,7 +887,7 @@ function updateEncyclopedia() {
         <h3>${skill.name}</h3>
         <p><strong>描述:</strong> ${playerDescription(skill)}</p>
         <p><strong>花费:</strong> ${skill.cost} 技能点</p>
-        <p><strong>${isMobileVersion?"冷却时间":"释放条件"}:</strong> ${isMobileVersion ? skill.cooldown+" 秒" : "无冷却 · 最高20级"}</p>
+        <p><strong>释放条件:</strong> 无冷却 · 最高20级</p>
         <p><strong>升级起价:</strong> ${playerUpgradeCost(skill,1)} 金币</p>
       `;
       playerSkillsEncyclopedia.appendChild(item);
@@ -1112,7 +1095,7 @@ function skillCard(el,skill,cooldown,upgradeCost,key) {
     <footer><p class="skill-upgrade-cost">${max?'已满级':'升级 '+upgradeCost+' 金币'}</p>
     <button class="skill-upgrade-button" data-skill-id="${skill.id}" aria-label="升级${skill.name}" ${max?'disabled':''}>${max?'✓':'+'}</button></footer>
     <button class="${player?'skill-use-button':'skill-activate-button'}" data-skill-id="${skill.id}" ${remaining>0?'disabled':''}>${remaining>0?'冷却中 ('+remaining+'s)':player?'使用技能':'激活技能'}</button>`;
-  if (player && !isMobileVersion) el.querySelector('.skill-cooldown-info').textContent=skill.cost+' 技能点';
+  if (player) el.querySelector('.skill-cooldown-info').textContent=skill.cost+' 技能点';
   const header = el.querySelector('header');
   if (player) header.insertAdjacentHTML('afterbegin','<i class="fa fa-'+icons[skill.id]+'"></i>');
   else header.prepend(unitArt.icon('tower',skill.id));
@@ -1130,10 +1113,10 @@ function skillCard(el,skill,cooldown,upgradeCost,key) {
 }
 
 // 技能点按游戏时间回复，使用整数显示，保留不足一点的进度。
-const regenPrices = isMobileVersion ? [300,600,1200,2200,3800,6000] : [1200,3000,6000,10000,16000,24000];
+const regenPrices = [1200,3000,6000,10000,16000,24000];
 const skillCapacity = 100;
 function recoveryRate(level=gameData.regenLevel) {
-  return isMobileVersion ? .5+.25*level : (10+15*level)/100;
+  return (10+15*level)/100;
 }
 function availablePoints() { return Math.floor(gameData.skillPoints+1e-8); }
 
@@ -1266,8 +1249,8 @@ function usePlayerSkill(skillId) {
     return;
   }
 
-  if (!isMobileVersion && ['sky','earth','ice','wind'].includes(skillId) && selectingTarget()) {
-    sessionNotice('请先完成本次选点或右键取消');
+  if (['sky','earth','ice','wind'].includes(skillId) && selectingTarget()) {
+    sessionNotice(isMobileVersion?'请先完成本次选点或点取消':'请先完成本次选点或右键取消');
     return;
   }
   if (availablePoints() < skill.cost) {
@@ -1276,13 +1259,10 @@ function usePlayerSkill(skillId) {
   }
   gameData.skillPoints = Math.max(0,gameData.skillPoints-skill.cost);
 
-  const currentCooldownTime = skill.cooldown * Math.max(0.5, 1 - (skill.level - 1) * 0.125);
-  if (isMobileVersion) gameData.playerSkillCooldowns[skillId] = currentCooldownTime;
-
   executePlayerSkill(skill);
   refreshEnergy();
   if (['sky','wind','earth','ice'].includes(skillId)) {
-    if (isMobileVersion) document.getElementById('mobile-player-skill-panel').classList.add('hidden');
+    if (isMobileVersion) toggleMobilePanel();
     else document.getElementById('player-skills').classList.add('hidden');
   }
 }
@@ -1374,11 +1354,6 @@ function updateSkillUpgradeCostDisplay() {
 
       const paragraphs = skillDiv.querySelectorAll('p');
       if (paragraphs.length >= 2) {
-        paragraphs[0].textContent = `${skill.cost} 技能点 · 冷却 ${+currentCooldownTime.toFixed(1)} 秒`;
-        paragraphs[1].textContent = `升级: ${upgradeCost} 金币`;
-      }
-
-      if (!isMobileVersion) {
         paragraphs[0].textContent=skill.cost+' 技能点';
         const full=skill.level>=playerLevelCap;
         paragraphs[1].textContent=full?'已满级':'升级 '+upgradeCost+' 金币';
@@ -1506,7 +1481,6 @@ function startGame(difficulty) {
 
   // 改变游戏状态
   changeGameState('game');
-  if (isMobileVersion) resizeCanvas();
 
   // 开始第一波
   normalSpeed();
@@ -1521,10 +1495,8 @@ function resetGame() {
   gameData.pendingActions = [];
   gameData.shieldMonsters = [];
   gameData.playerSkillCooldowns = {};
-  if (!isMobileVersion) {
-    gameData.desktopRules=1;
-    for (const skill of gameData.skills) skill.auto=false;
-  }
+  gameData.desktopRules=1;
+  for (const skill of gameData.skills) skill.auto=false;
   for (const skill of [...gameData.skills,...gameData.playerSkills]) skill.level=1;
   gameData.isHowitzerTargeting=gameData.isSkySkillActive=gameData.isIceSkillActive=false;
   gameData.isWindSkillActive=gameData.isEarthSkillActive=false;
@@ -1594,7 +1566,8 @@ function resetGame() {
 
   // 清空游戏对象
   gameData.towers = [];
-  if(!isMobileVersion){gameData.gifts=[];gameData.vouchers=[]}
+  gameData.gifts=[];
+  gameData.vouchers=[];
   gameData.monsters = [];
   gameData.spatialGrid = [];
   gameData.particles = [];
@@ -1916,16 +1889,14 @@ function renderSkinSelection() {
       });
     }
 
-    if (!isMobileVersion) {
-      const sample=document.createElement('canvas');
-      sample.width=336;sample.height=112;
-      sample.style.cssText='display:block;width:100%;max-width:168px;margin:0 auto 6px';
-      skinOption.prepend(sample);
-    }
+    const sample=document.createElement('canvas');
+    sample.width=336;sample.height=112;
+    sample.style.cssText='display:block;width:100%;max-width:168px;margin:0 auto 6px';
+    skinOption.prepend(sample);
     skinSelection.appendChild(skinOption);
   });
 
-  if(!isMobileVersion)skinViewer(skinSelection);
+  skinViewer(skinSelection);
   console.log('实际渲染的皮肤数量:', renderedCount);
   console.log('DOM中皮肤选项数量:', skinSelection.children.length);
   console.log('=== 皮肤渲染调试信息结束 ===');
@@ -2052,7 +2023,7 @@ function generateTowerSelection() {
       <p>射程: ${tower.range} 格</p>
     `;
 
-    if (!isMobileVersion) towerOption.querySelector('p:last-child').textContent+=' · '+layerLabel(tower.id);
+    towerOption.querySelector('p:last-child').textContent+=' · '+layerLabel(tower.id);
     towerOption.prepend(unitArt.icon('tower',tower.id));
     towerOption.addEventListener('click', () => {
       // 取消之前的选择
@@ -2069,6 +2040,7 @@ function generateTowerSelection() {
     towerSelection.appendChild(towerOption);
   });
   if(gameData.vouchers?.length)updateVoucherLabels();
+  if(isMobileVersion)refreshQuickBuild(true);
 }
 
 // 生成技能选择界面
@@ -2118,20 +2090,18 @@ function generateSkillSelection() {
     const upgradeCost = Math.floor(skill.upgradeCostBase * Math.pow(1.5, skill.level - 1));
 
     skillCard(skillOption,skill,actualCooldown,upgradeCost,skillOption.dataset.key);
-    if (!isMobileVersion) {
-      const actions=document.createElement('div'),toggle=document.createElement('button');
-      actions.className='skill-actions';
-      toggle.className='skill-auto';
-      toggle.setAttribute('aria-label',skill.name+'自动释放');
-      const sync=()=>{
-        toggle.setAttribute('aria-pressed',String(!!skill.auto));
-        toggle.textContent=skill.auto?'自动 开':'自动 关';
-      };
-      toggle.onclick=()=>{skill.auto=!skill.auto; sync()};
-      sync();
-      actions.append(skillOption.querySelector('.skill-activate-button'),toggle);
-      skillOption.append(actions);
-    }
+    const actions=document.createElement('div'),toggle=document.createElement('button');
+    actions.className='skill-actions';
+    toggle.className='skill-auto';
+    toggle.setAttribute('aria-label',skill.name+'自动释放');
+    const sync=()=>{
+      toggle.setAttribute('aria-pressed',String(!!skill.auto));
+      toggle.textContent=skill.auto?'自动 开':'自动 关';
+    };
+    toggle.onclick=()=>{skill.auto=!skill.auto; sync()};
+    sync();
+    actions.append(skillOption.querySelector('.skill-activate-button'),toggle);
+    skillOption.append(actions);
     skillOption.querySelector('.skill-activate-button').addEventListener('click', () => {
       activateSkill(skill.id);
     });
@@ -2182,7 +2152,7 @@ function upgradeTowerSkill(skillId) {
 
 // 激活技能
 function autoCastSkills(tower) {
-  if (isMobileVersion || !tower || tower.isFrozen || tower.health<=0 || gameData.skillCooldowns[tower.type]>0) return;
+  if (!tower || tower.isFrozen || tower.health<=0 || gameData.skillCooldowns[tower.type]>0) return;
   const s=gameData.skills.find(s=>s.id===tower.type);
   if (!s?.auto || !gameData.towers.includes(tower)) return;
   if (!gameData.towers.some(t=>t.type===s.id && t.skillActive)) activateSkill(s.id);
@@ -2269,7 +2239,7 @@ function activateSkillEffect(skillId) {
       break;
     case 'rocket':
       towers.forEach(tower => {
-        for (let i = 0; i < (isMobileVersion?9:5); i++) {
+        for (let i = 0; i < 5; i++) {
           gameData.pendingActions.push({tower,delay:i * 150});
         }
       });
@@ -2333,11 +2303,8 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        if (isMobileVersion) tower.knockbackDistance=3;
-        else {
-          tower.originalDamage=tower.damage;
-          tower.damage*=2;
-        }
+        tower.originalDamage=tower.damage;
+        tower.damage*=2;
       });
       break;
     case 'magnetic':
@@ -2446,7 +2413,7 @@ const endlessQueues = new Set();
 function advanceEndlessSpawns(dt) {
   for (const queue of endlessQueues) {
     queue.time += dt;
-    const spacing=isMobileVersion ? .1 : .32;
+    const spacing=.32;
     while (queue.time >= spacing) {
       queue.time -= spacing;
       if (!spawnBatch(queue)) {
@@ -2530,7 +2497,7 @@ function bestVoucher(type) {
   return gameData.vouchers?.find(v=>v.type===type);
 }
 function updateVoucherLabels(){
-  if(isMobileVersion)return;
+  if(isMobileVersion)refreshQuickBuild();
   for(const el of towerSelection.querySelectorAll('.tower-option')){
     const list=gameData.vouchers.filter(v=>v.type===el.dataset.id);
     const text=el.querySelector('p');
@@ -2556,58 +2523,23 @@ function collectGift(box) {
   updateVoucherLabels();
   const card=towerSelection.querySelector('[data-id="'+box.type+'"]');
   card.click();
-  card.scrollIntoView({block:'nearest'});
+  if(!isMobileVersion)card.scrollIntoView({block:'nearest'});
   const type=g.towerTypes.find(t=>t.id===box.type);
-  sessionNotice('已领取 '+type.name+' Lv.'+box.level+' · 选择空地免费建造，右键保留额度');
+  sessionNotice('已领取 '+type.name+' Lv.'+box.level+' · 选择空地免费建造，取消可保留额度');
 }
 function previewRange(type) {
   const voucher=bestVoucher(type.id);
   return attackRange(voucher?levelStats(type,voucher.level):type);
 }
 function placeFreeTowers(freeTowerCount) {
-  if(!isMobileVersion){
-    let n=0;
-    while(n<freeTowerCount){
-      const gift=chooseGiftTower();
-      if(!gift)break;
-      gameData.gifts.push({type:gift.tower.id,level:gift.level,x:gift.x,y:gift.y});
-      n++;
-    }
-    return n;
+  let n=0;
+  while(n<freeTowerCount){
+    const gift=chooseGiftTower();
+    if(!gift)break;
+    gameData.gifts.push({type:gift.tower.id,level:gift.level,x:gift.x,y:gift.y});
+    n++;
   }
-  let towersPlaced = 0;
-
-  for (let i = 0; i < 100 && towersPlaced < freeTowerCount; i++) {
-    const x=Math.floor(Math.random()*gameData.gridSize.width);
-    const y=Math.floor(Math.random()*gameData.gridSize.height);
-
-    if (!gameData.blockedCells.has(`${x},${y}`) && !gameData.path.some(p => p.x === x && p.y === y)) {
-      const giftType = gameData.towerTypes[Math.floor(Math.random() * gameData.towerTypes.length)];
-      const tower = {
-        ...giftType,
-        baseStats: {...giftType},
-        cooldown: 0,
-        id: 'bonus-' + gameData.currentWave + '-' + towersPlaced,
-        position: { x, y },
-        fireTimer: 0,
-        invested: 0,
-        health: baseTowerHealth, maxHealth: baseTowerHealth,
-        type: giftType.id,
-        level: 1,
-        damage: giftType.damage,
-        range: giftType.range,
-        fireRate: giftType.fireRate,
-        lastFire: 0,
-        angle: 0,
-        skillActive: false,
-        skillDuration: 0
-      };
-      gameData.towers.push(tower);
-      gameData.blockedCells.add(`${x},${y}`);
-      towersPlaced++;
-    }
-  }
-  return towersPlaced;
+  return n;
 }
 
 function chooseGiftTower() {
@@ -2792,13 +2724,12 @@ function triggerEndlessEvent() {
       case 'freeTowers': {
         const freeTowerCount = Math.min(3, Math.floor(2 + waveSinceEndless * 0.3));
         const towersPlaced = placeFreeTowers(freeTowerCount);
-        if(isMobileVersion)showFloatingText(9,6,'获得'+towersPlaced+'座免费炮塔！',event.color,3);
-        else if(towersPlaced)sessionNotice('地图出现 '+towersPlaced+' 个礼盒 · 点击领取 Lv.'+giftLevel(gameData.currentWave)+' 建造额度');
+        if(towersPlaced)sessionNotice('地图出现 '+towersPlaced+' 个礼盒 · 点击领取 Lv.'+giftLevel(gameData.currentWave)+' 建造额度');
         break;
       }
 
       case 'monsterSlow': {
-        showFloatingText(9, 6, event.name + (isMobileVersion?' · 本波移速 −20%':' · 本波移速 −10%'), event.color, 3);
+        showFloatingText(9, 6, event.name + ' · 本波移速 −10%', event.color, 3);
         break;
       }
 
@@ -2837,7 +2768,7 @@ function triggerEndlessEvent() {
       }
 
       case 'monsterConfusion': {
-        showFloatingText(9, 6, event.name + (isMobileVersion?' · 本波怪物入场眩晕 2 秒':' · 本波怪物入场眩晕 1 秒'), event.color, 3);
+        showFloatingText(9, 6, event.name + ' · 本波怪物入场眩晕 1 秒', event.color, 3);
         break;
       }
 
@@ -3070,7 +3001,7 @@ function generateMonsters() {
         monster.speed *= 1.15;
         monster.health = monster.maxHealth = Math.round(monster.health * 0.9);
         break;
-      case 'monsterSlow': monster.speed *= isMobileVersion ? .8 : .9; break;
+      case 'monsterSlow': monster.speed *= .9; break;
       case 'monsterConfusion':
         applyStun(monster,2);
         break;
@@ -3101,39 +3032,25 @@ function generateMonsters() {
 
 // 普通波按现实时间出怪，无尽波按游戏时间。队列只保留可存档的数据。
 function spawnBatch(batch) {
-  if (!isMobileVersion) {
-    // 按类型轮转。单条队列每个时隙只生成一只怪，保留多路线和提前开波。
-    const groups=batch.groups;
-    for (let i=0;i<groups.length;i++) {
-      const group=groups[batch.tick++ % groups.length];
-      if (!group.queue.length) continue;
-      const monster=group.queue.shift();
-      Object.assign(monster,spawnPosition());
-      gameData.monsters.push(monster);
-      gameData.monstersSpawned++;
-      return groups.some(g=>g.queue.length);
-    }
-    return false;
+  // 按类型轮转。单条队列每个时隙只生成一只怪，保留多路线和提前开波。
+  const groups=batch.groups;
+  for (let i=0;i<groups.length;i++) {
+    const group=groups[batch.tick++ % groups.length];
+    if (!group.queue.length) continue;
+    const monster=group.queue.shift();
+    Object.assign(monster,spawnPosition());
+    gameData.monsters.push(monster);
+    gameData.monstersSpawned++;
+    return groups.some(g=>g.queue.length);
   }
-  let pending = false;
-  for (const group of batch.groups) {
-    if (group.queue.length && batch.tick % Math.round(group.interval/100) === 0) {
-      const monster = group.queue.shift();
-      Object.assign(monster, spawnPosition());
-      gameData.monsters.push(monster);
-      gameData.monstersSpawned++;
-    }
-    if (group.queue.length) pending = true;
-  }
-  batch.tick++;
-  return pending;
+  return false;
 }
 
 function scheduleBatch(batch) {
   const timer = setTimeout(() => {
     spawnTimers.delete(timer);
     if (gameData.gameState === 'game' && (gameData.isPaused || spawnBatch(batch))) scheduleBatch(batch);
-  }, isMobileVersion?100:340);
+  }, 340);
   spawnTimers.set(timer, batch);
 }
 
@@ -3291,14 +3208,10 @@ function handleCanvasClick(event) {
     // 如果有选中的炮塔，尝试放置
     if (gameData.selectedTower) {
       console.log(`  -> 尝试放置炮塔，选中的炮塔类型: ${gameData.selectedTower}`);
-      if (isMobileVersion) console.log(`  -> gameData.selectedTower类型: ${typeof gameData.selectedTower}`);
       placeTower(gridX, gridY);
     } else {
       console.log('  -> 没有选中炮塔');
-      if (isMobileVersion) console.log('  -> gameData.selectedTower:', gameData.selectedTower);
     }
-  } else if (isMobileVersion) {
-    console.log('  -> 点击位置不在网格范围内');
   }
 }
 
@@ -3727,7 +3640,7 @@ function clearCanvasHover() {
   gameData.selectedCell = null;
   gameData.hoverTower = null;
   gameData.hoverStartTime = 0;
-  if (!isMobileVersion) updateTowerReadout();
+  updateTowerReadout();
   gameData.hoverMonster = null;
   gameData.hoverMonsterStartTime = 0;
   gameData.buildHoverStartTime = 0;

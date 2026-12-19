@@ -30,18 +30,18 @@ const unitArt = (() => {
     const c = canvas.getContext('2d');
     c.setTransform(2,0,0,2,80,80);
     c.lineJoin = c.lineCap = 'round';
-    const matte=!isMobileVersion && kind!=='enemy';
+    const matte=kind!=='enemy';
     const pen = brushes(c, matte ? adjustColorBrightness(color||rim,-8) : color||rim,matte);
     if (kind==='base') {
       chassis(pen);
-      if (!isMobileVersion && skin!=='default') skinFrame(pen,skin);
+      if (skin!=='default') skinFrame(pen,skin);
     } else if (kind==='head') {
       c.save();
       if(tier) rankArmor(pen,tier,skin);
       turret(pen,type,tier);
       c.restore();
       if (tier) {c.save();equipment(pen,type,tier);c.restore()}
-      if (!isMobileVersion && skin!=='default') fittings(pen,type,skin);
+      if (skin!=='default') fittings(pen,type,skin);
     }
     else enemy(pen,type);
     if(matte){
@@ -493,7 +493,7 @@ const unitArt = (() => {
         } else line('M-10 -5H2L7 0L2 5H-10',bright,4);
         break;
       case 'sniper':
-        barrel(0,isMobileVersion?38:27+2*tier,8); hull();
+        barrel(0,27+2*tier,8); hull();
         path('M-22 -6H8L16 0L8 6H-22Z',metal);
         line('M-15 0H9',ink,4); line('M-10 0H9','#ff685d',2);
         disk(-7,-10,5,'#ff584f'); disk(-8,-11,2,white,null);
@@ -688,7 +688,7 @@ const unitArt = (() => {
 
   function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=gameData.towerSkins.currentSkin) {
     stamp(c,'base',type,x,y,size,0,skin);
-    if(!isMobileVersion && level>1){
+    if(level>1){
       c.save();c.beginPath();
       c.arc(x,y,size*.422,.13*Math.PI,(.13+.72*(level===50?1:(level%10)/10))*Math.PI);
       c.strokeStyle='#0a162a';c.lineWidth=size*.072;c.stroke();
@@ -697,12 +697,12 @@ const unitArt = (() => {
     c.save();
     c.translate(x,y);
     c.rotate(angle);
-    if(!isMobileVersion){
+    {
       const growth=level===50?1:(level%10)/10;
       const scale=.925+.075*growth+.012*Math.floor(level/10);
       c.scale(scale,scale);
     }
-    stamp(c,'head',type,-recoil,0,size,isMobileVersion?0:Math.floor(level/10),skin);
+    stamp(c,'head',type,-recoil,0,size,Math.floor(level/10),skin);
     c.restore();
   }
 

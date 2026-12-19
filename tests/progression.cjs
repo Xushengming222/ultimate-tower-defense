@@ -32,7 +32,6 @@ const assert=require('node:assert/strict');
         check(!a.unlockedAchievements.includes('towerMaxLevel'),'low level');
         recordUpgrade({level:MAX_TOWER_LEVEL});
         check(a.unlockedAchievements.includes('towerMaxLevel'),'max level');
-        if(isMobileVersion)return null;
         const hunter={...g.towerTypes.find(t=>t.id==='hunter'),type:'hunter',health:2000,position:{x:1,y:2}};
         g.towers=[hunter];g.projectiles=[];
         for(let i=0;i<7;i++) shootTarget(hunter,near);
@@ -79,7 +78,7 @@ const assert=require('node:assert/strict');
         if(rows().length!==1 || !rows()[0].textContent.includes('40波') || g.currentBoss!==bosses[1])throw Error('wrong boss removed');
         bosses[1].health=0;updateMonsters();
         if(rows().length || g.currentBoss)throw Error('last boss');
-        if(!isMobileVersion){
+        {
           g.currentWave=45;g.rogue={ranks:{},last:40};
           startWave();const original=g.rogue.offer;
           startWave();
@@ -87,7 +86,7 @@ const assert=require('node:assert/strict');
           document.querySelector('.draft-cards button').click();
           if(g.currentWave!==46 || g.rogue.last!==45)throw Error('early draft');
         }
-        g.waveSettings.endlessMode=false;g.rogue=isMobileVersion?null:{ranks:{},last:45};resetWaveQueues();g.currentWave=49;g.isPaused=false;
+        g.waveSettings.endlessMode=false;g.rogue={ranks:{},last:45};resetWaveQueues();g.currentWave=49;g.isPaused=false;
         startWave();startWave();
         if(g.currentWave!==50)throw Error('campaign cap');
         resetWaveQueues();g.monsters=[];g.monstersSpawned=g.totalMonstersInWave;

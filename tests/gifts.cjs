@@ -29,7 +29,13 @@ const assert=require('node:assert/strict');
       g.pendingActions=[{monster:g.monsters[555],damage:50,delay:200}];
       saveSession(true);
       const bytes=localStorage.getItem(sessionKey).length;
-      g.monsters=[];resumeSession();
+      for(const n of [2,3]){
+        g.money=n;
+        if(!saveSession(true,n))throw Error('large slot '+n);
+        const copy=decodeSession(localStorage.getItem(slotKey(n)));
+        if(copy.state.money!==n || copy.state.monsters.length!==10000)throw Error('packed restore');
+      }
+      g.monsters=[];resumeSession(1);
       if(g.monsters.length!==10000 || g.pendingActions[0]?.monster!==g.monsters[555] ||
         g.monsters[9999].progress!==.9999 || !g.monsters[555].isSlowed || g.gifts.length!==3 ||
         g.monsters[935].route!==g.monsters[0].route)throw Error('large restore '+bytes);

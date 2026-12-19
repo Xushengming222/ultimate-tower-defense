@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
       await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
       await page.goto(pathToFileURL('dist/'+file+'.html').href);
       await page.click('#select-map');
-      if(!mobile) {
+      {
         assert.equal(await page.locator('.map-card').count(),20);
         assert.equal(await page.locator('.map-card:visible').count(),8);
         await page.click('.map-pages button:nth-child(2)');
@@ -25,8 +25,8 @@ const assert = require('node:assert/strict');
         assert.ok(await page.isVisible('[data-map="delta"]'));
         assert.equal(await page.locator('.map-card canvas').count(),20);
       }
-      await page.click(mobile?'#random-map':'.random-shortcut');
-      if(!mobile)for(const style of ['cluster','spread','any'])await page.click('[data-style="'+style+'"]');
+      await page.click('.random-shortcut');
+      for(const style of ['cluster','spread','any'])await page.click('[data-style="'+style+'"]');
       await page.fill('#random-map-length', '10.5');
       assert.ok(await page.isDisabled('#generate-random-map'));
       await page.fill('#random-map-length', '114');
@@ -182,7 +182,7 @@ const assert = require('node:assert/strict');
         gameData.isPaused=false;
         for(let i=0;i<41;i++) updateGame();
         check(!energy.skillActive && energy.damage===16,'speed and skill duration');
-        check((isMobileVersion ? gameData.monstersSpawned>70 && gameData.monstersSpawned<=120 : gameData.monstersSpawned===33),'speed and spawns');
+        check((gameData.monstersSpawned===33),'speed and spawns');
         const expectedCap=100;
         check(addCoreShield(expectedCap-20)===expectedCap-20 && addCoreShield(80)===20 && gameData.coreShield===expectedCap,'shield limit');
         startNextWave();

@@ -3769,6 +3769,7 @@ const soundManager = {
 };
 
 // 游戏数据
+const CORE_SHIELD_CAP = isMobileVersion ? 200 : 100;
 const gameData = {
   // 游戏状态
   gameState: 'menu', // menu, difficulty, encyclopedia, game, game-over, victory, achievements, stats
@@ -3947,7 +3948,7 @@ const gameData = {
     { id: 'anti-air', name: '防空炮', range: 9, damage: 80, fireRate: 0.5, price: 250, special: '对空追踪，命中后对1.5格内其他无人机造成50%溅射伤害。每4秒可额外拦截1枚射程内的Boss火箭' },
     { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
-    { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限200' },
+    { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限' + CORE_SHIELD_CAP },
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
@@ -4317,7 +4318,6 @@ function upgradeBy(tower, levels) {
   tower.level += levels;
 }
 
-const CORE_SHIELD_CAP = 200;
 function repairAmount(level) {
   return 1 + Math.floor(6 * (level - 1) / (level + 9));
 }

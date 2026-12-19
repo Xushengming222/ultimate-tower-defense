@@ -259,7 +259,7 @@ const gameData = {
     { id: 'energy', name: '能量炮', range: 5, damage: 16, fireRate: 1, price: 100, special: '最基础的炮台，也是最便宜的' },
     { id: 'rapid', name: '速射炮', range: 5, damage: 9, fireRate: 0.2, price: 300, special: '每次命中可击碎甲壳卫士两层护甲' },
     { id: 'ice', name: '冰锥炮', range: 5, damage: 14, fireRate: 1.25, price: 200, special: '减速减速，射中后怪物速度减慢50%，持续五秒' },
-    { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '完美穿刺，用穿透性尖刺击中怪物' },
+    { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '沿直线依次命中最多4个目标，每个目标只受伤一次' },
     { id: 'laser', name: '激光炮', range: 6, damage: 8, fireRate: 0.16, price: 500, special: '发射激光，用穿透性激光击中怪物' },
     { id: 'rocket', name: '火箭炮', range: 6, damage: 86, fireRate: 1.55, price: 600, special: '爆炸半径 1.2 格，可同时命中多个敌人' },
     { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '眩晕眩晕，发射电磁击中怪物后炸开形成半径为0.9格的冲击波被冲击波波及和被射中的怪物获得一秒的眩晕效果并受到伤害' },
@@ -269,10 +269,10 @@ const gameData = {
     { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
     { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '等级最高的三座可用塔分别按100%、50%、25%治疗，其余待命。全场每秒最多恢复6点，每轮30点，清场后下轮重置。免疫耐久伤害。' },
-    { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '风暴冲击，击中敌人后造成范围伤害并击退敌人1格距离' },
+    { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '磁力牵引，周期性伤害并吸引范围内的敌人，使其减速30%并聚集在一起' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
-    { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '毒气扩散，使敌人中毒，每秒造成10点伤害，持续8秒，最多叠加5层' },
+    { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
     { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '震荡波，发射冲击波使范围内的敌人眩晕1.5秒' }
   ],
 
@@ -281,7 +281,7 @@ const gameData = {
     { id: 'energy', name: '能量爆发', description: '所有能量炮在10秒内伤害翻倍，射速提升300%', cooldown: 30, level: 1, upgradeCostBase: 500 },
     { id: 'rapid', name: '极速射击', description: '所有速射炮在8秒内攻速提升100%', cooldown: 25, level: 1, upgradeCostBase: 400 },
     { id: 'ice', name: '冰霜风暴', description: '所有冰锥炮在10秒内攻击会对小范围（1.5格）内的敌人造成冻结2秒', cooldown: 35, level: 1, upgradeCostBase: 500 },
-    { id: 'pierce', name: '穿透强化', description: '所有穿刺炮在10秒内发射的子弹达到射程的两倍才消失', cooldown: 30, level: 1, upgradeCostBase: 600 },
+    { id: 'pierce', name: '穿透强化', description: '10秒内穿深翻倍，每发最多命中8个目标，射程不变', cooldown: 30, level: 1, upgradeCostBase: 600 },
     { id: 'laser', name: '激光聚焦', description: '所有激光炮在8秒内伤害提升200%且可以折射两次', cooldown: 40, level: 1, upgradeCostBase: 750 },
     { id: 'rocket', name: '火箭齐射', description: '所有火箭炮立即依次发射9枚火箭弹', cooldown: 20, level: 1, upgradeCostBase: 1000 },
     { id: 'electro', name: '电磁脉冲', description: '所有电磁炮在10秒内眩晕时间延长至3秒，眩晕范围增加50%', cooldown: 35, level: 1, upgradeCostBase: 700 },
@@ -294,7 +294,7 @@ const gameData = {
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
     { id: 'magnetic', name: '磁力强化', description: '所有磁力炮在10秒内减速效果提升至90%', cooldown: 35, level: 1, upgradeCostBase: 900 },
     { id: 'prism', name: '光棱折射', description: '所有光棱塔在10秒内反射次数增加7次，伤害提升50%', cooldown: 35, level: 1, upgradeCostBase: 1100 },
-    { id: 'poison', name: '剧毒扩散', description: '所有毒气炮在10秒内中毒伤害提升至20/秒且子弹可以范围中毒', cooldown: 30, level: 1, upgradeCostBase: 750 },
+    { id: 'poison', name: '剧毒扩散', description: '10秒内毒气扩散至1.5格，新增毒层伤害翻倍，附带2秒易伤', cooldown: 30, level: 1, upgradeCostBase: 750 },
     { id: 'shockwave', name: '震荡冲击', description: '所有震荡炮在10秒内眩晕范围提升70%', cooldown: 35, level: 1, upgradeCostBase: 850 }
   ],
 
@@ -593,7 +593,10 @@ function levelStats(base, level) {
   };
 }
 
+const MAX_TOWER_LEVEL = 60;
 function upgradeBy(tower, levels) {
+  levels = Math.min(levels, MAX_TOWER_LEVEL - tower.level);
+  if (levels <= 0) return;
   const base = tower.baseStats || gameData.towerTypes.find(t => t.id === tower.type);
   const before = levelStats(base, tower.level);
   const after = levelStats(base, tower.level + levels);
@@ -639,7 +642,8 @@ function monsterStats(base, wave, difficulty) {
 // 单升、十连升和面板使用相同报价。十连升免最后一级费用。
 function towerUpgradeCost(tower, levels = 1) {
   let cost = 0;
-  const steps = levels === 10 ? 9 : levels;
+  const count = Math.min(levels, MAX_TOWER_LEVEL - tower.level);
+  const steps = count === 10 ? 9 : count;
   for (let i = 0; i < steps; i++) {
     const n = tower.level + i - 1;
     // 16 级后边际费用缓慢增加，给满图后的持续升级留出空间。

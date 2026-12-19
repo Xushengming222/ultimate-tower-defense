@@ -166,29 +166,77 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
   <div class="game-container">
     <!-- 主菜单 -->
     <div class="menu-screen" id="menu-screen">
-      <div class="menu-title-container">
-        <h1 class="menu-title">终极塔防</h1>
-        <div class="title-decoration"></div>
-        <div class="floating-icon" style="position: absolute; top: -30px; left: -50px; font-size: 40px; color: #3B82F6; opacity: 0.6;">
-          <i class="fa fa-shield"></i>
+      <svg class="bastion" viewBox="0 0 700 620" aria-hidden="true">
+        <defs>
+          <radialGradient id="aura"><stop stop-color="#317ff6" stop-opacity=".52"/><stop offset="1" stop-color="#1760be" stop-opacity="0"/></radialGradient>
+          <linearGradient id="armor" x2="0.4" y2="1"><stop stop-color="#ccfaff"/><stop offset=".42" stop-color="#64b8ff"/><stop offset="1" stop-color="#2657b5"/></linearGradient>
+          <linearGradient id="alloy" x2=".15" y2="1"><stop stop-color="#5580bc"/><stop offset=".52" stop-color="#223d78"/><stop offset="1" stop-color="#101b40"/></linearGradient>
+          <linearGradient id="spark"><stop stop-color="#66ffef"/><stop offset="1" stop-color="#48dfff" stop-opacity="0"/></linearGradient>
+          <pattern id="floor" width="90" height="46" patternUnits="userSpaceOnUse"><path d="M0 23 45 0 90 23 45 46Z" fill="none" stroke="#4da6fc" opacity=".22"/></pattern>
+          <g id="plinth" stroke="#5299d9" stroke-linejoin="round">
+            <path fill="#101f43" d="M-214 0v32l113 65h202l113-65V0Z"/>
+            <path fill="url(#alloy)" d="M-214 0 -101 -65H101L214 0 101 65H-101Z"/>
+            <path fill="#0b1e3c" stroke="#55e6ff" d="M-184 0 -88 -53H88L184 0 88 53H-88Z"/>
+            <path d="M-196 23 -105 75H105L196 23" stroke="#4af9ef" stroke-width="4" fill="none"/>
+          </g>
+          <g id="wing"><path fill="#152958" stroke="#749bee" stroke-width="2" d="M0 0 51-38 82-38 108-7 94 93 32 111 0 74Z"/>
+            <path fill="url(#armor)" d="M0 0 51-38 82-38 52 7 38 82 32 111 0 74Z"/>
+            <path fill="#264878" d="M52 7 108-7 94 93 32 111Z"/>
+            <path d="M64 20 88 14 80 66 54 74Z" fill="#091e3a"/><path d="M73 26 67 61" stroke="#69fffb" stroke-width="7"/>
+          </g>
+        </defs>
+        <circle cx="350" cy="300" r="310" fill="url(#aura)"/>
+        <g fill="none" stroke="#57adf9" opacity=".4">
+          <circle cx="350" cy="293" r="235" stroke-dasharray="2 10" stroke-width="5"/>
+          <circle cx="350" cy="293" r="221"/>
+          <path d="M111 293h44m390 0h44M350 48v33"/>
+          <circle cx="350" cy="293" r="210" stroke-dasharray="110 220" stroke-width="2"/>
+        </g>
+        <path fill="url(#floor)" d="M0 450 350 285 700 450 350 620Z"/>
+        <g transform="translate(350 454)">
+          <ellipse rx="280" ry="111" fill="#08172d" opacity=".65" stroke="#3976c1"/>
+          <ellipse rx="264" ry="102" fill="none" stroke="#54decf" stroke-dasharray="75 12 4 8" opacity=".7"/>
+          <use href="#plinth"/><use href="#plinth" transform="translate(0 -34) scale(.8)"/>
+          <path fill="url(#alloy)" stroke="#6e9fe5" d="M-107-139H107L122-40 60-4H-60L-122-40Z"/>
+          <path fill="#0e2242" d="M-50-125H50V-32L0-12 -50-32Z"/>
+          <path fill="#3df3ed" d="M-27-94 0-105 27-94 0-44Z"/>
+          <path fill="white" d="M0-105 27-94 0-44Z"/>
+          <use href="#wing" transform="translate(54 -162)"/>
+          <use href="#wing" transform="translate(-54 -162) scale(-1 1)"/>
+          <use href="#plinth" transform="translate(0 -160) scale(.69)"/>
+        </g>
+        <g transform="translate(347 238) rotate(-24)">
+          <path fill="#143159" stroke="#76ccff" d="M52-40H190L204-24V20L190 35H52Z"/>
+          <path fill="#66faf8" d="M110-18H200V-9H110Z"/>
+          <path fill="url(#armor)" d="M90-40H194L180-24H90Z"/>
+          <path fill="url(#alloy)" stroke="#86bdf2" d="M178-44H239L255-29V28L239 43H178L167 22V-24Z"/>
+          <path fill="#86eaff" d="M178-44H239L255-29H167Z"/>
+          <path d="M193-27V37M226-29V37" stroke="#112749" stroke-width="12"/>
+          <path d="M255-22V22" stroke="#74fff6" stroke-width="7"/>
+          <path class="muzzle-ray" fill="url(#spark)" d="M260-10 403-4V4L260 10Z"/>
+          <path fill="url(#armor)" stroke="#a6e6ff" stroke-width="2" d="M-114-33 -63-92H66L118-46V26L69 72H-79L-114 33Z"/>
+          <path fill="url(#alloy)" d="M-114-33 -46-58H52L82-28V28L45 72H-79L-114 33Z"/>
+          <path fill="#193873" d="M90-27 118-46V26L69 72 90 26Z"/>
+          <path d="M-70-71H54L77-50" stroke="white" stroke-width="5" opacity=".8" fill="none"/>
+          <circle cx="-21" cy="9" r="59" fill="#0b1834" stroke="#689bdf" stroke-width="4"/>
+          <circle cx="-21" cy="9" r="45" fill="#183c76" stroke="#56eee7" stroke-width="6" stroke-dasharray="59 12"/>
+          <path d="M-21-19 4-5V23L-21 37 -46 23V-5Z" fill="#67faf4"/><path fill="#edffff" d="M-21-19 4-5 -21 37Z"/>
+        </g>
+        <g fill="#86fff5"><path d="M138 116h32m-16-16v32M536 381h26m-13-13v26" stroke="#83f8ff" stroke-width="2"/>
+        <circle cx="104" cy="345" r="4"/><circle cx="229" cy="107" r="3"/><circle cx="610" cy="286" r="4"/></g>
+      </svg>
+      <div class="home-console">
+        <div class="home-brand"><i class="fa fa-shield"></i> ULTIMATE TOWER DEFENSE</div>
+        <h1>终极<em>塔防</em></h1>
+        <div class="menu-buttons-container">
+          <button class="menu-button hidden" id="resume-game">继续游戏</button>
+          <button class="menu-button" id="start-game">开始游戏<i class="fa fa-play"></i></button>
+          <button class="menu-button" id="select-map"><i class="fa fa-map-o"></i>选择地图</button>
+          <button class="menu-button" id="encyclopedia"><i class="fa fa-book"></i>图鉴</button>
+          <button class="menu-button" id="achievements"><i class="fa fa-trophy"></i>成就</button>
+          <button class="menu-button" id="settings"><i class="fa fa-sliders"></i>设置</button>
+          <button class="menu-button" id="stats" style="display:none">游戏统计</button>
         </div>
-        <div class="floating-icon" style="position: absolute; top: -20px; right: -60px; font-size: 35px; color: #10B981; opacity: 0.6; animation-delay: 1s;">
-          <i class="fa fa-bolt"></i>
-        </div>
-        <div class="floating-icon" style="position: absolute; bottom: -40px; left: -40px; font-size: 30px; color: #F59E0B; opacity: 0.6; animation-delay: 2s;">
-          <i class="fa fa-star"></i>
-        </div>
-        <div class="floating-icon" style="position: absolute; bottom: -30px; right: -50px; font-size: 38px; color: #8B5CF6; opacity: 0.6; animation-delay: 0.5s;">
-          <i class="fa fa-magic"></i>
-        </div>
-      </div>
-      <div class="menu-buttons-container">
-        <div class="menu-button bg-primary btn-3d" id="start-game">开始游戏</div>
-        <div class="menu-button bg-secondary btn-3d" id="select-map">选择地图</div>
-        <div class="menu-button bg-secondary btn-3d" id="encyclopedia">图鉴查看</div>
-        <div class="menu-button bg-secondary btn-3d" id="achievements">成就</div>
-        <div class="menu-button bg-secondary btn-3d" id="settings">设置</div>
-        <div class="menu-button bg-secondary btn-3d" id="stats" style="display: none;">游戏统计</div>
       </div>
 
       <!-- 音量控制 -->
@@ -281,33 +329,27 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
 
     <!-- 难度选择界面 -->
     <div class="difficulty-screen hidden" id="difficulty-screen">
-      <h2 class="text-3xl mb-6">选择难度</h2>
-      <div class="difficulty-button bg-green-500 btn-3d" data-difficulty="easy">
-        <i class="fa fa-smile-o" style="margin-right: 10px;"></i>简单
-      </div>
-      <div class="difficulty-button bg-blue-500 btn-3d" data-difficulty="normal">
-        <i class="fa fa-meh-o" style="margin-right: 10px;"></i>普通
-      </div>
-      <div class="difficulty-button bg-yellow-500 btn-3d" data-difficulty="hard">
-        <i class="fa fa-frown-o" style="margin-right: 10px;"></i>困难
-      </div>
-      <div class="difficulty-button bg-red-500 btn-3d" data-difficulty="hell">
-        <i class="fa fa-fire" style="margin-right: 10px;"></i>地狱
-      </div>
-
-      <div class="mt-6 p-4 bg-gray-800 bg-opacity-50 rounded-lg">
-        <div class="flex items-center justify-between mb-4">
-          <span class="text-lg">无尽模式</span>
-          <button id="endless-mode-toggle" class="endless-mode-toggle btn-3d transition-all">
-            已禁用
-          </button>
+      <section class="briefing">
+        <div class="brief-head"><button id="back-from-difficulty"><i class="fa fa-angle-left"></i> 返回</button><h2>选择难度</h2></div>
+        <div class="brief-content">
+          <div class="brief-map">
+            <div class="brief-name"><strong id="mission-name"></strong><span id="mission-cores"></span></div>
+            <canvas id="mission-preview" width="360" height="240"></canvas>
+            <div class="mode-row"><strong>无尽模式</strong>
+              <button id="endless-mode-toggle" class="endless-mode-toggle" aria-label="无尽模式">已启用</button></div>
+            <small>开启后，击败第 20 波 Boss 即可继续挑战。</small>
+          </div>
+          <div id="mission-levels">
+            <div class="level-labels"><span>难度</span><span>开局金币</span><span>初始血量</span><span>初始移速</span></div>
+            <button class="difficulty-button" data-difficulty="easy" style="--tone:#62e0bf"><strong>简单</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
+            <button class="difficulty-button" data-difficulty="normal" style="--tone:#85bbff"><strong>普通</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
+            <button class="difficulty-button" data-difficulty="hard" style="--tone:#ffca73"><strong>困难</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
+            <button class="difficulty-button" data-difficulty="hell" style="--tone:#ff8387"><strong>地狱</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
+            <small>血量和移速以普通难度怪物为基准。点击难度开战。</small>
+            <small id="save-warning" hidden>开始新游戏会覆盖上次存档</small>
+          </div>
         </div>
-        <p class="text-sm text-gray-400">
-          启用后将在第20波后进入无尽模式，挑战无限波数的怪物潮！
-        </p>
-      </div>
-
-      <div class="back-button mt-4" id="back-from-difficulty">返回</div>
+      </section>
     </div>
 
     <!-- 图鉴界面 -->
@@ -426,6 +468,10 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
     <div class="settings-screen hidden" id="settings-screen">
       <h2 class="text-2xl mb-4">游戏设置</h2>
       <div class="settings-container">
+        <div class="settings-section" id="alert-section">
+          <h3 class="settings-section-title">核心预警 · 自动降至 1 倍速</h3>
+          <div id="alert-settings"></div>
+        </div>
         <div class="settings-section">
           <h3 class="settings-section-title">塔的皮肤</h3>
           <div id="skin-selection" class="skin-grid">
@@ -480,7 +526,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             <span id="difficulty-display">难度: 简单</span>
           </div>
           <div class="info-item">
-            <i class="fa fa-wave-square"></i>
+            <i class="fa fa-flag"></i>
             <span id="wave-display">波数: 1/100</span>
           </div>
           <div class="info-item">
@@ -496,7 +542,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             <span id="core-health-display">核心血量: 100</span>
           </div>
           <div class="info-item hidden" id="endless-stats">
-            <i class="fa fa-infinity"></i>
+            <i class="fa fa-crosshairs"></i>
             <span id="endless-kills">击杀: 0</span>
           </div>
           <div class="info-item" id="fps-stats">

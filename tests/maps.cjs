@@ -145,6 +145,9 @@ const assert = require('node:assert/strict');
         check(energy.health===1600,'tower durability');
         activateSkillEffect('energy');
         check(energy.skillActive,'energy active');
+        // 这里验证恒定16倍速。预警降速单独在 session.cjs 测试。
+        alertRanges.ground=0;
+        alertRanges.airEnabled=false;
         gameData.gameSpeed=16;
         gameData.deltaTime=1/64;
         const clock=gameData.skillClock;

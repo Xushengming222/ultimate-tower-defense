@@ -23,6 +23,7 @@ function gameLoop(timestamp) {
   switch (gameData.gameState) {
     case 'game':
       updateGame();
+      autoSaveSession();
       renderGame();
       break;
   }
@@ -37,6 +38,7 @@ let remainingHitVisuals = 32;
 // 更新游戏
 function updateGame() {
   if (!gameData.endlessMode.active) return updateStep();
+  if (!gameData.isPaused) checkCoreAlert();
   // 每步最多推进 50ms 游戏时间，单帧限制追赶次数，避免高倍速漏发快炮。
   const frame = gameData.deltaTime;
   const elapsed = Math.min(0.4, frame * gameData.gameSpeed);
@@ -51,6 +53,8 @@ function updateStep() {
 
   if (gameData.isPaused) return;
 
+  checkCoreAlert();
+  advanceActions(gameData.deltaTime * 1000);
   remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
   gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
 
@@ -125,7 +129,7 @@ function updateStep() {
       delete tower.repairMultiplier;
       delete tower.knockbackDistance;
       delete tower.reflectionCount;
-      delete tower.poisonDamage;
+      delete tower.poisonMultiplier;
       delete tower.stunRangeMultiplier;
       delete tower.rangeMultiplier;
       delete tower.freezeDuration;
@@ -180,6 +184,7 @@ function updateStep() {
 
   // 更新怪物
   updateMonsters();
+  checkCoreAlert();
 
   // 更新 projectile
   updateProjectiles();
@@ -256,7 +261,7 @@ function cancelRedirect() {
 function updateWaveStatus() {
   if (gameData.isWaveActive) {
     // 波次进行中 - 按钮依然可用，允许提前开始下一波
-    waveStatus.textContent = `战斗中 (${gameData.monsters.length} 怪物)`;
+    waveStatus.textContent = `${gameData.monsters.length} 只`;
     nextWaveBtn.disabled = false;
     nextWaveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
     nextWaveBtn.textContent = `提前下一波`;
@@ -267,7 +272,7 @@ function updateWaveStatus() {
 
     if (timeUntilNextWave > 0) {
       // 显示倒计时
-      waveStatus.textContent = `准备中 (${Math.ceil(timeUntilNextWave / 1000)}秒)`;
+      waveStatus.textContent = `间歇 ${Math.ceil(timeUntilNextWave / 1000)}秒`;
       nextWaveBtn.disabled = false;
       nextWaveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
       nextWaveBtn.textContent = `立即开始 (${Math.ceil(timeUntilNextWave / 1000)}s)`;
@@ -606,12 +611,6 @@ function createProjectile(tower, target) {
 // 创建穿透 projectile
 function createPierceProjectile(tower, target) {
   recordShot(tower, target.position);
-  // 计算最大射程（技能激活时为两倍）
-  let maxDistance = attackRange(tower);
-  if (tower.skillActive && tower.rangeMultiplier) {
-    maxDistance = attackRange(tower) * tower.rangeMultiplier;
-  }
-
   const projectile = {
     type: 'pierce',
     towerType: tower.type,
@@ -621,7 +620,8 @@ function createPierceProjectile(tower, target) {
     speed: 8, // 格/秒
     distance: 0,
     hitTargets: new Set(),
-    maxDistance: maxDistance,
+    maxDistance: attackRange(tower),
+    penetration: tower.pierceCount || 4,
     tower: tower
   };
 
@@ -1087,12 +1087,18 @@ function updateProjectiles() {
         const step = Math.min(projectile.speed * gameData.effectiveDeltaTime,
           projectile.maxDistance - projectile.distance);
         const {x, y} = projectile.direction;
+        const hits = [];
         for (const monster of gameData.monsters) {
-          if (projectile.hitTargets.has(monster)) continue;
+          if (monster.health <= 0 || projectile.hitTargets.has(monster)) continue;
           const dx = monster.position.x - projectile.position.x;
           const dy = monster.position.y - projectile.position.y;
           const along = Math.max(0, Math.min(step, dx*x + dy*y));
           if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
+          hits.push({monster, along: dx*x + dy*y});
+        }
+        hits.sort((a,b) => a.along - b.along);
+        for (const {monster} of hits) {
+          if (projectile.hitTargets.size >= projectile.penetration) break;
           projectile.hitTargets.add(monster);
           damageMonster(monster, projectile.damage, false, projectile.towerType);
           const stats = gameData.gameStats.towerDamage;
@@ -1101,16 +1107,38 @@ function updateProjectiles() {
         projectile.position.x += x * step;
         projectile.position.y += y * step;
         projectile.distance += step;
-        if (projectile.distance >= projectile.maxDistance) gameData.projectiles.splice(i, 1);
+        if (projectile.hitTargets.size >= projectile.penetration || projectile.distance >= projectile.maxDistance) gameData.projectiles.splice(i, 1);
         break;
       }
     }
   }
 }
 
+function poisonDose(tower) {
+  return Math.round(12 * tower.damage / (tower.baseStats?.damage || 38));
+}
+
+function applyPoison(monster, dose) {
+  if (monster.health <= 0 || monster.isInvulnerable) return;
+  const layers = monster.poisonLayers ||= [];
+  // 混合等级时保留最强的十层，低级塔只刷新持续时间。
+  layers.push(dose);
+  layers.sort((a,b) => b-a);
+  if (layers.length > 10) layers.pop();
+  monster.poisonDamage = layers.reduce((sum,d) => sum+d,0);
+  monster.poisonDuration = 8;
+  monster.vulnerableTime = 2;
+  if (!monster.isPoisoned) monster.poisonTimer = 0;
+  monster.isPoisoned = true;
+}
+
+function vulnerability(monster) {
+  return monster.vulnerableTime > 0 ? 2 : 1;
+}
+
 // 处理 projectile 命中
 function handleProjectileHit(projectile, targetMonster = null) {
-  // 持续伤害跟随炮塔等级，最高叠至五层。
+  // 灼烧伤害倍率。
   const dotScale = gameData.endlessMode.active && projectile.tower?.baseStats?.damage ?
     Math.max(1, projectile.damage / projectile.tower.baseStats.damage) : 1;
   // 无尽 Boss 火箭按锁定位置结算，只伤害炮塔。
@@ -1241,7 +1269,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             createCritEffect(monsterToDamage.position.x, monsterToDamage.position.y);
             gameData.gameStats.towerDamage.sniper += projectile.damage;
           }
-        } else if (projectile.towerType === 'storm') {
+        } else if (projectile.towerType === 'storm' && monsterToDamage.type !== gameData.waveSettings.bossMonster) {
           // 风暴炮：击退敌人1格距离
           const dx = monsterToDamage.position.x - projectile.tower.position.x;
           const dy = monsterToDamage.position.y - projectile.tower.position.y;
@@ -1286,48 +1314,13 @@ function handleProjectileHit(projectile, targetMonster = null) {
             showFloatingText(monsterToDamage.position.x, monsterToDamage.position.y, '击退!', '#60A5FA');
           }
         } else if (projectile.towerType === 'poison') {
-          // 检查是否激活了剧毒扩散技能
-          if (projectile.tower && projectile.tower.skillActive && projectile.tower.poisonDamage) {
-            // 剧毒扩散技能：造成范围中毒伤害
-            const poisonRange = 1.5;
-            const poisonDamage = projectile.tower.poisonDamage * dotScale || 20;
-            const poisonDuration = 8;
-
-            // 对范围内的所有敌人造成中毒效果 - 支持叠加
-            gameData.monsters.forEach(monster => {
-              const dx = monster.position.x - projectile.position.x;
-              const dy = monster.position.y - projectile.position.y;
-              const distance = Math.sqrt(dx * dx + dy * dy);
-
-              if (distance <= poisonRange) {
-                if (!monster.isPoisoned) {
-                  monster.isPoisoned = true;
-                  monster.poisonDamage = poisonDamage;
-                  monster.poisonDuration = poisonDuration;
-                  monster.poisonTimer = 0;
-                  showFloatingText(monster.position.x, monster.position.y, '中毒!', '#10B981');
-                } else {
-                  // 如果已经中毒，叠加伤害
-                  monster.poisonDamage = Math.min(5 * poisonDamage, monster.poisonDamage + poisonDamage);
-                  // 延长持续时间
-                  monster.poisonDuration = Math.max(monster.poisonDuration, poisonDuration);
-                }
-              }
-            });
-          } else {
-            // 普通中毒效果 - 支持叠加
-            if (!monsterToDamage.isPoisoned) {
-              monsterToDamage.isPoisoned = true;
-              monsterToDamage.poisonDamage = 10 * dotScale;
-              monsterToDamage.poisonDuration = 8;
-              monsterToDamage.poisonTimer = 0;
-              showFloatingText(monsterToDamage.position.x, monsterToDamage.position.y, '中毒!', '#10B981');
-            } else {
-              // 如果已经中毒，叠加伤害
-              monsterToDamage.poisonDamage = Math.max(monsterToDamage.poisonDamage, Math.min(50 * dotScale, monsterToDamage.poisonDamage + 10 * dotScale));
-              // 延长持续时间
-              monsterToDamage.poisonDuration = Math.max(monsterToDamage.poisonDuration, 8);
-            }
+          const tower = projectile.tower;
+          const spread = tower.skillActive && tower.poisonMultiplier;
+          const dose = poisonDose(tower) * (spread || 1);
+          applyPoison(monsterToDamage, dose);
+          if (spread) for (const other of gameData.monsters) {
+            if (other !== monsterToDamage && Math.hypot(other.position.x-projectile.position.x,
+              other.position.y-projectile.position.y) <= 1.5) applyPoison(other, dose);
           }
         } else if (projectile.towerType === 'shockwave') {
           // 震荡炮：眩晕1.5秒，范围受技能影响
@@ -1592,7 +1585,25 @@ function updateMonsters() {
       continue;
     }
 
-    // 检查状态效果
+    // 控制状态不能延长毒伤和易伤。
+    if (monster.isPoisoned) {
+      const dt = Math.min(gameData.effectiveDeltaTime, monster.poisonDuration);
+      monster.poisonTimer += dt;
+      monster.poisonDuration -= dt;
+      while (monster.poisonTimer >= 1 - 1e-9) {
+        monster.poisonTimer -= 1;
+        damageMonster(monster, monster.poisonDamage);
+      }
+      if (monster.poisonDuration <= 1e-9) {
+        monster.isPoisoned = false;
+        monster.poisonLayers = [];
+        monster.poisonDamage = 0;
+      }
+    }
+    if (monster.vulnerableTime > 0) {
+      monster.vulnerableTime -= gameData.effectiveDeltaTime;
+      if (monster.vulnerableTime < 1e-9) monster.vulnerableTime = 0;
+    }
     if (monster.isFrozen) {
       monster.frozenDuration -= gameData.effectiveDeltaTime;
       if (monster.frozenDuration <= 0) {
@@ -1647,19 +1658,6 @@ function updateMonsters() {
       }
     }
 
-    if (monster.isPoisoned) {
-      monster.poisonTimer += gameData.effectiveDeltaTime;
-      if (monster.poisonTimer >= 1) {
-        // 每秒造成毒气伤害
-        damageMonster(monster, monster.poisonDamage);
-        monster.poisonTimer = 0;
-        monster.poisonDuration -= 1;
-
-        if (monster.poisonDuration <= 0) {
-          monster.isPoisoned = false;
-        }
-      }
-    }
 
     if (monster.isInvulnerable) {
       monster.invulnerableDuration -= abilityTime;
@@ -2073,6 +2071,7 @@ function updateMonsters() {
 // 伤害怪物
 function damageMonster(monster, damage, isTrueDamage = false, towerType = null) {
   if (monster.isInvulnerable && !isTrueDamage) return;
+  damage *= vulnerability(monster);
 
   const showHit = remainingHitVisuals > 0;
   if (showHit) remainingHitVisuals--;
@@ -2308,9 +2307,9 @@ function updateEffects() {
             const distance = Math.sqrt(dx * dx + dy * dy);
 
             if (distance < 1.5) {
-              monster.health -= ultimateDamage;
+              monster.health -= ultimateDamage * vulnerability(monster);
               effect.damagedMonsters.push(monster);
-              showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(ultimateDamage)}`, '#DC2626', 1);
+              showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(ultimateDamage * vulnerability(monster))}`, '#DC2626', 1);
 
               if (monster.health <= 0) {
                 if (gameData.endlessMode.active) {

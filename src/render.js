@@ -1772,7 +1772,7 @@ function renderMonsterTooltip() {
     statusEffects.push(`冻结`);
   }
   if (monster.isPoisoned) {
-    statusEffects.push(`中毒 ${monster.poisonDamage.toFixed(1)}/s`);
+    statusEffects.push(`中毒×${monster.poisonLayers.length} ${monster.poisonDamage}/s${monster.vulnerableTime > 0 ? " · 易伤×2" : ""}`);
   }
   if (monster.isBurning) {
     statusEffects.push(`灼烧 ${monster.burnDamage.toFixed(1)}/s`);

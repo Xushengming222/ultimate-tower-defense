@@ -1,0 +1,242 @@
+// 每个设备、版本各自保留一个未结束的战局。
+const sessionKey = 'td.session.v1.' + document.documentElement.dataset.device + '.' + document.documentElement.dataset.edition;
+const alertRanges = {ground: 6, air: 5, airEnabled:true};
+const routeLengths = new WeakMap();
+let lastSaved = 0, pauseStarted = 0, noticeTimeout;
+
+function remainingDistance(m) {
+  const route = monsterRoute(m);
+  if (m.isFlying) {
+    const goal = route.at(-1);
+    return Math.hypot(goal.x-m.position.x,goal.y-m.position.y);
+  }
+  let rest = routeLengths.get(route);
+  if (!rest) {
+    rest = new Float64Array(route.length);
+    for (let i=route.length-2; i>=0; i--) {
+      rest[i] = rest[i+1] + Math.hypot(route[i+1].x-route[i].x,route[i+1].y-route[i].y);
+    }
+    routeLengths.set(route,rest);
+  }
+  return Math.max(0,rest[m.pathIndex] - (m.progress || 0));
+}
+
+function normalSpeed() {
+  gameData.gameSpeed = 1;
+  speedBtn.textContent = '1×';
+  document.getElementById('speed-slider').value = 1;
+}
+
+function checkCoreAlert() {
+  if (gameData.gameSpeed <= 1) return;
+  for (const m of gameData.monsters) {
+    if (m.isFlying && !alertRanges.airEnabled) continue;
+    const range = m.isFlying ? alertRanges.air : alertRanges.ground;
+    if (range && m.health > 0 && remainingDistance(m) <= range) {
+      normalSpeed();
+      sessionNotice((m.isFlying ? '无人机' : '地面怪')+'接近核心 · 已降至 1 倍速');
+      return;
+    }
+  }
+}
+
+function advanceActions(ms) {
+  const actions = gameData.pendingActions;
+  if (!actions?.length) return;
+  gameData.pendingActions = actions.filter(action => {
+    action.delay -= ms;
+    if (action.delay > 0) return true;
+    const {tower,monster,damage} = action;
+    if (tower && gameData.towers.includes(tower)) {
+      const target = findTarget(tower) || findTarget(tower,Infinity);
+      if (target) (tower.type === 'rocket' ? createRocketProjectile : createHowitzerProjectile)(tower,target);
+    } else if (monster && monster.health > 0 && gameData.monsters.includes(monster)) {
+      damageMonster(monster,damage,true);
+      createLightBeamEffect(monster.position.x,monster.position.y);
+    }
+    return false;
+  });
+}
+
+function sessionNotice(message) {
+  const el = document.getElementById('session-notice');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(noticeTimeout);
+  noticeTimeout = setTimeout(()=>el.hidden=true,2400);
+}
+
+// 保留共享引用，例如子弹目标、穿刺命中集合、当前 Boss 与多条路线。
+function encodeSession(root) {
+  const ids = new Map(), nodes = [];
+  function ref(obj) {
+    if (obj === null || typeof obj !== 'object') return obj;
+    if (ids.has(obj)) return [ids.get(obj)];
+    const index = nodes.length;
+    ids.set(obj,index);
+    nodes.push(null);
+    nodes[index] = obj instanceof Set ? ['set',Array.from(obj,ref)] :
+      Array.isArray(obj) ? ['list',obj.map(ref)] :
+      ['object',Object.entries(obj).filter(([,v])=>v !== undefined).map(([k,v])=>[k,ref(v)])];
+    return [index];
+  }
+  ref(root);
+  return JSON.stringify(nodes);
+}
+
+function decodeSession(text) {
+  const nodes = JSON.parse(text);
+  const values = nodes.map(([kind])=>kind==='list'?[]:kind==='set'?new Set():{});
+  const read = v=>Array.isArray(v)?values[v[0]]:v;
+  nodes.forEach(([kind,data],i)=>{
+    const value = values[i];
+    if (kind==='set') for (const v of data) value.add(read(v));
+    else if (kind==='list') for (const v of data) value.push(read(v));
+    else for (const [k,v] of data) if (k !== '__proto__') value[k] = read(v);
+  });
+  return values[0];
+}
+
+const savedFields = ('selectedMap difficulty currentWave waveStartTime money coreHealth coreShield isWaveActive currentBoss '+
+  'currentGameKills currentGameDamageTaken gameStats endlessMode waveSettings monstersSpawned totalMonstersInWave '+
+  'killStreak killStreakReward killStreakTimer pendingWaveGold repairHistory repairUsed repairTime '+
+  'towers monsters projectiles effects explosions pendingActions skillClock forceMultiplier forceUntil '+
+  'skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
+  'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
+
+function showResume(wave) {
+  const button = document.getElementById('resume-game');
+  button.classList.toggle('hidden', !wave);
+  document.getElementById('save-warning').hidden = !wave;
+  button.textContent = '继续游戏 · 第 '+wave+' 波';
+}
+
+function saveSession(manual=false) {
+  const g = gameData;
+  if (g.gameState !== 'game' || g.isGameOver || g.isVictory || g.coreHealth <= 0) return;
+  lastSaved = performance.now();
+  try {
+    const state = Object.fromEntries(savedFields.map(k=>[k,g[k]]));
+    const now = pauseStarted || Date.now();
+    const data = encodeSession({state,map:mapConfigs[g.selectedMap],nextLane,now,
+      normal:[...spawnTimers.values()],endless:[...endlessQueues]});
+    localStorage.setItem(sessionKey,data);
+    showResume(g.currentWave);
+    if (manual) sessionNotice('已保存 · 第 '+g.currentWave+' 波');
+  } catch {
+    sessionNotice('存档失败，请检查浏览器存储权限和剩余空间');
+  }
+}
+
+function autoSaveSession() {
+  if (!gameData.isPaused && performance.now()-lastSaved >= 10000) saveSession();
+}
+
+function clearSession() {
+  try { localStorage.removeItem(sessionKey); } catch {}
+  showResume(0);
+  pauseStarted = 0;
+}
+
+function resumeSession() {
+  try {
+    const save = decodeSession(localStorage.getItem(sessionKey));
+    const {state,map,normal,endless,now} = save;
+    if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
+    resetWaveQueues();
+    for (const key of savedFields) gameData[key] = state[key];
+    mapConfigs[state.selectedMap] = map;
+    nextLane = save.nextLane;
+    for (const batch of endless) endlessQueues.add(batch);
+    Object.assign(gameData,{isGameOver:false,isVictory:false,isPaused:true,lastTime:0,
+      selectedTower:null,selectedTowerForInfo:null,selectedCell:null,hoverTower:null,hoverMonster:null,
+      particles:[],floatingTexts:[],shieldMonsters:state.monsters.filter(m=>m.type==='shield'),
+      waveStartTime:Date.now()-(now-state.waveStartTime)});
+    gameData.gameStats.startTime += Date.now()-now;
+    changeGameState('game');
+    generatePath();
+    updateSpatialGrid();
+    generateTowerSelection();
+    generateSkillSelection();
+    renderSkillSelection();
+    updateGameInfo();
+    updateBossHealthBar();
+    updateWaveStatus();
+    normalSpeed();
+    const mode = document.getElementById('endless-mode-toggle');
+    mode.classList.toggle('active',gameData.waveSettings.endlessMode);
+    mode.classList.toggle('inactive',!gameData.waveSettings.endlessMode);
+    mode.textContent = gameData.waveSettings.endlessMode ? '已启用':'已禁用';
+    pauseBtn.textContent = '继续';
+    syncPauseTools();
+    for (const batch of normal) scheduleBatch(batch);
+    lastSaved = performance.now();
+  } catch (err) {
+    console.warn('存档读取失败',err);
+    sessionNotice('存档无法读取，请开始新游戏');
+  }
+}
+
+function syncPauseTools() {
+  document.getElementById('pause-tools').hidden = !gameData.isPaused;
+  if (gameData.isPaused) pauseStarted = Date.now();
+  else if (pauseStarted) {
+    gameData.waveStartTime += Date.now()-pauseStarted;
+    gameData.gameStats.startTime += Date.now()-pauseStarted;
+    pauseStarted = 0;
+  }
+}
+
+function initSession() {
+  const labels = ['难度','波数','金币','场上怪物','核心生命','击杀','FPS'];
+  document.querySelectorAll('.game-info .info-item').forEach((el,i)=>el.dataset.label=labels[i]);
+  fpsDisplay.textContent = '—';
+  speedBtn.title = '点击恢复 1 倍速';
+  document.body.insertAdjacentHTML('beforeend',
+    '<div id="session-notice" role="status" hidden></div>'+
+    '<div id="pause-tools" hidden><strong>战斗暂停</strong><button id="save-game">保存进度</button>'+
+    '<details><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
+  try {
+    const saved = localStorage.getItem(sessionKey);
+    if (saved) showResume(decodeSession(saved).state.currentWave);
+    const prefs = JSON.parse(localStorage.getItem(sessionKey+'.alert'));
+    alertRanges.airEnabled = prefs?.airEnabled !== false;
+    for (const k of ['ground','air']) if (Number.isInteger(prefs?.[k]) && prefs[k]>=0 && prefs[k]<=999) alertRanges[k]=prefs[k];
+  } catch {}
+  for (const id of ['alert-settings','pause-alert']) {
+    const panel = document.getElementById(id);
+    for (const k of ['ground','air']) {
+      if (k === 'air') {
+        const toggle = document.createElement('label');
+        toggle.className = 'alert-row';
+        toggle.innerHTML = '无人机预警<input type="checkbox" data-air-toggle>';
+        const input = toggle.querySelector('input');
+        input.checked = alertRanges.airEnabled;
+        input.onchange = ()=>{
+          alertRanges.airEnabled = input.checked;
+          document.querySelectorAll('[data-air-toggle]').forEach(el=>el.checked=input.checked);
+          document.querySelectorAll('[data-alert="air"]').forEach(el=>el.parentElement.hidden=!input.checked);
+          try { localStorage.setItem(sessionKey+'.alert',JSON.stringify(alertRanges)); } catch {}
+        };
+        panel.append(toggle);
+      }
+      const row = document.createElement('label');
+      row.hidden = k === 'air' && !alertRanges.airEnabled;
+      row.className = 'alert-row';
+      row.innerHTML = (k==='ground'?'地面怪 · 剩余路径':'无人机 · 直飞距离')+
+        '<input type="number" min="0" max="999" step="1" data-alert="'+k+'" value="'+alertRanges[k]+'"> 格';
+      row.querySelector('input').onchange = e=>{
+        const n = e.target.valueAsNumber;
+        if (Number.isFinite(n)) alertRanges[k] = Math.max(0,Math.min(999,Math.round(n)));
+        document.querySelectorAll('[data-alert="'+k+'"]').forEach(el=>el.value=alertRanges[k]);
+        try { localStorage.setItem(sessionKey+'.alert',JSON.stringify(alertRanges)); } catch {}
+      };
+      panel.append(row);
+    }
+    panel.insertAdjacentHTML('beforeend','<small>进入范围自动降至 1 倍速，填 0 关闭该项。</small>');
+  }
+  document.getElementById('save-game').onclick = ()=>saveSession(true);
+  document.getElementById('resume-game').onclick = resumeSession;
+  window.addEventListener('pagehide',()=>saveSession());
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) saveSession();});
+}

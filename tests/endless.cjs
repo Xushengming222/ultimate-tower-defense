@@ -40,7 +40,7 @@ const assert = require('node:assert/strict');
           placeTower(...slots[built++]);
         }
         while (g.towers.length) {
-          const tower = g.towers.filter(t=>!['repair','howitzer'].includes(t.type)).sort((a,b)=>a.level-b.level)[0];
+          const tower = g.towers.filter(t=>t.level < MAX_TOWER_LEVEL && !['repair','howitzer'].includes(t.type)).sort((a,b)=>a.level-b.level)[0];
           if (!tower || g.money < towerUpgradeCost(tower)) break;
           const price = towerUpgradeCost(tower);
           g.money -= price;

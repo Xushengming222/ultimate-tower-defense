@@ -122,6 +122,7 @@ function initGame() {
 
   // 初始化事件监听
   initEventListeners();
+  initSession();
 
   // 初始化图鉴
   updateEncyclopedia();
@@ -228,6 +229,7 @@ function initEventListeners() {
     endlessModeToggle.addEventListener('click', () => {
       gameData.waveSettings.endlessMode = !gameData.waveSettings.endlessMode;
 
+      endlessModeToggle.setAttribute('aria-pressed',String(gameData.waveSettings.endlessMode));
       if (gameData.waveSettings.endlessMode) {
         endlessModeToggle.textContent = '已启用';
         endlessModeToggle.classList.remove('inactive');
@@ -281,6 +283,8 @@ function initEventListeners() {
   if (pauseBtn) {
     pauseBtn.addEventListener('click', () => {
       gameData.isPaused = !gameData.isPaused;
+      syncPauseTools();
+      if (gameData.isPaused) saveSession();
       pauseBtn.textContent = gameData.isPaused ? '继续' : '暂停';
       pauseBtn.className = gameData.isPaused ?
         'bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg btn-3d transition-all' :
@@ -294,12 +298,12 @@ function initEventListeners() {
   if (speedBtn) {
     speedBtn.addEventListener('click', () => {
       gameData.gameSpeed = 1.0;
-      speedBtn.textContent = `速度: ${gameData.gameSpeed}x`;
+      speedBtn.textContent = `${gameData.gameSpeed}×`;
       const speedSlider = document.getElementById('speed-slider');
       if (speedSlider) {
         speedSlider.value = 1.0;
       }
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `游戏速度: ${gameData.gameSpeed}x`, '#10B981', 2);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `游戏速度 ${gameData.gameSpeed}×`, '#10B981', 2);
       soundManager.playSound('buttonClickSound');
     });
   }
@@ -310,7 +314,7 @@ function initEventListeners() {
     speedSlider.addEventListener('input', (e) => {
       const newSpeed = parseFloat(e.target.value);
       gameData.gameSpeed = newSpeed;
-      speedBtn.textContent = `速度: ${gameData.gameSpeed.toFixed(1)}x`;
+      speedBtn.textContent = `${gameData.gameSpeed}×`;
     });
   }
 
@@ -613,6 +617,7 @@ const buildingSkillKeyMap = {
 document.addEventListener('keydown', (event) => {
   if (gameData.gameState !== 'game') return;
 
+  if (event.target.matches?.('input,textarea')) return;
   const key = event.key.toLowerCase();
 
   if (buildingSkillKeyMap[key]) {
@@ -624,6 +629,11 @@ document.addEventListener('keydown', (event) => {
 function changeGameState(state) {
   console.log('改变游戏状态到:', state);
   try {
+    if (gameData.gameState === 'game' && state !== 'game') {
+      if (state === 'victory' || state === 'game-over') clearSession();
+      else saveSession();
+      document.getElementById('pause-tools').hidden = true;
+    }
     gameData.gameState = state;
 
     menuScreen.classList.add('hidden');
@@ -670,6 +680,16 @@ function changeGameState(state) {
         break;
       case 'difficulty':
         difficultyScreen.classList.remove('hidden');
+        document.getElementById('endless-mode-toggle').setAttribute('aria-pressed',String(gameData.waveSettings.endlessMode));
+        const mission = mapConfigs[gameData.selectedMap];
+        drawPreview(document.getElementById('mission-preview'),mission);
+        document.getElementById('mission-name').textContent = mission.name;
+        document.getElementById('mission-cores').textContent = mission.cores.length + ' 个核心';
+        for (const btn of difficultyScreen.querySelectorAll('[data-difficulty]')) {
+          const d = gameData.difficultySettings[btn.dataset.difficulty];
+          const stats = [d.initialMoney,d.monsterHealthMultiplier+'×',d.monsterSpeedMultiplier+'×'];
+          btn.querySelectorAll('span').forEach((span,i)=>span.textContent=stats[i]);
+        }
         break;
       case 'encyclopedia':
         encyclopediaScreen.classList.remove('hidden');
@@ -909,6 +929,25 @@ function renderStats() {
 }
 
 // 渲染玩家技能栏
+function skillCard(el,skill,description,cooldown,upgradeCost,key) {
+  const player = !key;
+  const icons = {force:'bolt',sky:'star',earth:'globe',water:'tint',wind:'bullseye',ice:'snowflake-o',life:'heartbeat',ultimate:'sun-o'};
+  const remaining = Math.ceil((player ? gameData.playerSkillCooldowns : gameData.skillCooldowns)[skill.id] || 0);
+  const max = !player && skill.level >= 5;
+  el.classList.add('ability');
+  el.innerHTML = `
+    <header><h3>${skill.name}</h3>${!player && !isMobileVersion ? '<kbd>'+key.toUpperCase()+'</kbd>' : ''}
+      <span>Lv.${skill.level}</span></header>
+    <p class="skill-cooldown-info">${player ? skill.cost+' 金币 · ' : ''}冷却 ${+cooldown.toFixed(1)} 秒</p>
+    <div class="${player?'player-skill-tooltip':'skill-tooltip'}">${description}</div>
+    <footer><p class="skill-upgrade-cost">${max?'已满级':'升级 '+upgradeCost+' 金币'}</p>
+    <button class="skill-upgrade-button" data-skill-id="${skill.id}" aria-label="升级${skill.name}" ${max?'disabled':''}>${max?'✓':'+'}</button></footer>
+    <button class="${player?'skill-use-button':'skill-activate-button'}" data-skill-id="${skill.id}" ${remaining>0?'disabled':''}>${remaining>0?'冷却中 ('+remaining+'s)':player?'使用技能':'激活技能'}</button>`;
+  const header = el.querySelector('header');
+  if (player) header.insertAdjacentHTML('afterbegin','<i class="fa fa-'+icons[skill.id]+'"></i>');
+  else header.prepend(unitArt.icon('tower',skill.id));
+}
+
 function renderSkillSelection() {
   const playerSkills = document.getElementById('player-skills');
   if (!playerSkills) {
@@ -937,7 +976,7 @@ function renderSkillSelection() {
         dynamicDescription = `从天而降的陨石，对指定3x3区域造成${Math.round(1500 * effectMultiplier)}点伤害`;
         break;
       case 'earth':
-        dynamicDescription = `地震波，击退所有怪物${Math.round(6 * effectMultiplier)}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
+        dynamicDescription = `地震波，击退非Boss目标${6 + skill.level - 1}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
         break;
       case 'water':
         dynamicDescription = `治疗核心${Math.round(40 * effectMultiplier)}点生命值，并为核心提供${Math.round(20 * effectMultiplier)}点临时护盾`;
@@ -959,24 +998,7 @@ function renderSkillSelection() {
     const skillDiv = document.createElement('div');
     skillDiv.className = 'player-skill-option';
     skillDiv.id = `skill-${skill.id}`;
-    skillDiv.style.cssText = 'width: 180px; padding: 10px; background-color: rgba(30, 41, 59, 0.95) !important; border: 2px solid rgba(239, 68, 68, 0.5) !important; border-radius: 8px; display: flex; flex-direction: column; position: relative; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);';
-
-    skillDiv.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: center; position: relative; padding-right: 35px;">
-        <h3 style="margin: 0; color: #EF4444 !important; font-size: 14px; font-weight: bold; text-shadow: 0 0 3px rgba(0, 0, 0, 0.5);">${skill.name}</h3>
-        <span style="font-size: 0.85rem; color: #FBBF24 !important; font-weight: bold; text-shadow: 0 0 3px rgba(0, 0, 0, 0.5); background: rgba(251, 191, 36, 0.2); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(251, 191, 36, 0.5);">Lv.${skill.level}</span>
-        <button class="skill-upgrade-button" data-skill-id="${skill.id}" style="width: 26px !important; height: 26px !important; background-color: #FBBF24 !important; color: #FFFFFF !important; border: 2px solid #F59E0B !important; border-radius: 50% !important; cursor: pointer !important; font-size: 0.9rem !important; font-weight: bold !important; text-shadow: 0 0 3px rgba(0, 0, 0, 0.5) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important; transition: all 0.3s ease !important; position: absolute !important; top: -3px !important; right: -3px !important;">
-          +
-        </button>
-      </div>
-      <p style="margin: 5px 0; font-size: 12px; color: #E5E7EB !important; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);">花费: ${skill.cost} 金币 | 冷却: ${currentCooldownTime.toFixed(1)} 秒</p>
-      <p style="margin: 2px 0; font-size: 11px; color: #D1D5DB !important; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);">升级: ${upgradeCost} 金币</p>
-      <div class="player-skill-tooltip" style="display: block; margin-top: 8px; padding: 8px; background-color: rgba(59, 130, 246, 0.1); border-radius: 5px; font-size: 11px; color: #93C5FD; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5); border: 1px solid rgba(59, 130, 246, 0.3);">${dynamicDescription}</div>
-      <button class="skill-use-button" data-skill-id="${skill.id}" style="width: 100% !important; padding: 10px !important; margin-top: 8px !important; background-color: ${isOnCooldown ? '#6B7280' : '#EF4444'} !important; color: #FFFFFF !important; border: 2px solid ${isOnCooldown ? '#4B5563' : '#DC2626'} !important; border-radius: 6px !important; cursor: ${isOnCooldown ? 'not-allowed' : 'pointer'} !important; font-size: 14px !important; font-weight: bold !important; text-shadow: 0 0 3px rgba(0, 0, 0, 0.5) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important; transition: all 0.3s ease !important;">
-        ${isOnCooldown ? `冷却中 (${cooldownRemaining}s)` : '使用技能'}
-      </button>
-    `;
-
+    skillCard(skillDiv,skill,dynamicDescription,currentCooldownTime,upgradeCost);
     playerSkills.appendChild(skillDiv);
   });
 
@@ -1126,9 +1148,6 @@ function updateSkillCooldownDisplay() {
         // 只在文本或状态改变时才更新
         if (currentText !== newText || useButton.disabled !== isOnCooldown) {
           useButton.textContent = newText;
-          useButton.style.backgroundColor = isOnCooldown ? '#6B7280' : '#EF4444';
-          useButton.style.borderColor = isOnCooldown ? '#4B5563' : '#DC2626';
-          useButton.style.cursor = isOnCooldown ? 'not-allowed' : 'pointer';
           useButton.disabled = isOnCooldown;
         }
       }
@@ -1155,7 +1174,7 @@ function updateSkillUpgradeCostDisplay() {
         dynamicDescription = `从天而降的陨石，对指定3x3区域造成${Math.round(1500 * effectMultiplier)}点伤害`;
         break;
       case 'earth':
-        dynamicDescription = `地震波，击退所有怪物${Math.round(6 * effectMultiplier)}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
+        dynamicDescription = `地震波，击退非Boss目标${6 + skill.level - 1}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
         break;
       case 'water':
         dynamicDescription = `治疗核心${Math.round(40 * effectMultiplier)}点生命值，并为核心提供${Math.round(20 * effectMultiplier)}点临时护盾`;
@@ -1176,14 +1195,14 @@ function updateSkillUpgradeCostDisplay() {
 
     const skillDiv = document.getElementById(`skill-${skill.id}`);
     if (skillDiv) {
-      const levelSpan = skillDiv.querySelector('span');
+      const levelSpan = skillDiv.querySelector('header span');
       if (levelSpan) {
         levelSpan.textContent = `Lv.${skill.level}`;
       }
 
       const paragraphs = skillDiv.querySelectorAll('p');
       if (paragraphs.length >= 2) {
-        paragraphs[0].textContent = `花费: ${skill.cost} 金币 | 冷却: ${currentCooldownTime.toFixed(1)} 秒`;
+        paragraphs[0].textContent = `${skill.cost} 金币 · 冷却 ${+currentCooldownTime.toFixed(1)} 秒`;
         paragraphs[1].textContent = `升级: ${upgradeCost} 金币`;
       }
 
@@ -1223,12 +1242,18 @@ function startGame(difficulty) {
   if (isMobileVersion) resizeCanvas();
 
   // 开始第一波
+  normalSpeed();
   startWave();
+  saveSession();
 }
 
 // 重置游戏
 function resetGame() {
   resetWaveQueues();
+  pauseStarted = 0;
+  gameData.pendingActions = [];
+  gameData.shieldMonsters = [];
+  gameData.playerSkillCooldowns = {};
   if (gameData.isPaused) {
     gameData.isPaused = false;
     pauseBtn.textContent = "暂停";
@@ -1766,21 +1791,7 @@ function generateSkillSelection() {
     const actualCooldown = skill.cooldown * Math.max(0.5, 1 - (skill.level - 1) * 0.125);
     const upgradeCost = Math.floor(skill.upgradeCostBase * Math.pow(1.5, skill.level - 1));
 
-    skillOption.innerHTML = `
-      <div style="position: relative;">
-        <h3>${skill.name} <span style="color: #FBBF24; font-size: 0.8em;">[${skillKeyMap[skill.id] || ''}]</span></h3>
-        <p class="skill-cooldown-info">冷却: ${actualCooldown.toFixed(1)} 秒 | Lv.${skill.level}</p>
-        <div class="skill-tooltip" style="display: block; margin-top: 8px; padding: 8px; background-color: rgba(59, 130, 246, 0.1); border-radius: 5px; font-size: 11px; color: #93C5FD; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5); border: 1px solid rgba(59, 130, 246, 0.3);">${skill.description}</div>
-        <button class="skill-upgrade-button" data-skill-id="${skill.id}" style="width: 26px !important; height: 26px !important; background-color: #FBBF24 !important; color: #FFFFFF !important; border: 2px solid #F59E0B !important; border-radius: 50% !important; cursor: pointer !important; font-size: 0.9rem !important; font-weight: bold !important; text-shadow: 0 0 3px rgba(0, 0, 0, 0.5) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important; transition: all 0.3s ease !important; position: absolute !important; top: -3px !important; right: -3px !important;">
-          +
-        </button>
-      </div>
-      <p class="skill-upgrade-cost" style="margin: 2px 0; font-size: 11px; color: #D1D5DB !important; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);">升级: ${upgradeCost} 金币</p>
-      <button class="skill-activate-button" data-skill-id="${skill.id}" style="width: 100% !important; padding: 10px !important; margin-top: 8px !important; background-color: ${isOnCooldown ? '#6B7280' : '#EF4444'} !important; color: #FFFFFF !important; border: 2px solid ${isOnCooldown ? '#4B5563' : '#DC2626'} !important; border-radius: 6px !important; cursor: ${isOnCooldown ? 'not-allowed' : 'pointer'} !important; font-size: 14px !important; font-weight: bold !important; text-shadow: 0 0 3px rgba(0, 0, 0, 0.5) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important; transition: all 0.3s ease !important;">
-        ${isOnCooldown ? `冷却中 (${cooldownRemaining}s)` : '激活技能'}
-      </button>
-    `;
-
+    skillCard(skillOption,skill,skill.description,actualCooldown,upgradeCost,skillOption.dataset.key);
     skillOption.querySelector('.skill-activate-button').addEventListener('click', () => {
       activateSkill(skill.id);
     });
@@ -1891,7 +1902,7 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.rangeMultiplier = 2;
+        tower.pierceCount = 8;
       });
       break;
     case 'laser':
@@ -1906,10 +1917,7 @@ function activateSkillEffect(skillId) {
     case 'rocket':
       towers.forEach(tower => {
         for (let i = 0; i < 9; i++) {
-          setTimeout(() => {
-            const target = findTarget(tower) || findTarget(tower, Infinity);
-            if (target) createRocketProjectile(tower, target);
-          }, i * 150);
+          gameData.pendingActions.push({tower,delay:i * 150});
         }
       });
       break;
@@ -1961,10 +1969,7 @@ function activateSkillEffect(skillId) {
     case 'howitzer':
       towers.forEach(tower => {
         for (let i = 0; i < 3; i++) {
-          setTimeout(() => {
-            const target = findTarget(tower) || findTarget(tower, Infinity);
-            if (target) createHowitzerProjectile(tower, target);
-          }, i * 300);
+          gameData.pendingActions.push({tower,delay:i * 300});
         }
       });
       break;
@@ -2002,7 +2007,7 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.poisonDamage = 20;
+        tower.poisonMultiplier = 2;
       });
       break;
     case 'shockwave':
@@ -2039,7 +2044,8 @@ function updateSkillSelection() {
 
     const cooldownInfo = option.querySelector('.skill-cooldown-info');
     if (cooldownInfo) {
-      cooldownInfo.textContent = `冷却: ${actualCooldown.toFixed(1)} 秒 | Lv.${skill.level}`;
+      option.querySelector('header span').textContent = 'Lv.' + skill.level;
+      cooldownInfo.textContent = `冷却 ${+actualCooldown.toFixed(1)} 秒`;
     }
 
     const upgradeCostText = option.querySelector('.skill-upgrade-cost');
@@ -2055,25 +2061,14 @@ function updateSkillSelection() {
 
     const activateButton = option.querySelector('.skill-activate-button');
     if (activateButton) {
-      activateButton.style.backgroundColor = isOnCooldown ? '#6B7280' : '#EF4444';
-      activateButton.style.borderColor = isOnCooldown ? '#4B5563' : '#DC2626';
-      activateButton.style.cursor = isOnCooldown ? 'not-allowed' : 'pointer';
+      activateButton.disabled = isOnCooldown;
       activateButton.textContent = isOnCooldown ? `冷却中 (${cooldownRemaining}s)` : '激活技能';
     }
 
     const upgradeButton = option.querySelector('.skill-upgrade-button');
     if (upgradeButton) {
-      if (isMaxLevel) {
-        upgradeButton.style.backgroundColor = '#6B7280';
-        upgradeButton.style.borderColor = '#4B5563';
-        upgradeButton.style.cursor = 'not-allowed';
-        upgradeButton.textContent = '✓';
-      } else {
-        upgradeButton.style.backgroundColor = '#FBBF24';
-        upgradeButton.style.borderColor = '#F59E0B';
-        upgradeButton.style.cursor = 'pointer';
-        upgradeButton.textContent = '+';
-      }
+      upgradeButton.disabled = isMaxLevel;
+      upgradeButton.textContent = isMaxLevel ? '✓' : '+';
     }
   });
 }
@@ -2091,7 +2086,7 @@ function spawnPosition() {
 }
 
 // 同一场战斗可以同时存在多条出怪队列。重开时取消旧局尚未执行的回调。
-const spawnTimers = new Set();
+const spawnTimers = new Map();
 // 无尽波次的交错队列按游戏时间推进。每条队列独立计时，允许连续提前开波。
 const endlessQueues = new Set();
 function advanceEndlessSpawns(dt) {
@@ -2099,7 +2094,7 @@ function advanceEndlessSpawns(dt) {
     queue.time += dt;
     while (queue.time >= 0.1) {
       queue.time -= 0.1;
-      if (!queue.spawn()) {
+      if (!spawnBatch(queue)) {
         endlessQueues.delete(queue);
         break;
       }
@@ -2108,7 +2103,7 @@ function advanceEndlessSpawns(dt) {
 }
 let waveNoticeTimer;
 function resetWaveQueues() {
-  for (const timer of spawnTimers) clearTimeout(timer);
+  for (const timer of spawnTimers.keys()) clearTimeout(timer);
   spawnTimers.clear();
   endlessQueues.clear();
   clearTimeout(waveNoticeTimer);
@@ -2614,42 +2609,37 @@ function generateMonsters() {
     }
   });
 
-  // 交错生成计时器
-  let globalTimer = 0;
-  const interval = 100; // 检查间隔
-
-  const timedByGame = gameData.endlessMode.active;
-  function spawnNextMonster() {
-    if (gameData.gameState !== 'game') return;
-
-    // 检查每个类型队列是否可以生成下一个怪物
-    monsterQueues.forEach(queue => {
-      if (queue.queue.length > 0 && globalTimer % Math.round(queue.interval / interval) === 0) {
-        const monster = queue.queue.shift();
-        Object.assign(monster, spawnPosition());
-        gameData.monsters.push(monster);
-        gameData.monstersSpawned++; // 增加已生成怪物计数
-      }
-    });
-
-    globalTimer++;
-
-    // 如果还有怪物需要生成，继续下一轮
-    const remainingMonsters = monsterQueues.reduce((total, queue) => total + queue.queue.length, 0);
-    if (timedByGame) return remainingMonsters > 0;
-    if (remainingMonsters > 0) {
-      const timer = setTimeout(() => {
-        spawnTimers.delete(timer);
-        spawnNextMonster();
-      }, interval);
-      spawnTimers.add(timer);
+  if (monsterQueues.length) {
+    const batch = {groups:monsterQueues, tick:0, time:0};
+    if (spawnBatch(batch)) {
+      if (gameData.endlessMode.active) endlessQueues.add(batch);
+      else scheduleBatch(batch);
     }
   }
+}
 
-  // 开始交错生成
-  if (monsterQueues.length > 0 && spawnNextMonster()) {
-    endlessQueues.add({time:0, spawn:spawnNextMonster});
+// 普通波按现实时间出怪，无尽波按游戏时间。队列只保留可存档的数据。
+function spawnBatch(batch) {
+  let pending = false;
+  for (const group of batch.groups) {
+    if (group.queue.length && batch.tick % Math.round(group.interval/100) === 0) {
+      const monster = group.queue.shift();
+      Object.assign(monster, spawnPosition());
+      gameData.monsters.push(monster);
+      gameData.monstersSpawned++;
+    }
+    if (group.queue.length) pending = true;
   }
+  batch.tick++;
+  return pending;
+}
+
+function scheduleBatch(batch) {
+  const timer = setTimeout(() => {
+    spawnTimers.delete(timer);
+    if (gameData.gameState === 'game' && (gameData.isPaused || spawnBatch(batch))) scheduleBatch(batch);
+  }, 100);
+  spawnTimers.set(timer, batch);
 }
 
 // 生成BOSS
@@ -2822,9 +2812,9 @@ function executeSkySkill(gridX, gridY) {
     const distance = Math.sqrt(dx * dx + dy * dy);
 
     if (distance < 1.5) {
-      monster.health -= damage;
+      monster.health -= damage * vulnerability(monster);
       if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage)}`, '#F59E0B', 1);
+        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#F59E0B', 1);
       }
       createHitEffect(monster.position.x, monster.position.y, 'sky');
 
@@ -2893,9 +2883,9 @@ function executeWindSkill(gridX, gridY) {
       monster.position.x += (dx / distance) * pullStrength + offsetX * 0.15;
       monster.position.y += (dy / distance) * pullStrength + offsetY * 0.15;
 
-      monster.health -= damage;
+      monster.health -= damage * vulnerability(monster);
       if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage)}`, '#06B6D4', 1);
+        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#06B6D4', 1);
       }
 
       if (monster.health <= 0) {
@@ -2998,7 +2988,9 @@ function executeEarthSkill(gridX, gridY) {
 
     // 只击退一定范围内的怪物
     if (distance <= pushRange && distance > 0.5) {
-      if (monster.isFlying) {
+      if (monster.type === gameData.waveSettings.bossMonster) {
+        // Boss 只承受地震伤害。
+      } else if (monster.isFlying) {
         // 空中单位：沿爆炸方向击退，但限制在地图边界内
         const newX = monster.position.x + (dx / distance) * pushDistance;
         const newY = monster.position.y + (dy / distance) * pushDistance;
@@ -3028,9 +3020,9 @@ function executeEarthSkill(gridX, gridY) {
         }
       }
 
-      monster.health -= damage;
+      monster.health -= damage * vulnerability(monster);
       if (gameData.displaySettings.showDamageNumbers) {
-        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage)}`, '#8B5CF6', 1);
+        showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#8B5CF6', 1);
       }
 
       if (monster.health <= 0) {
@@ -3553,7 +3545,7 @@ function showTowerInfo(tower) {
   // 设置炮塔信息
   towerInfoName.textContent = tower.name;
   towerInfoLevel.textContent = tower.maxHealth
-    ? tower.level + ' · 耐久 ' + Math.ceil(tower.health) + '/' + tower.maxHealth + (tower.guardTime > 0 ? ' · 保护中' : '')
+    ? tower.level + '/' + MAX_TOWER_LEVEL + ' · 耐久 ' + Math.ceil(tower.health) + '/' + tower.maxHealth + (tower.guardTime > 0 ? ' · 保护中' : '')
     : tower.level;
   towerInfoRange.textContent = attackRange(tower);
   towerInfoDamage.textContent = tower.type === 'repair' ? '治疗 +' + repairAmount(tower.level) : Number(shotDamage(tower).toFixed(2));
@@ -3563,6 +3555,8 @@ function showTowerInfo(tower) {
     const role = rank<0 ? '冻结中' : rank>2 ? '待命' : '治疗效率 ' + [100,50,25][rank] + '%';
     const limit = tower.skillActive ? 45 : 30;
     towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点。' + tower.special;
+  } else if (tower.type === 'poison') {
+    towerInfoSpecial.textContent = tower.special.replace('12点', poisonDose(tower)+'点');
   } else towerInfoSpecial.textContent = tower.special;
 
   // 显示建筑技能等级（如果该炮塔类型有对应的建筑技能）
@@ -3599,6 +3593,15 @@ function showTowerInfo(tower) {
     upgrade10Cost.textContent = upgrade10CostValue;
   }
 
+  const left = MAX_TOWER_LEVEL - tower.level;
+  for (const id of ['upgrade-tower','upgrade10-tower']) {
+    const btn = document.getElementById(id);
+    btn.classList.toggle('level-limit', left <= 0);
+    btn.firstChild.textContent = left <= 0 ? '已满级' :
+      (id === 'upgrade-tower' ? '升级' : '升' + Math.min(10,left) + '级') + ' (花费: ';
+    btn.lastChild.textContent = left <= 0 ? '' : ')';
+    btn.querySelector('span').hidden = left <= 0;
+  }
   // 计算出售金额
   const sellAmountValue = towerRefund(tower);
   sellAmount.textContent = sellAmountValue;
@@ -3668,6 +3671,7 @@ function handleUpgrade10Click() {
   const tower = gameData.selectedTowerForInfo;
   console.log('当前选中炮塔:', tower, '当前等级:', tower.level);
 
+  if (tower.level >= MAX_TOWER_LEVEL) return;
   const totalCost = towerUpgradeCost(tower, 10);
 
   console.log('升级十级总费用:', totalCost, '当前金钱:', gameData.money);
@@ -3717,6 +3721,7 @@ function upgradeTower() {
   if (!gameData.selectedTowerForInfo) return;
 
   const tower = gameData.selectedTowerForInfo;
+  if (tower.level >= MAX_TOWER_LEVEL) return;
   const upgradeCostValue = towerUpgradeCost(tower);
 
   // 检查金钱是否足够
@@ -3765,31 +3770,32 @@ function sellTower() {
 
 // 更新游戏信息
 function updateGameInfo() {
-  difficultyDisplay.textContent = `难度: ${getDifficultyName(gameData.difficulty)}`;
+  difficultyDisplay.textContent = `${getDifficultyName(gameData.difficulty)}`;
 
   // 无尽模式显示 ∞
   const waveDisplayText = gameData.waveSettings.endlessMode && gameData.currentWave > gameData.waveSettings.maxBaseWave
-    ? `波数: ${gameData.currentWave} (∞)`
-    : `波数: ${gameData.currentWave}/${gameData.waveSettings.maxBaseWave}`;
+    ? `${gameData.currentWave} (∞)`
+    : `${gameData.currentWave}/${gameData.waveSettings.maxBaseWave}`;
   waveDisplay.textContent = waveDisplayText;
 
-  moneyDisplay.textContent = `金钱: ${gameData.money}`;
+  moneyDisplay.textContent = `${gameData.money}`;
 
   // 显示核心血量和护盾
   const shieldText = gameData.coreShield > 0 ? ` (+${gameData.coreShield.toFixed(1)})` : '';
-  coreHealthDisplay.textContent = `${mapCores().length > 1 ? "共享生命" : "核心血量"}: ${gameData.coreHealth.toFixed(1)}${shieldText}`;
+  coreHealthDisplay.parentNode.dataset.label = mapCores().length > 1 ? "共享生命" : "核心生命";
+  coreHealthDisplay.textContent = `${gameData.coreHealth.toFixed(1)}${shieldText}`;
 
   // 显示/隐藏无尽模式统计
   if (gameData.endlessMode.active) {
     endlessStats.classList.remove('hidden');
-    endlessKills.textContent = `击杀: ${gameData.endlessMode.totalKills}`;
+    endlessKills.textContent = `${gameData.endlessMode.totalKills}`;
   } else {
     endlessStats.classList.add('hidden');
   }
 
   // 更新FPS显示
   if (gameData.fps) {
-    fpsDisplay.textContent = `FPS: ${gameData.fps}`;
+    fpsDisplay.textContent = `${gameData.fps}`;
     // 根据FPS改变颜色
     if (gameData.fps >= 50) {
       fpsStats.style.color = '#10B981';
@@ -3803,7 +3809,7 @@ function updateGameInfo() {
 
 // 更新金钱显示
 function updateMoneyDisplay() {
-  moneyDisplay.textContent = `金钱: ${gameData.money}`;
+  moneyDisplay.textContent = `${gameData.money}`;
 }
 
 // 执行玩家技能效果
@@ -3868,40 +3874,7 @@ function executePlayerSkill(skill) {
       for (let i = 0; i < targetCount && i < gameData.monsters.length; i++) {
         const monster = gameData.monsters[i];
 
-        setTimeout(() => {
-          if (gameData.monsters.includes(monster)) {
-            monster.health -= damage;
-            if (gameData.displaySettings.showDamageNumbers) {
-              showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage)}`, '#A855F7', 1);
-            }
-
-            // 创建从天而降的光柱特效
-            createLightBeamEffect(monster.position.x, monster.position.y);
-
-            if (monster.health <= 0) {
-              if (gameData.endlessMode.active) {
-                gameData.endlessMode.totalKills++;
-              }
-
-              showMonsterDefeat(monster);
-
-              const index = gameData.monsters.indexOf(monster);
-              if (index !== -1) {
-                gameData.monsters.splice(index, 1);
-              }
-
-              const money = awardKill(monster);
-              updateGameInfo();
-
-              handleKillStreak();
-
-              showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
-              soundManager.playSound('enemyDieSound');
-
-              refreshBossAfterRemoval(monster);
-            }
-          }
-        }, delay);
+        gameData.pendingActions.push({monster, damage, delay});
 
         delay += 200; // 每个光柱之间间隔200ms
       }

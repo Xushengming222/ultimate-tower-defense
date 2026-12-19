@@ -22,13 +22,13 @@ const assert = require('node:assert/strict');
       });
       const point = await page.evaluate(() => {
         const notice = document.querySelector('#wave-notification');
-        const n = notice.getBoundingClientRect();
-        const x = Math.round(n.left + n.width * 0.75);
-        const y = Math.round(n.top + n.height * 0.9);
-        const rect = gameCanvas.getBoundingClientRect();
-        const size = gameData.effectiveCellSize || gameData.cellSize;
-        const cell = { x: Math.floor((x - rect.left - gameData.gridOffset.x) / size),
-          y: Math.floor((y - rect.top - gameData.gridOffset.y) / size) };
+        // 实际提示已移出建造区。将其覆盖到指定空格，确保显示和隐藏都不会拦截点击。
+        const rect=gameCanvas.getBoundingClientRect(),cell={x:7,y:4};
+        const size=gameData.effectiveCellSize||gameData.cellSize;
+        const x=Math.round(rect.left+gameData.gridOffset.x+(cell.x+.5)*size);
+        const y=Math.round(rect.top+gameData.gridOffset.y+(cell.y+.5)*size);
+        if(getComputedStyle(notice).pointerEvents!=='none')throw Error('wave notice blocks clicks');
+        Object.assign(notice.style,{position:'fixed',left:x+'px',top:y+'px',bottom:'auto',transform:'translate(-50%,-50%)'});
         const hidden = document.elementFromPoint(x, y).id;
         notice.classList.add('show');
         const shown = document.elementFromPoint(x, y).id;

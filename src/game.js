@@ -1594,6 +1594,7 @@ function resetGame() {
 
   // 清空游戏对象
   gameData.towers = [];
+  if(!isMobileVersion){gameData.gifts=[];gameData.vouchers=[]}
   gameData.monsters = [];
   gameData.spatialGrid = [];
   gameData.particles = [];
@@ -1968,6 +1969,7 @@ function recordWaveClear() {
 function reduceHealth(monster,amount) {
   const actual=Math.min(Math.max(0,monster.health),Math.max(0,amount));
   monster.health-=actual;
+  if(actual>0 && monster.health>0)woundedThisStep?.add(monster);
   gameData.gameStats.totalDamage+=actual;
   gameData.achievements.totalDamage+=actual;
 }
@@ -2066,6 +2068,7 @@ function generateTowerSelection() {
 
     towerSelection.appendChild(towerOption);
   });
+  if(gameData.vouchers?.length)updateVoucherLabels();
 }
 
 // 生成技能选择界面
@@ -2459,6 +2462,7 @@ function resetWaveQueues() {
   spawnTimers.clear();
   endlessQueues.clear();
   clearTimeout(waveNoticeTimer);
+  waveNotification?.classList.remove('show');
   nextLane = 0;
   gameData.totalMonstersInWave = 0;
   gameData.monstersSpawned = 0;
@@ -2491,7 +2495,7 @@ function startWave() {
   waveNotification.textContent = '第' + gameData.currentWave + '波' + (early ? ' (提前)' : '');
   waveNotification.classList.add('show');
   clearTimeout(waveNoticeTimer);
-  waveNoticeTimer = setTimeout(() => waveNotification.classList.remove('show'), 2000);
+  waveNoticeTimer = setTimeout(() => waveNotification.classList.remove('show'), gameData.gameSpeed>=4?600:1100);
 
   // 设置波次状态
   gameData.isWaveActive = true;
@@ -2522,17 +2526,63 @@ function giftLevel(wave) {
   return Math.min(30, Math.max(1, Math.floor(wave/10)));
 }
 
+function bestVoucher(type) {
+  return gameData.vouchers?.find(v=>v.type===type);
+}
+function updateVoucherLabels(){
+  if(isMobileVersion)return;
+  for(const el of towerSelection.querySelectorAll('.tower-option')){
+    const list=gameData.vouchers.filter(v=>v.type===el.dataset.id);
+    const text=el.querySelector('p');
+    if(!text.dataset.price)text.dataset.price=text.textContent;
+    text.classList.toggle('voucher-price',!!list.length);
+    text.textContent=list.length?'免费 ×'+list.length+' · Lv.'+list[0].level:text.dataset.price;
+    const type=gameData.towerTypes.find(t=>t.id===el.dataset.id);
+    const stats=list.length?levelStats(type,list[0].level):type;
+    const lines=el.querySelectorAll('p');
+    lines[1].textContent='伤害: '+stats.damage;
+    lines[2].textContent='攻击间隔: '+stats.fireRate+' 秒';
+    lines[3].textContent='射程: '+stats.range+' 格 · '+layerLabel(type.id);
+    if(list.length)text.title='优先使用最高等级 · '+list.map(v=>'Lv.'+v.level).join('、');
+    else text.removeAttribute('title');
+  }
+}
+function collectGift(box) {
+  const g=gameData,index=g.gifts.indexOf(box);
+  if(index<0)return;
+  g.gifts.splice(index,1);
+  g.vouchers.push({type:box.type,level:box.level});
+  g.vouchers.sort((a,b)=>b.level-a.level);
+  updateVoucherLabels();
+  const card=towerSelection.querySelector('[data-id="'+box.type+'"]');
+  card.click();
+  card.scrollIntoView({block:'nearest'});
+  const type=g.towerTypes.find(t=>t.id===box.type);
+  sessionNotice('已领取 '+type.name+' Lv.'+box.level+' · 选择空地免费建造，右键保留额度');
+}
+function previewRange(type) {
+  const voucher=bestVoucher(type.id);
+  return attackRange(voucher?levelStats(type,voucher.level):type);
+}
 function placeFreeTowers(freeTowerCount) {
+  if(!isMobileVersion){
+    let n=0;
+    while(n<freeTowerCount){
+      const gift=chooseGiftTower();
+      if(!gift)break;
+      gameData.gifts.push({type:gift.tower.id,level:gift.level,x:gift.x,y:gift.y});
+      n++;
+    }
+    return n;
+  }
   let towersPlaced = 0;
 
   for (let i = 0; i < 100 && towersPlaced < freeTowerCount; i++) {
-    const gift=isMobileVersion?null:chooseGiftTower();
-    if (!isMobileVersion && !gift) break;
-    const x=gift?.x ?? Math.floor(Math.random()*gameData.gridSize.width);
-    const y=gift?.y ?? Math.floor(Math.random()*gameData.gridSize.height);
+    const x=Math.floor(Math.random()*gameData.gridSize.width);
+    const y=Math.floor(Math.random()*gameData.gridSize.height);
 
     if (!gameData.blockedCells.has(`${x},${y}`) && !gameData.path.some(p => p.x === x && p.y === y)) {
-      const giftType = gift?.tower ?? gameData.towerTypes[Math.floor(Math.random() * gameData.towerTypes.length)];
+      const giftType = gameData.towerTypes[Math.floor(Math.random() * gameData.towerTypes.length)];
       const tower = {
         ...giftType,
         baseStats: {...giftType},
@@ -2552,7 +2602,6 @@ function placeFreeTowers(freeTowerCount) {
         skillActive: false,
         skillDuration: 0
       };
-      if (gift) upgradeBy(tower,gift.level-1);
       gameData.towers.push(tower);
       gameData.blockedCells.add(`${x},${y}`);
       towersPlaced++;
@@ -2570,6 +2619,8 @@ function chooseGiftTower() {
     return Array.from({length:steps+1},(_,i)=>({x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps}));
   });
   const counts=new Map(), occupied=new Set(g.blockedCells);
+  for(const box of g.gifts)occupied.add(box.x+','+box.y);
+  for(const v of [...g.gifts,...g.vouchers])counts.set(v.type,(counts.get(v.type)||0)+1);
   for (const t of g.towers) {
     counts.set(t.type,(counts.get(t.type)||0)+1);
     occupied.add(t.position.x+','+t.position.y);
@@ -2741,7 +2792,8 @@ function triggerEndlessEvent() {
       case 'freeTowers': {
         const freeTowerCount = Math.min(3, Math.floor(2 + waveSinceEndless * 0.3));
         const towersPlaced = placeFreeTowers(freeTowerCount);
-        showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: 获得${towersPlaced}座${isMobileVersion ? "" : " Lv."+giftLevel(gameData.currentWave)+" "}免费炮塔！`, event.color, 3);
+        if(isMobileVersion)showFloatingText(9,6,'获得'+towersPlaced+'座免费炮塔！',event.color,3);
+        else if(towersPlaced)sessionNotice('地图出现 '+towersPlaced+' 个礼盒 · 点击领取 Lv.'+giftLevel(gameData.currentWave)+' 建造额度');
         break;
       }
 
@@ -3224,6 +3276,9 @@ function handleCanvasClick(event) {
       return;
     }
 
+    const box=gameData.gifts?.find(b=>b.x===gridX && b.y===gridY);
+    if(box){collectGift(box);return}
+
     // 检查是否点击了已有的炮塔
     const clickedTower = gameData.towers.find(tower => tower.position.x === gridX && tower.position.y === gridY);
     if (clickedTower) {
@@ -3704,6 +3759,7 @@ function handleCanvasRightClick(event) {
 
 // 放置炮塔
 function placeTower(x, y) {
+  if(x<0 || x>=gameData.gridSize.width || y<0 || y>=gameData.gridSize.height || gameData.gifts?.some(b=>b.x===x && b.y===y))return;
   console.log(`尝试放置炮塔在 (${x}, ${y})`);
 
   // 检查是否是禁止放置区域
@@ -3735,7 +3791,9 @@ function placeTower(x, y) {
   if (!towerData) return;
 
   // 检查金钱是否足够
-  if (gameData.money < towerData.price) {
+  const voucher=bestVoucher(towerData.id);
+  const paid=voucher?0:towerData.price;
+  if (gameData.money < paid) {
     showInsufficientFunds(towerData.price);
     return;
   }
@@ -3749,7 +3807,7 @@ function placeTower(x, y) {
     range: towerData.range,
     damage: towerData.damage,
     fireRate: towerData.fireRate,
-    invested: towerData.price,
+    invested: paid,
     price: towerData.price,
     special: towerData.special,
     position: { x, y },
@@ -3766,7 +3824,14 @@ function placeTower(x, y) {
   }
 
   // 扣除金钱
-  gameData.money -= towerData.price;
+  if(voucher){
+    upgradeBy(tower,voucher.level-1);
+    gameData.vouchers.splice(gameData.vouchers.indexOf(voucher),1);
+    updateVoucherLabels();
+    gameData.selectedTower=null;
+    towerSelection.querySelector('.selected')?.classList.remove('selected');
+  }
+  gameData.money -= paid;
   updateGameInfo();
 
   // 添加炮塔
@@ -3781,7 +3846,7 @@ function placeTower(x, y) {
   a.maxTowersBuilt=Math.max(a.maxTowersBuilt,gameData.gameStats.towersBuilt);
   if(gameData.currentWave<5 && gameData.gameStats.towersBuilt>=10)a.earlyTowerBuilder=1;
   checkAchievements();
-  gameData.gameStats.moneySpent += towerData.price;
+  gameData.gameStats.moneySpent += paid;
 
   // 添加到阻挡单元格
   gameData.blockedCells.add(`${x},${y}`);

@@ -29,6 +29,7 @@ function renderGame() {
   renderMonsterTooltip();
 
   renderSelectedCell();
+  drawPresents();
 
   renderCoreHealth();
 
@@ -591,7 +592,7 @@ function renderTowerRangePreview() {
     ctx.arc(
       x + gameData.cellSize / 2,
       y + gameData.cellSize / 2,
-      towerData.range * gameData.cellSize,
+      previewRange(towerData) * gameData.cellSize,
       0,
       Math.PI * 2
     );
@@ -627,6 +628,26 @@ function getMonsterColorRGB(type) {
   return hexToRgb(unitArt.enemyPaint[type] || '#9CA3AF');
 }
 
+// 同一四分之一格内重叠的同类怪只画一个代表，模拟仍逐只更新。
+const crowdSlots=new Map(),crowdUnits=[],crowdCounts=[],crowdBosses=[];
+const crowdTypeIds=new Map(gameData.monsterTypes.map((t,i)=>[t.id,i+1]));
+function visibleCrowd(monsters) {
+  crowdSlots.clear();crowdUnits.length=crowdCounts.length=crowdBosses.length=0;
+  for(const m of monsters){
+    if(m.type==='boss'){crowdBosses.push(m);continue}
+    const x=Math.round(m.position.x*4),y=Math.round(m.position.y*4);
+    const key=(crowdTypeIds.get(m.type)||0)*32768+(y*80+x)*4+(m.isElite?2:0)+(m.isGhostInvisible?1:0);
+    const index=crowdSlots.get(key);
+    if(index===undefined){
+      crowdSlots.set(key,crowdUnits.length);crowdUnits.push(m);crowdCounts.push(1);
+    } else {
+      crowdCounts[index]++;
+      if(m.health<crowdUnits[index].health)crowdUnits[index]=m;
+    }
+  }
+  for(const m of crowdBosses)crowdUnits.push(m);
+  return crowdUnits;
+}
 function renderMonsters() {
   const size = gameData.cellSize;
   const skipNames = gameData.monsters.length > gameData.renderOptimization.monsterCountThreshold;
@@ -637,7 +658,11 @@ function renderMonsters() {
   ctx.font = 'bold '+font+'px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const m of gameData.monsters) {
+  const crowded=gameData.monsters.length>350;
+  const units=crowded?visibleCrowd(gameData.monsters):gameData.monsters;
+  let unitIndex=-1;
+  for (const m of units) {
+    unitIndex++;
     const x = gameData.gridOffset.x + (m.position.x+.5)*size;
     const y = gameData.gridOffset.y + (m.position.y+.5)*size;
     const boss = m.type === 'boss';
@@ -692,7 +717,12 @@ function renderMonsters() {
       ctx.fillStyle='#ffdf78';
       ctx.fillRect(x-bar/2-4,top-1,3,4);
     }
-    if (!skipNames && !m.isGhostInvisible) {
+    if(crowded && crowdCounts[unitIndex]>=10 && !m.isGhostInvisible && labels.length<24) {
+      const ly=top-font*.65, name='×'+crowdCounts[unitIndex],half=name.length*font*.29+2;
+      if(!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half))
+        labels.push({x,y:ly,half,name,elite:false});
+    }
+    if ((!skipNames || boss) && !m.isGhostInvisible) {
       const name=boss?'BOSS · '+(m.spawnWave??gameData.currentWave)+'波':m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
       const ly=y+s*.49+font*.42, half=name.length*font*.5+2;
       if (!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half)) {
@@ -1161,38 +1191,10 @@ function renderEffects() {
 
         ctx.save();
 
-        // 外层光晕（最宽，最透明）
-        ctx.strokeStyle = `rgba(${glowColor}, ${laserAlpha * 0.2})`;
-        ctx.lineWidth = 6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // 中层光晕
-        ctx.strokeStyle = `rgba(${glowColor}, ${laserAlpha * 0.4})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // 内层光晕
-        ctx.strokeStyle = `rgba(${glowColor}, ${laserAlpha * 0.6})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // 核心激光（最亮，最细）
-        ctx.strokeStyle = `rgba(${laserColor}, ${laserAlpha})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
+        ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(effect.x,effect.y);ctx.lineTo(endX,endY);
+        ctx.strokeStyle='rgba('+glowColor+','+laserAlpha*.32+')';ctx.lineWidth=4;ctx.stroke();
+        ctx.strokeStyle='rgba('+laserColor+','+laserAlpha+')';ctx.lineWidth=1.4;ctx.stroke();
         if (!isMobileVersion && ammoStyles[gameData.towerSkins.currentSkin] && effect.length>0) {
           const beam=ammoSprite(effect.towerType,towerColor);
           ctx.translate(effect.x,effect.y);
@@ -1996,6 +1998,41 @@ function createKillParticles(x, y, color, count = 10, isBoss = false) {
 }
 
 // 绘制选中的格子
+function drawPresents() {
+  const g=gameData;
+  if(!g.gifts?.length)return;
+  const s=g.cellSize;
+  for(const box of g.gifts){
+    const x=g.gridOffset.x+(box.x+.5)*s, y=g.gridOffset.y+(box.y+.5)*s;
+    ctx.save();ctx.translate(x,y);ctx.scale(s/40,s/40);
+    ctx.lineWidth=2;ctx.strokeStyle='#101c35';
+    ctx.fillStyle='#142540';ctx.beginPath();ctx.roundRect(-18,-17,36,36,8);ctx.fill();
+    ctx.strokeStyle='#e4bc70';ctx.lineWidth=1;ctx.stroke();
+    ctx.strokeStyle='#ffc96c';ctx.lineWidth=2.3;
+    ctx.beginPath();ctx.moveTo(0,-7);ctx.bezierCurveTo(-17,-8,-7,-21,0,-7);
+    ctx.bezierCurveTo(17,-8,7,-21,0,-7);ctx.stroke();
+    ctx.fillStyle='#c45342';ctx.fillRect(-11,-5,22,13);
+    ctx.fillStyle='#f77759';ctx.fillRect(-13,-7,26,5);
+    ctx.fillStyle='#ffda89';ctx.fillRect(-2,-7,4,15);
+    ctx.fillStyle='#fff2be';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('Lv.'+box.level,0,13);
+    ctx.restore();
+  }
+  const box=g.gifts.find(b=>b.x===g.selectedCell?.x && b.y===g.selectedCell?.y);
+  if(!box || selectingTarget())return;
+  const type=g.towerTypes.find(t=>t.id===box.type);
+  const text=type.name+' Lv.'+box.level+'  ·  点击领取';
+  ctx.save();
+  ctx.font='bold 13px "Microsoft YaHei", sans-serif';
+  const w=ctx.measureText(text).width+24;
+  const x=Math.max(g.gridOffset.x+w/2,Math.min(g.gridOffset.x+18*s-w/2,g.gridOffset.x+(box.x+.5)*s));
+  const y=g.gridOffset.y+(box.y?s*box.y-19:s+19);
+  ctx.fillStyle='#101e32f5';ctx.strokeStyle='#b98c4a';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(x-w/2,y-14,w,28,7);ctx.fill();ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffe1a2';ctx.fillText(text,x,y);
+  ctx.restore();
+}
+
 function renderSelectedCell() {
   // 绘制加农炮目标选择范围
   if (gameData.isHowitzerTargeting && gameData.selectedTargetCell) {
@@ -2040,6 +2077,7 @@ function renderSelectedCell() {
   const y = gameData.gridOffset.y + gameData.selectedCell.y * gameData.cellSize;
 
   // 检查是否是禁止放置区域
+  if(gameData.gifts?.some(b=>b.x===gameData.selectedCell.x && b.y===gameData.selectedCell.y))return;
   const isBlocked = gameData.blockedCells.has(`${gameData.selectedCell.x},${gameData.selectedCell.y}`);
   const isOnPath = gameData.path.some(point => point.x === gameData.selectedCell.x && point.y === gameData.selectedCell.y);
 
@@ -2048,13 +2086,13 @@ function renderSelectedCell() {
   } else if (gameData.selectedTower && typeof gameData.selectedTower === 'string') {
     // 检查金钱是否足够
     const towerData = gameData.towerTypes.find(t => t.id === gameData.selectedTower);
-    if (towerData && gameData.money >= towerData.price) {
+    if (towerData && (bestVoucher(towerData.id) || gameData.money >= towerData.price)) {
       ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)';
 
       ctx.save();
       ctx.globalAlpha = .7;
       const size = gameData.cellSize;
-      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0);
+      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0,0,bestVoucher(towerData.id)?.level||1);
       ctx.restore();
 
       // 绘制射程范围
@@ -2062,7 +2100,7 @@ function renderSelectedCell() {
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      ctx.arc(x + gameData.cellSize / 2, y + gameData.cellSize / 2, towerData.range * gameData.cellSize, 0, Math.PI * 2);
+      ctx.arc(x + gameData.cellSize / 2, y + gameData.cellSize / 2, previewRange(towerData) * gameData.cellSize, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     } else {

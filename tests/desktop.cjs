@@ -18,6 +18,22 @@ const assert=require('node:assert/strict');
           const first=chooseGiftTower();
           check(first && first.coverage>=.75 && first.hits>0,'gift coverage');
           check(placeFreeTowers(3)===3,'gift count');
+          check(!g.towers.length && g.gifts.length===3,'unclaimed gifts');
+          const cash=g.money;g.money=0;
+          const box=g.gifts[0];
+          collectGift(box);
+          placeTower(g.path[0].x,g.path[0].y);
+          check(!g.towers.length && g.vouchers.length===1,'invalid gift cell');
+          if(wave===150){
+            saveSession();resumeSession();
+            check(g.gifts.length===2 && g.vouchers[0].level===15,'gift restore');
+            g.isPaused=false;
+          }
+          g.selectedTower=box.type;
+          placeTower(box.x,box.y);
+          while(g.gifts.length){const present=g.gifts[0];collectGift(present);placeTower(present.x,present.y)}
+          check(!g.vouchers.length && g.money===0 && g.towers.length===3,'free placement');
+          g.money=cash;
           check(first.x===g.towers[0].position.x && first.y===g.towers[0].position.y,'gift location');
           for(const t of g.towers) {
             check(t.level===level && !towerRefund(t) && t.health===t.maxHealth,'gift level');

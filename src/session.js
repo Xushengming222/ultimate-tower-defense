@@ -107,6 +107,26 @@ function sessionNotice(message) {
 // 保留共享引用，例如子弹目标、穿刺命中集合、当前 Boss 与多条路线。
 function encodeSession(root) {
   const ids = new Map(), nodes = [];
+  // 大批怪物共享字段名和大量相同初始值，按字段顺序只保存与模板不同的项。
+  const compact=root.state?.monsters?.length>=400 || root.state?.totalMonstersInWave>=1000;
+  const layouts=[],shapes=new Map();
+  function pack(obj) {
+    const keys=Object.keys(obj).filter(k=>obj[k]!==undefined);
+    const signature=keys.join('\u0000');
+    let layout=shapes.get(signature);
+    if(layout===undefined){
+      layout=layouts.length;
+      shapes.set(signature,layout);
+      const sample=keys.map(k=>typeof obj[k]==='object'?null:obj[k]);
+      layouts.push([keys,sample]);
+    }
+    const sample=layouts[layout][1],row=[layout];
+    for(let i=0;i<keys.length;i++) {
+      const value=obj[keys[i]];
+      if(value!==sample[i])row.push(i,ref(value));
+    }
+    return ['row',row];
+  }
   function ref(obj) {
     if (obj === null || typeof obj !== 'object') return obj;
     if (ids.has(obj)) return [ids.get(obj)];
@@ -115,22 +135,33 @@ function encodeSession(root) {
     nodes.push(null);
     nodes[index] = obj instanceof Set ? ['set',Array.from(obj,ref)] :
       Array.isArray(obj) ? ['list',obj.map(ref)] :
+      compact && Object.hasOwn(obj,'spawnWave') && Object.hasOwn(obj,'health') ? pack(obj) :
       ['object',Object.entries(obj).filter(([,v])=>v !== undefined).map(([k,v])=>[k,ref(v)])];
     return [index];
   }
   ref(root);
-  return JSON.stringify(nodes);
+  return JSON.stringify(compact?{layouts,nodes}:nodes);
 }
 
 function decodeSession(text) {
-  const nodes = JSON.parse(text);
+  const data=JSON.parse(text);
+  const nodes=Array.isArray(data)?data:data.nodes;
+  const layouts=data.layouts;
   const values = nodes.map(([kind])=>kind==='list'?[]:kind==='set'?new Set():{});
   const read = v=>Array.isArray(v)?values[v[0]]:v;
   nodes.forEach(([kind,data],i)=>{
     const value = values[i];
     if (kind==='set') for (const v of data) value.add(read(v));
     else if (kind==='list') for (const v of data) value.push(read(v));
-    else for (const [k,v] of data) if (k !== '__proto__') value[k] = read(v);
+    else if(kind==='row'){
+      const [keys,sample]=layouts[data[0]];
+      let cursor=1;
+      for(let n=0;n<keys.length;n++){
+        let entry=sample[n];
+        if(data[cursor]===n){entry=data[cursor+1];cursor+=2}
+        if(keys[n]!=='__proto__')value[keys[n]]=read(entry);
+      }
+    } else for (const [k,v] of data) if (k !== '__proto__') value[k] = read(v);
   });
   return values[0];
 }
@@ -142,7 +173,7 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
-if (!isMobileVersion) savedFields.push('desktopRules','rogue');
+if (!isMobileVersion) savedFields.push('desktopRules','rogue','gifts','vouchers');
 function showResume(wave) {
   const button = document.getElementById('resume-game');
   button.classList.toggle('hidden', !wave);
@@ -201,6 +232,7 @@ function resumeSession() {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
     if (!isMobileVersion) {
+      state.gifts??=[];state.vouchers??=[];
       state.playerSkillCooldowns={};
       for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
       if (!state.desktopRules) {

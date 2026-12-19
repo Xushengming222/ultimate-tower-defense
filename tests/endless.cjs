@@ -66,6 +66,7 @@ const assert = require('node:assert/strict');
         }
       }
       for (let tick=0; tick<goal*3000; tick++) {
+        while(g.gifts.length){const box=g.gifts[0];collectGift(box);placeTower(box.x,box.y)}
         if(g.rogue?.offer) {
           const options=g.rogue.offer;
           const pick=['power','scope','bounty','overdrive','armor','charge','supply','credit'].find(id=>options.includes(id))||options[0];

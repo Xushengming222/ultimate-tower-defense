@@ -1662,6 +1662,7 @@ canvas {
 .boss-row i {position:absolute;bottom:0;left:0;width:100%;height:4px;transform-origin:left;
   background:linear-gradient(90deg,#d54d62,#ff9b75);transition:transform .1s linear}
 @media(max-width:940px){.boss-row{font-size:10px;flex-wrap:wrap;padding:3px 6px 6px}}
+.tower-option p.voucher-price {color:#ffda89!important;background:#432f1c;border-radius:5px;font-weight:bold;padding:3px 5px}
 #award-toast {position:fixed;right:16px;bottom:76px;z-index:1300;pointer-events:none;
   background:#101f32f5;border:1px solid #40516a;border-left:3px solid #e3b562;border-radius:10px;
   padding:10px 15px;max-width:min(300px,85vw);box-shadow:0 4px 18px #0003;text-align:left}
@@ -1678,18 +1679,10 @@ canvas {
 #skin-viewer+.skin-grid .locked .skin-price {color:#b3bfd2}
 
 .wave-notification {
-  pointer-events: none;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 3rem;
-  font-weight: bold;
-  color: white;
-  text-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
-  opacity: 0;
-  transition: opacity 0.5s ease;
-  z-index: 20;
+  pointer-events:none;position:absolute;bottom:84px;left:50%;transform:translateX(-50%);
+  padding:5px 14px;border:1px solid #456481;border-radius:16px;background:#101f32ed;
+  color:#c8ecff;font-size:14px;font-weight:700;line-height:1.3;
+  opacity:0;transition:opacity .18s ease;z-index:20;
 }
 
 .wave-notification.show {
@@ -6274,6 +6267,7 @@ function resetGame() {
 
   // 清空游戏对象
   gameData.towers = [];
+  if(!isMobileVersion){gameData.gifts=[];gameData.vouchers=[]}
   gameData.monsters = [];
   gameData.spatialGrid = [];
   gameData.particles = [];
@@ -6648,6 +6642,7 @@ function recordWaveClear() {
 function reduceHealth(monster,amount) {
   const actual=Math.min(Math.max(0,monster.health),Math.max(0,amount));
   monster.health-=actual;
+  if(actual>0 && monster.health>0)woundedThisStep?.add(monster);
   gameData.gameStats.totalDamage+=actual;
   gameData.achievements.totalDamage+=actual;
 }
@@ -6746,6 +6741,7 @@ function generateTowerSelection() {
 
     towerSelection.appendChild(towerOption);
   });
+  if(gameData.vouchers?.length)updateVoucherLabels();
 }
 
 // 生成技能选择界面
@@ -7139,6 +7135,7 @@ function resetWaveQueues() {
   spawnTimers.clear();
   endlessQueues.clear();
   clearTimeout(waveNoticeTimer);
+  waveNotification?.classList.remove('show');
   nextLane = 0;
   gameData.totalMonstersInWave = 0;
   gameData.monstersSpawned = 0;
@@ -7171,7 +7168,7 @@ function startWave() {
   waveNotification.textContent = '第' + gameData.currentWave + '波' + (early ? ' (提前)' : '');
   waveNotification.classList.add('show');
   clearTimeout(waveNoticeTimer);
-  waveNoticeTimer = setTimeout(() => waveNotification.classList.remove('show'), 2000);
+  waveNoticeTimer = setTimeout(() => waveNotification.classList.remove('show'), gameData.gameSpeed>=4?600:1100);
 
   // 设置波次状态
   gameData.isWaveActive = true;
@@ -7202,17 +7199,63 @@ function giftLevel(wave) {
   return Math.min(30, Math.max(1, Math.floor(wave/10)));
 }
 
+function bestVoucher(type) {
+  return gameData.vouchers?.find(v=>v.type===type);
+}
+function updateVoucherLabels(){
+  if(isMobileVersion)return;
+  for(const el of towerSelection.querySelectorAll('.tower-option')){
+    const list=gameData.vouchers.filter(v=>v.type===el.dataset.id);
+    const text=el.querySelector('p');
+    if(!text.dataset.price)text.dataset.price=text.textContent;
+    text.classList.toggle('voucher-price',!!list.length);
+    text.textContent=list.length?'免费 ×'+list.length+' · Lv.'+list[0].level:text.dataset.price;
+    const type=gameData.towerTypes.find(t=>t.id===el.dataset.id);
+    const stats=list.length?levelStats(type,list[0].level):type;
+    const lines=el.querySelectorAll('p');
+    lines[1].textContent='伤害: '+stats.damage;
+    lines[2].textContent='攻击间隔: '+stats.fireRate+' 秒';
+    lines[3].textContent='射程: '+stats.range+' 格 · '+layerLabel(type.id);
+    if(list.length)text.title='优先使用最高等级 · '+list.map(v=>'Lv.'+v.level).join('、');
+    else text.removeAttribute('title');
+  }
+}
+function collectGift(box) {
+  const g=gameData,index=g.gifts.indexOf(box);
+  if(index<0)return;
+  g.gifts.splice(index,1);
+  g.vouchers.push({type:box.type,level:box.level});
+  g.vouchers.sort((a,b)=>b.level-a.level);
+  updateVoucherLabels();
+  const card=towerSelection.querySelector('[data-id="'+box.type+'"]');
+  card.click();
+  card.scrollIntoView({block:'nearest'});
+  const type=g.towerTypes.find(t=>t.id===box.type);
+  sessionNotice('已领取 '+type.name+' Lv.'+box.level+' · 选择空地免费建造，右键保留额度');
+}
+function previewRange(type) {
+  const voucher=bestVoucher(type.id);
+  return attackRange(voucher?levelStats(type,voucher.level):type);
+}
 function placeFreeTowers(freeTowerCount) {
+  if(!isMobileVersion){
+    let n=0;
+    while(n<freeTowerCount){
+      const gift=chooseGiftTower();
+      if(!gift)break;
+      gameData.gifts.push({type:gift.tower.id,level:gift.level,x:gift.x,y:gift.y});
+      n++;
+    }
+    return n;
+  }
   let towersPlaced = 0;
 
   for (let i = 0; i < 100 && towersPlaced < freeTowerCount; i++) {
-    const gift=isMobileVersion?null:chooseGiftTower();
-    if (!isMobileVersion && !gift) break;
-    const x=gift?.x ?? Math.floor(Math.random()*gameData.gridSize.width);
-    const y=gift?.y ?? Math.floor(Math.random()*gameData.gridSize.height);
+    const x=Math.floor(Math.random()*gameData.gridSize.width);
+    const y=Math.floor(Math.random()*gameData.gridSize.height);
 
     if (!gameData.blockedCells.has(`${x},${y}`) && !gameData.path.some(p => p.x === x && p.y === y)) {
-      const giftType = gift?.tower ?? gameData.towerTypes[Math.floor(Math.random() * gameData.towerTypes.length)];
+      const giftType = gameData.towerTypes[Math.floor(Math.random() * gameData.towerTypes.length)];
       const tower = {
         ...giftType,
         baseStats: {...giftType},
@@ -7232,7 +7275,6 @@ function placeFreeTowers(freeTowerCount) {
         skillActive: false,
         skillDuration: 0
       };
-      if (gift) upgradeBy(tower,gift.level-1);
       gameData.towers.push(tower);
       gameData.blockedCells.add(`${x},${y}`);
       towersPlaced++;
@@ -7250,6 +7292,8 @@ function chooseGiftTower() {
     return Array.from({length:steps+1},(_,i)=>({x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps}));
   });
   const counts=new Map(), occupied=new Set(g.blockedCells);
+  for(const box of g.gifts)occupied.add(box.x+','+box.y);
+  for(const v of [...g.gifts,...g.vouchers])counts.set(v.type,(counts.get(v.type)||0)+1);
   for (const t of g.towers) {
     counts.set(t.type,(counts.get(t.type)||0)+1);
     occupied.add(t.position.x+','+t.position.y);
@@ -7421,7 +7465,8 @@ function triggerEndlessEvent() {
       case 'freeTowers': {
         const freeTowerCount = Math.min(3, Math.floor(2 + waveSinceEndless * 0.3));
         const towersPlaced = placeFreeTowers(freeTowerCount);
-        showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: 获得${towersPlaced}座${isMobileVersion ? "" : " Lv."+giftLevel(gameData.currentWave)+" "}免费炮塔！`, event.color, 3);
+        if(isMobileVersion)showFloatingText(9,6,'获得'+towersPlaced+'座免费炮塔！',event.color,3);
+        else if(towersPlaced)sessionNotice('地图出现 '+towersPlaced+' 个礼盒 · 点击领取 Lv.'+giftLevel(gameData.currentWave)+' 建造额度');
         break;
       }
 
@@ -7904,6 +7949,9 @@ function handleCanvasClick(event) {
       return;
     }
 
+    const box=gameData.gifts?.find(b=>b.x===gridX && b.y===gridY);
+    if(box){collectGift(box);return}
+
     // 检查是否点击了已有的炮塔
     const clickedTower = gameData.towers.find(tower => tower.position.x === gridX && tower.position.y === gridY);
     if (clickedTower) {
@@ -8384,6 +8432,7 @@ function handleCanvasRightClick(event) {
 
 // 放置炮塔
 function placeTower(x, y) {
+  if(x<0 || x>=gameData.gridSize.width || y<0 || y>=gameData.gridSize.height || gameData.gifts?.some(b=>b.x===x && b.y===y))return;
   console.log(`尝试放置炮塔在 (${x}, ${y})`);
 
   // 检查是否是禁止放置区域
@@ -8415,7 +8464,9 @@ function placeTower(x, y) {
   if (!towerData) return;
 
   // 检查金钱是否足够
-  if (gameData.money < towerData.price) {
+  const voucher=bestVoucher(towerData.id);
+  const paid=voucher?0:towerData.price;
+  if (gameData.money < paid) {
     showInsufficientFunds(towerData.price);
     return;
   }
@@ -8429,7 +8480,7 @@ function placeTower(x, y) {
     range: towerData.range,
     damage: towerData.damage,
     fireRate: towerData.fireRate,
-    invested: towerData.price,
+    invested: paid,
     price: towerData.price,
     special: towerData.special,
     position: { x, y },
@@ -8446,7 +8497,14 @@ function placeTower(x, y) {
   }
 
   // 扣除金钱
-  gameData.money -= towerData.price;
+  if(voucher){
+    upgradeBy(tower,voucher.level-1);
+    gameData.vouchers.splice(gameData.vouchers.indexOf(voucher),1);
+    updateVoucherLabels();
+    gameData.selectedTower=null;
+    towerSelection.querySelector('.selected')?.classList.remove('selected');
+  }
+  gameData.money -= paid;
   updateGameInfo();
 
   // 添加炮塔
@@ -8461,7 +8519,7 @@ function placeTower(x, y) {
   a.maxTowersBuilt=Math.max(a.maxTowersBuilt,gameData.gameStats.towersBuilt);
   if(gameData.currentWave<5 && gameData.gameStats.towersBuilt>=10)a.earlyTowerBuilder=1;
   checkAchievements();
-  gameData.gameStats.moneySpent += towerData.price;
+  gameData.gameStats.moneySpent += paid;
 
   // 添加到阻挡单元格
   gameData.blockedCells.add(`${x},${y}`);
@@ -9246,11 +9304,41 @@ let remainingHitVisuals = 32;
 
 // 更新游戏
 let batchingFrame=false,infoDirty=false,skillsDirty=false,awardsDirty=false;
+// 只回收纯画面反馈。技能结算、飞行中的炮弹和状态计时始终保留。
+const beamKeys=new Set();
+function trimCombatVisuals() {
+  const g=gameData,fx=g.effects;
+  const busy=g.gameSpeed>=8 || g.monsters.length>=400;
+  const hitLimit=busy?72:200, beamLimit=busy?64:140;
+  if(fx.length>hitLimit) {
+    beamKeys.clear();
+    let hits=0,beams=0,signals=0,write=fx.length;
+    for(let i=fx.length-1;i>=0;i--){
+      const e=fx[i],type=e.type;
+      if(type==='laser') {
+        const key=((e.startGridY*18+e.startGridX)*256+e.endGridY*18+e.endGridX)*2+(e.towerType==='prism'?1:0);
+        if(beams>=beamLimit || beamKeys.has(key))continue;
+        beamKeys.add(key);beams++;
+      } else if(type==='ghost'||type==='teleport') {
+        if(++signals>(busy?36:96))continue;
+      } else if(type==='hit'||type.endsWith('_hit')||type==='burn'||type==='smoke'||
+                type==='crit_shockwave'||type==='death_flash'||type==='death_explosion'||type==='freeze'||type==='stun') {
+        if(++hits>hitLimit)continue;
+      }
+      fx[--write]=e;
+    }
+    if(write){fx.copyWithin(0,write);fx.length-=write}
+  }
+  if(g.floatingTexts.length>96)g.floatingTexts.splice(0,g.floatingTexts.length-96);
+  if(g.explosions.length>96)g.explosions.splice(0,g.explosions.length-96);
+}
 function updateGame() {
+  remainingHitVisuals=gameData.gameSpeed>=8?12:32;
   batchingFrame=true;
   try { advanceFrame(); }
   finally {
     batchingFrame=false;
+    trimCombatVisuals();
     if(infoDirty){infoDirty=false;updateGameInfo()}
     if(skillsDirty){skillsDirty=false;updateSkillSelection()}
     if(awardsDirty){awardsDirty=false;checkAchievements()}
@@ -9277,14 +9365,14 @@ function updateStep() {
 
   checkCoreAlert();
   advanceActions(gameData.deltaTime * 1000);
-  remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
+  if(!batchingFrame)remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
   gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
 
   gameData.skillClock += 1000 * (!isMobileVersion || gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime);
   recoverPoints(gameData.effectiveDeltaTime);
   advanceEndlessSpawns(gameData.effectiveDeltaTime);
   gameData.lastSpatialUpdate += gameData.effectiveDeltaTime;
-  if (gameData.lastSpatialUpdate >= gameData.spatialUpdateInterval) {
+  if (isMobileVersion && gameData.lastSpatialUpdate >= gameData.spatialUpdateInterval) {
     updateSpatialGrid();
     gameData.lastSpatialUpdate = 0;
   }
@@ -9693,10 +9781,11 @@ function validLayer(type,m) {
 function nearbyHits(type,center,radius,count,primary) {
   if (isMobileVersion) return gameData.monsters;
   const hits=[];
+  const radius2=radius*radius;
   for (const m of gameData.monsters) {
     if (m.health<=0 || !validLayer(type,m)) continue;
     const d=(m.position.x-center.x)**2+(m.position.y-center.y)**2;
-    if (d>radius*radius) continue;
+    if (d>radius2) continue;
     const score=m===primary?-1:d;
     if (hits.length===count && hits[count-1].score<=score) continue;
     let i=hits.length;
@@ -9730,7 +9819,9 @@ function findTarget(tower, range = attackRange(tower)) {
   const limit = range * range;
   let best = null, bestScore = Infinity, bestDistance = Infinity;
   // 使用当前帧存活列表，避免空间索引刷新前锁定已被移除的目标。
-  for (const m of gameData.monsters) {
+  const targets=gameData.monsters;
+  for(let i=0;i<targets.length;i++) {
+    const m=targets[i];
     if (!canAimAt(tower,m)) continue;
     const dx=m.position.x-tower.position.x, dy=m.position.y-tower.position.y;
     const distance=dx*dx+dy*dy;
@@ -9942,8 +10033,10 @@ function createLaserEffect(tower, target) {
 
   let extraHits=0;
   // 检查路径上的其他怪物
-  gameData.monsters.forEach(monster => {
-    if (monster === target || !isMobileVersion && (!canAimAt(tower,monster) || extraHits>=2)) return;
+  const maxRange=attackRange(tower);
+  for(const monster of gameData.monsters) {
+    if(!isMobileVersion && extraHits>=2)break;
+    if (monster === target || !isMobileVersion && !canAimAt(tower,monster)) continue;
 
     // 计算怪物到激光起点的向量
     const mx = monster.position.x - tower.position.x;
@@ -9953,13 +10046,13 @@ function createLaserEffect(tower, target) {
     const dot = mx * direction.x + my * direction.y;
 
     // 如果点积小于0，怪物在反方向
-    if (dot < 0) return;
+    if (dot < 0) continue;
 
     // 计算投影长度
     const projectionLength = dot;
 
     // 如果投影长度大于激光长度，怪物在激光范围外
-    if (projectionLength > attackRange(tower)) return;
+    if (projectionLength > maxRange) continue;
 
     // 计算怪物到激光线的距离
     const cross = mx * direction.y - my * direction.x;
@@ -9978,7 +10071,7 @@ function createLaserEffect(tower, target) {
       }
       gameData.gameStats.towerDamage[tower.type] += damage;
     }
-  });
+  }
 }
 
 // 创建光棱塔反射激光效果
@@ -10038,10 +10131,10 @@ function createPrismLaserEffect(tower, firstTarget) {
 function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
   let closestTarget = null;
   let closestDistance = Infinity;
-
-  gameData.monsters.forEach(monster => {
+  const range=attackRange(tower);
+  for (const monster of gameData.monsters) {
     // 排除已反射的目标
-    if (reflectedTargets.includes(monster) || !isMobileVersion && !canAimAt(tower,monster)) return;
+    if (reflectedTargets.includes(monster) || !isMobileVersion && !canAimAt(tower,monster)) continue;
 
     // 计算距离
     const dx = monster.position.x - currentTarget.position.x;
@@ -10053,11 +10146,12 @@ function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
     const towerDy = monster.position.y - tower.position.y;
     const towerDistance = Math.sqrt(towerDx * towerDx + towerDy * towerDy);
 
-    if ((isMobileVersion || distance<=2) && towerDistance <= attackRange(tower) && distance < closestDistance) {
+    if ((isMobileVersion || distance<=2) && towerDistance <= range && distance < closestDistance) {
       closestDistance = distance;
       closestTarget = monster;
+      if(distance===0)break;
     }
-  });
+  }
 
   return closestTarget;
 }
@@ -10344,9 +10438,13 @@ function updateProjectiles() {
           const dy = monster.position.y - projectile.position.y;
           const along = Math.max(0, Math.min(step, dx*x + dy*y));
           if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
-          hits.push({monster, along: dx*x + dy*y});
+          const rank=dx*x+dy*y, cap=projectile.penetration-projectile.hitTargets.size;
+          if(hits.length===cap && hits[cap-1].along<=rank)continue;
+          let j=hits.length;
+          while(j && hits[j-1].along>rank)j--;
+          hits.splice(j,0,{monster,along:rank});
+          if(hits.length>cap)hits.pop();
         }
-        hits.sort((a,b) => a.along - b.along);
         for (const {monster} of hits) {
           if (projectile.hitTargets.size >= projectile.penetration) break;
           projectile.hitTargets.add(monster);
@@ -10739,7 +10837,12 @@ function findClosestMonster(x, y, radius, type) {
 }
 
 // 更新怪物
+// 同一逻辑步内的医疗兵共用受伤名单。持续伤害和离场同步改动该名单。
+let woundedThisStep=null;
 function updateMonsters() {
+  try { advanceMonsters(); } finally { woundedThisStep=null; }
+}
+function advanceMonsters() {
   const abilityTime = gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime;
   // 预缓存盾牌怪物列表，提高后续查询性能
   gameData.shieldMonsters.length = 0;
@@ -10964,6 +11067,7 @@ function updateMonsters() {
         }
 
         // 移除怪物
+        woundedThisStep?.delete(monster);
         gameData.monsters.splice(i, 1);
         continue;
       }
@@ -10971,14 +11075,15 @@ function updateMonsters() {
       // 医疗兵治疗
       monster.healerTimer -= gameData.effectiveDeltaTime;
       if (monster.healerTimer <= 0) {
-        // 只治疗附近仍存活的怪物
-        gameData.monsters.forEach(m => {
-          if (m.health > 0 && m.health < m.maxHealth &&
-              Math.hypot(m.position.x-monster.position.x,m.position.y-monster.position.y) <= 2) {
-            const heal = gameData.endlessMode.active ? Math.max(8, Math.round(m.maxHealth * 0.004)) : 8;
-            m.health = Math.min(m.maxHealth, m.health + heal);
-          }
-        });
+        if(!woundedThisStep)woundedThisStep=new Set(gameData.monsters.filter(m=>m.health>0&&m.health<m.maxHealth));
+        for(const m of woundedThisStep) {
+          if(m.health<=0 || m.health>=m.maxHealth){woundedThisStep.delete(m);continue}
+          const dx=m.position.x-monster.position.x,dy=m.position.y-monster.position.y;
+          if(dx*dx+dy*dy>4)continue;
+          const heal=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
+          m.health=Math.min(m.maxHealth,m.health+heal);
+          if(m.health===m.maxHealth)woundedThisStep.delete(m);
+        }
 
         monster.healerTimer = 1; // 每秒治疗一次
       }
@@ -11423,7 +11528,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   }
 
   // 创建受击效果
-  if (!showHit) return;
+  if (!showHit || towerType) return;
   const x = gameData.gridOffset.x + monster.position.x * gameData.cellSize + gameData.cellSize / 2;
   const y = gameData.gridOffset.y + monster.position.y * gameData.cellSize + gameData.cellSize / 2;
 
@@ -11444,6 +11549,7 @@ function resolveBreach(index, endPoint) {
   if(monster.type==='breaker')gameData.coreShield=Math.max(0,gameData.coreShield-25);
   progress().damaged[monster.spawnWave??gameData.currentWave]=true;
   damageCore(monster.type==='boss' ? BOSS_CORE_DAMAGE : monster.coreDamage, endPoint);
+  woundedThisStep?.delete(monster);
   gameData.monsters.splice(index,1);
   refreshBossAfterRemoval(monster);
 }
@@ -12394,6 +12500,7 @@ function renderGame() {
   renderMonsterTooltip();
 
   renderSelectedCell();
+  drawPresents();
 
   renderCoreHealth();
 
@@ -12956,7 +13063,7 @@ function renderTowerRangePreview() {
     ctx.arc(
       x + gameData.cellSize / 2,
       y + gameData.cellSize / 2,
-      towerData.range * gameData.cellSize,
+      previewRange(towerData) * gameData.cellSize,
       0,
       Math.PI * 2
     );
@@ -12992,6 +13099,26 @@ function getMonsterColorRGB(type) {
   return hexToRgb(unitArt.enemyPaint[type] || '#9CA3AF');
 }
 
+// 同一四分之一格内重叠的同类怪只画一个代表，模拟仍逐只更新。
+const crowdSlots=new Map(),crowdUnits=[],crowdCounts=[],crowdBosses=[];
+const crowdTypeIds=new Map(gameData.monsterTypes.map((t,i)=>[t.id,i+1]));
+function visibleCrowd(monsters) {
+  crowdSlots.clear();crowdUnits.length=crowdCounts.length=crowdBosses.length=0;
+  for(const m of monsters){
+    if(m.type==='boss'){crowdBosses.push(m);continue}
+    const x=Math.round(m.position.x*4),y=Math.round(m.position.y*4);
+    const key=(crowdTypeIds.get(m.type)||0)*32768+(y*80+x)*4+(m.isElite?2:0)+(m.isGhostInvisible?1:0);
+    const index=crowdSlots.get(key);
+    if(index===undefined){
+      crowdSlots.set(key,crowdUnits.length);crowdUnits.push(m);crowdCounts.push(1);
+    } else {
+      crowdCounts[index]++;
+      if(m.health<crowdUnits[index].health)crowdUnits[index]=m;
+    }
+  }
+  for(const m of crowdBosses)crowdUnits.push(m);
+  return crowdUnits;
+}
 function renderMonsters() {
   const size = gameData.cellSize;
   const skipNames = gameData.monsters.length > gameData.renderOptimization.monsterCountThreshold;
@@ -13002,7 +13129,11 @@ function renderMonsters() {
   ctx.font = 'bold '+font+'px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const m of gameData.monsters) {
+  const crowded=gameData.monsters.length>350;
+  const units=crowded?visibleCrowd(gameData.monsters):gameData.monsters;
+  let unitIndex=-1;
+  for (const m of units) {
+    unitIndex++;
     const x = gameData.gridOffset.x + (m.position.x+.5)*size;
     const y = gameData.gridOffset.y + (m.position.y+.5)*size;
     const boss = m.type === 'boss';
@@ -13057,7 +13188,12 @@ function renderMonsters() {
       ctx.fillStyle='#ffdf78';
       ctx.fillRect(x-bar/2-4,top-1,3,4);
     }
-    if (!skipNames && !m.isGhostInvisible) {
+    if(crowded && crowdCounts[unitIndex]>=10 && !m.isGhostInvisible && labels.length<24) {
+      const ly=top-font*.65, name='×'+crowdCounts[unitIndex],half=name.length*font*.29+2;
+      if(!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half))
+        labels.push({x,y:ly,half,name,elite:false});
+    }
+    if ((!skipNames || boss) && !m.isGhostInvisible) {
       const name=boss?'BOSS · '+(m.spawnWave??gameData.currentWave)+'波':m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
       const ly=y+s*.49+font*.42, half=name.length*font*.5+2;
       if (!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half)) {
@@ -13526,38 +13662,10 @@ function renderEffects() {
 
         ctx.save();
 
-        // 外层光晕（最宽，最透明）
-        ctx.strokeStyle = `rgba(${glowColor}, ${laserAlpha * 0.2})`;
-        ctx.lineWidth = 6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // 中层光晕
-        ctx.strokeStyle = `rgba(${glowColor}, ${laserAlpha * 0.4})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // 内层光晕
-        ctx.strokeStyle = `rgba(${glowColor}, ${laserAlpha * 0.6})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // 核心激光（最亮，最细）
-        ctx.strokeStyle = `rgba(${laserColor}, ${laserAlpha})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(effect.x, effect.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
+        ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(effect.x,effect.y);ctx.lineTo(endX,endY);
+        ctx.strokeStyle='rgba('+glowColor+','+laserAlpha*.32+')';ctx.lineWidth=4;ctx.stroke();
+        ctx.strokeStyle='rgba('+laserColor+','+laserAlpha+')';ctx.lineWidth=1.4;ctx.stroke();
         if (!isMobileVersion && ammoStyles[gameData.towerSkins.currentSkin] && effect.length>0) {
           const beam=ammoSprite(effect.towerType,towerColor);
           ctx.translate(effect.x,effect.y);
@@ -14361,6 +14469,41 @@ function createKillParticles(x, y, color, count = 10, isBoss = false) {
 }
 
 // 绘制选中的格子
+function drawPresents() {
+  const g=gameData;
+  if(!g.gifts?.length)return;
+  const s=g.cellSize;
+  for(const box of g.gifts){
+    const x=g.gridOffset.x+(box.x+.5)*s, y=g.gridOffset.y+(box.y+.5)*s;
+    ctx.save();ctx.translate(x,y);ctx.scale(s/40,s/40);
+    ctx.lineWidth=2;ctx.strokeStyle='#101c35';
+    ctx.fillStyle='#142540';ctx.beginPath();ctx.roundRect(-18,-17,36,36,8);ctx.fill();
+    ctx.strokeStyle='#e4bc70';ctx.lineWidth=1;ctx.stroke();
+    ctx.strokeStyle='#ffc96c';ctx.lineWidth=2.3;
+    ctx.beginPath();ctx.moveTo(0,-7);ctx.bezierCurveTo(-17,-8,-7,-21,0,-7);
+    ctx.bezierCurveTo(17,-8,7,-21,0,-7);ctx.stroke();
+    ctx.fillStyle='#c45342';ctx.fillRect(-11,-5,22,13);
+    ctx.fillStyle='#f77759';ctx.fillRect(-13,-7,26,5);
+    ctx.fillStyle='#ffda89';ctx.fillRect(-2,-7,4,15);
+    ctx.fillStyle='#fff2be';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('Lv.'+box.level,0,13);
+    ctx.restore();
+  }
+  const box=g.gifts.find(b=>b.x===g.selectedCell?.x && b.y===g.selectedCell?.y);
+  if(!box || selectingTarget())return;
+  const type=g.towerTypes.find(t=>t.id===box.type);
+  const text=type.name+' Lv.'+box.level+'  ·  点击领取';
+  ctx.save();
+  ctx.font='bold 13px "Microsoft YaHei", sans-serif';
+  const w=ctx.measureText(text).width+24;
+  const x=Math.max(g.gridOffset.x+w/2,Math.min(g.gridOffset.x+18*s-w/2,g.gridOffset.x+(box.x+.5)*s));
+  const y=g.gridOffset.y+(box.y?s*box.y-19:s+19);
+  ctx.fillStyle='#101e32f5';ctx.strokeStyle='#b98c4a';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(x-w/2,y-14,w,28,7);ctx.fill();ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffe1a2';ctx.fillText(text,x,y);
+  ctx.restore();
+}
+
 function renderSelectedCell() {
   // 绘制加农炮目标选择范围
   if (gameData.isHowitzerTargeting && gameData.selectedTargetCell) {
@@ -14405,6 +14548,7 @@ function renderSelectedCell() {
   const y = gameData.gridOffset.y + gameData.selectedCell.y * gameData.cellSize;
 
   // 检查是否是禁止放置区域
+  if(gameData.gifts?.some(b=>b.x===gameData.selectedCell.x && b.y===gameData.selectedCell.y))return;
   const isBlocked = gameData.blockedCells.has(`${gameData.selectedCell.x},${gameData.selectedCell.y}`);
   const isOnPath = gameData.path.some(point => point.x === gameData.selectedCell.x && point.y === gameData.selectedCell.y);
 
@@ -14413,13 +14557,13 @@ function renderSelectedCell() {
   } else if (gameData.selectedTower && typeof gameData.selectedTower === 'string') {
     // 检查金钱是否足够
     const towerData = gameData.towerTypes.find(t => t.id === gameData.selectedTower);
-    if (towerData && gameData.money >= towerData.price) {
+    if (towerData && (bestVoucher(towerData.id) || gameData.money >= towerData.price)) {
       ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)';
 
       ctx.save();
       ctx.globalAlpha = .7;
       const size = gameData.cellSize;
-      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0);
+      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0,0,bestVoucher(towerData.id)?.level||1);
       ctx.restore();
 
       // 绘制射程范围
@@ -14427,7 +14571,7 @@ function renderSelectedCell() {
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      ctx.arc(x + gameData.cellSize / 2, y + gameData.cellSize / 2, towerData.range * gameData.cellSize, 0, Math.PI * 2);
+      ctx.arc(x + gameData.cellSize / 2, y + gameData.cellSize / 2, previewRange(towerData) * gameData.cellSize, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     } else {
@@ -14552,6 +14696,26 @@ function sessionNotice(message) {
 // 保留共享引用，例如子弹目标、穿刺命中集合、当前 Boss 与多条路线。
 function encodeSession(root) {
   const ids = new Map(), nodes = [];
+  // 大批怪物共享字段名和大量相同初始值，按字段顺序只保存与模板不同的项。
+  const compact=root.state?.monsters?.length>=400 || root.state?.totalMonstersInWave>=1000;
+  const layouts=[],shapes=new Map();
+  function pack(obj) {
+    const keys=Object.keys(obj).filter(k=>obj[k]!==undefined);
+    const signature=keys.join('\u0000');
+    let layout=shapes.get(signature);
+    if(layout===undefined){
+      layout=layouts.length;
+      shapes.set(signature,layout);
+      const sample=keys.map(k=>typeof obj[k]==='object'?null:obj[k]);
+      layouts.push([keys,sample]);
+    }
+    const sample=layouts[layout][1],row=[layout];
+    for(let i=0;i<keys.length;i++) {
+      const value=obj[keys[i]];
+      if(value!==sample[i])row.push(i,ref(value));
+    }
+    return ['row',row];
+  }
   function ref(obj) {
     if (obj === null || typeof obj !== 'object') return obj;
     if (ids.has(obj)) return [ids.get(obj)];
@@ -14560,22 +14724,33 @@ function encodeSession(root) {
     nodes.push(null);
     nodes[index] = obj instanceof Set ? ['set',Array.from(obj,ref)] :
       Array.isArray(obj) ? ['list',obj.map(ref)] :
+      compact && Object.hasOwn(obj,'spawnWave') && Object.hasOwn(obj,'health') ? pack(obj) :
       ['object',Object.entries(obj).filter(([,v])=>v !== undefined).map(([k,v])=>[k,ref(v)])];
     return [index];
   }
   ref(root);
-  return JSON.stringify(nodes);
+  return JSON.stringify(compact?{layouts,nodes}:nodes);
 }
 
 function decodeSession(text) {
-  const nodes = JSON.parse(text);
+  const data=JSON.parse(text);
+  const nodes=Array.isArray(data)?data:data.nodes;
+  const layouts=data.layouts;
   const values = nodes.map(([kind])=>kind==='list'?[]:kind==='set'?new Set():{});
   const read = v=>Array.isArray(v)?values[v[0]]:v;
   nodes.forEach(([kind,data],i)=>{
     const value = values[i];
     if (kind==='set') for (const v of data) value.add(read(v));
     else if (kind==='list') for (const v of data) value.push(read(v));
-    else for (const [k,v] of data) if (k !== '__proto__') value[k] = read(v);
+    else if(kind==='row'){
+      const [keys,sample]=layouts[data[0]];
+      let cursor=1;
+      for(let n=0;n<keys.length;n++){
+        let entry=sample[n];
+        if(data[cursor]===n){entry=data[cursor+1];cursor+=2}
+        if(keys[n]!=='__proto__')value[keys[n]]=read(entry);
+      }
+    } else for (const [k,v] of data) if (k !== '__proto__') value[k] = read(v);
   });
   return values[0];
 }
@@ -14587,7 +14762,7 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
-if (!isMobileVersion) savedFields.push('desktopRules','rogue');
+if (!isMobileVersion) savedFields.push('desktopRules','rogue','gifts','vouchers');
 function showResume(wave) {
   const button = document.getElementById('resume-game');
   button.classList.toggle('hidden', !wave);
@@ -14646,6 +14821,7 @@ function resumeSession() {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
     if (!isMobileVersion) {
+      state.gifts??=[];state.vouchers??=[];
       state.playerSkillCooldowns={};
       for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
       if (!state.desktopRules) {

@@ -42,11 +42,41 @@ let remainingHitVisuals = 32;
 
 // 更新游戏
 let batchingFrame=false,infoDirty=false,skillsDirty=false,awardsDirty=false;
+// 只回收纯画面反馈。技能结算、飞行中的炮弹和状态计时始终保留。
+const beamKeys=new Set();
+function trimCombatVisuals() {
+  const g=gameData,fx=g.effects;
+  const busy=g.gameSpeed>=8 || g.monsters.length>=400;
+  const hitLimit=busy?72:200, beamLimit=busy?64:140;
+  if(fx.length>hitLimit) {
+    beamKeys.clear();
+    let hits=0,beams=0,signals=0,write=fx.length;
+    for(let i=fx.length-1;i>=0;i--){
+      const e=fx[i],type=e.type;
+      if(type==='laser') {
+        const key=((e.startGridY*18+e.startGridX)*256+e.endGridY*18+e.endGridX)*2+(e.towerType==='prism'?1:0);
+        if(beams>=beamLimit || beamKeys.has(key))continue;
+        beamKeys.add(key);beams++;
+      } else if(type==='ghost'||type==='teleport') {
+        if(++signals>(busy?36:96))continue;
+      } else if(type==='hit'||type.endsWith('_hit')||type==='burn'||type==='smoke'||
+                type==='crit_shockwave'||type==='death_flash'||type==='death_explosion'||type==='freeze'||type==='stun') {
+        if(++hits>hitLimit)continue;
+      }
+      fx[--write]=e;
+    }
+    if(write){fx.copyWithin(0,write);fx.length-=write}
+  }
+  if(g.floatingTexts.length>96)g.floatingTexts.splice(0,g.floatingTexts.length-96);
+  if(g.explosions.length>96)g.explosions.splice(0,g.explosions.length-96);
+}
 function updateGame() {
+  remainingHitVisuals=gameData.gameSpeed>=8?12:32;
   batchingFrame=true;
   try { advanceFrame(); }
   finally {
     batchingFrame=false;
+    trimCombatVisuals();
     if(infoDirty){infoDirty=false;updateGameInfo()}
     if(skillsDirty){skillsDirty=false;updateSkillSelection()}
     if(awardsDirty){awardsDirty=false;checkAchievements()}
@@ -73,14 +103,14 @@ function updateStep() {
 
   checkCoreAlert();
   advanceActions(gameData.deltaTime * 1000);
-  remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
+  if(!batchingFrame)remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
   gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
 
   gameData.skillClock += 1000 * (!isMobileVersion || gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime);
   recoverPoints(gameData.effectiveDeltaTime);
   advanceEndlessSpawns(gameData.effectiveDeltaTime);
   gameData.lastSpatialUpdate += gameData.effectiveDeltaTime;
-  if (gameData.lastSpatialUpdate >= gameData.spatialUpdateInterval) {
+  if (isMobileVersion && gameData.lastSpatialUpdate >= gameData.spatialUpdateInterval) {
     updateSpatialGrid();
     gameData.lastSpatialUpdate = 0;
   }
@@ -489,10 +519,11 @@ function validLayer(type,m) {
 function nearbyHits(type,center,radius,count,primary) {
   if (isMobileVersion) return gameData.monsters;
   const hits=[];
+  const radius2=radius*radius;
   for (const m of gameData.monsters) {
     if (m.health<=0 || !validLayer(type,m)) continue;
     const d=(m.position.x-center.x)**2+(m.position.y-center.y)**2;
-    if (d>radius*radius) continue;
+    if (d>radius2) continue;
     const score=m===primary?-1:d;
     if (hits.length===count && hits[count-1].score<=score) continue;
     let i=hits.length;
@@ -526,7 +557,9 @@ function findTarget(tower, range = attackRange(tower)) {
   const limit = range * range;
   let best = null, bestScore = Infinity, bestDistance = Infinity;
   // 使用当前帧存活列表，避免空间索引刷新前锁定已被移除的目标。
-  for (const m of gameData.monsters) {
+  const targets=gameData.monsters;
+  for(let i=0;i<targets.length;i++) {
+    const m=targets[i];
     if (!canAimAt(tower,m)) continue;
     const dx=m.position.x-tower.position.x, dy=m.position.y-tower.position.y;
     const distance=dx*dx+dy*dy;
@@ -738,8 +771,10 @@ function createLaserEffect(tower, target) {
 
   let extraHits=0;
   // 检查路径上的其他怪物
-  gameData.monsters.forEach(monster => {
-    if (monster === target || !isMobileVersion && (!canAimAt(tower,monster) || extraHits>=2)) return;
+  const maxRange=attackRange(tower);
+  for(const monster of gameData.monsters) {
+    if(!isMobileVersion && extraHits>=2)break;
+    if (monster === target || !isMobileVersion && !canAimAt(tower,monster)) continue;
 
     // 计算怪物到激光起点的向量
     const mx = monster.position.x - tower.position.x;
@@ -749,13 +784,13 @@ function createLaserEffect(tower, target) {
     const dot = mx * direction.x + my * direction.y;
 
     // 如果点积小于0，怪物在反方向
-    if (dot < 0) return;
+    if (dot < 0) continue;
 
     // 计算投影长度
     const projectionLength = dot;
 
     // 如果投影长度大于激光长度，怪物在激光范围外
-    if (projectionLength > attackRange(tower)) return;
+    if (projectionLength > maxRange) continue;
 
     // 计算怪物到激光线的距离
     const cross = mx * direction.y - my * direction.x;
@@ -774,7 +809,7 @@ function createLaserEffect(tower, target) {
       }
       gameData.gameStats.towerDamage[tower.type] += damage;
     }
-  });
+  }
 }
 
 // 创建光棱塔反射激光效果
@@ -834,10 +869,10 @@ function createPrismLaserEffect(tower, firstTarget) {
 function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
   let closestTarget = null;
   let closestDistance = Infinity;
-
-  gameData.monsters.forEach(monster => {
+  const range=attackRange(tower);
+  for (const monster of gameData.monsters) {
     // 排除已反射的目标
-    if (reflectedTargets.includes(monster) || !isMobileVersion && !canAimAt(tower,monster)) return;
+    if (reflectedTargets.includes(monster) || !isMobileVersion && !canAimAt(tower,monster)) continue;
 
     // 计算距离
     const dx = monster.position.x - currentTarget.position.x;
@@ -849,11 +884,12 @@ function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
     const towerDy = monster.position.y - tower.position.y;
     const towerDistance = Math.sqrt(towerDx * towerDx + towerDy * towerDy);
 
-    if ((isMobileVersion || distance<=2) && towerDistance <= attackRange(tower) && distance < closestDistance) {
+    if ((isMobileVersion || distance<=2) && towerDistance <= range && distance < closestDistance) {
       closestDistance = distance;
       closestTarget = monster;
+      if(distance===0)break;
     }
-  });
+  }
 
   return closestTarget;
 }
@@ -1140,9 +1176,13 @@ function updateProjectiles() {
           const dy = monster.position.y - projectile.position.y;
           const along = Math.max(0, Math.min(step, dx*x + dy*y));
           if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
-          hits.push({monster, along: dx*x + dy*y});
+          const rank=dx*x+dy*y, cap=projectile.penetration-projectile.hitTargets.size;
+          if(hits.length===cap && hits[cap-1].along<=rank)continue;
+          let j=hits.length;
+          while(j && hits[j-1].along>rank)j--;
+          hits.splice(j,0,{monster,along:rank});
+          if(hits.length>cap)hits.pop();
         }
-        hits.sort((a,b) => a.along - b.along);
         for (const {monster} of hits) {
           if (projectile.hitTargets.size >= projectile.penetration) break;
           projectile.hitTargets.add(monster);
@@ -1535,7 +1575,12 @@ function findClosestMonster(x, y, radius, type) {
 }
 
 // 更新怪物
+// 同一逻辑步内的医疗兵共用受伤名单。持续伤害和离场同步改动该名单。
+let woundedThisStep=null;
 function updateMonsters() {
+  try { advanceMonsters(); } finally { woundedThisStep=null; }
+}
+function advanceMonsters() {
   const abilityTime = gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime;
   // 预缓存盾牌怪物列表，提高后续查询性能
   gameData.shieldMonsters.length = 0;
@@ -1760,6 +1805,7 @@ function updateMonsters() {
         }
 
         // 移除怪物
+        woundedThisStep?.delete(monster);
         gameData.monsters.splice(i, 1);
         continue;
       }
@@ -1767,14 +1813,15 @@ function updateMonsters() {
       // 医疗兵治疗
       monster.healerTimer -= gameData.effectiveDeltaTime;
       if (monster.healerTimer <= 0) {
-        // 只治疗附近仍存活的怪物
-        gameData.monsters.forEach(m => {
-          if (m.health > 0 && m.health < m.maxHealth &&
-              Math.hypot(m.position.x-monster.position.x,m.position.y-monster.position.y) <= 2) {
-            const heal = gameData.endlessMode.active ? Math.max(8, Math.round(m.maxHealth * 0.004)) : 8;
-            m.health = Math.min(m.maxHealth, m.health + heal);
-          }
-        });
+        if(!woundedThisStep)woundedThisStep=new Set(gameData.monsters.filter(m=>m.health>0&&m.health<m.maxHealth));
+        for(const m of woundedThisStep) {
+          if(m.health<=0 || m.health>=m.maxHealth){woundedThisStep.delete(m);continue}
+          const dx=m.position.x-monster.position.x,dy=m.position.y-monster.position.y;
+          if(dx*dx+dy*dy>4)continue;
+          const heal=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
+          m.health=Math.min(m.maxHealth,m.health+heal);
+          if(m.health===m.maxHealth)woundedThisStep.delete(m);
+        }
 
         monster.healerTimer = 1; // 每秒治疗一次
       }
@@ -2219,7 +2266,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   }
 
   // 创建受击效果
-  if (!showHit) return;
+  if (!showHit || towerType) return;
   const x = gameData.gridOffset.x + monster.position.x * gameData.cellSize + gameData.cellSize / 2;
   const y = gameData.gridOffset.y + monster.position.y * gameData.cellSize + gameData.cellSize / 2;
 
@@ -2240,6 +2287,7 @@ function resolveBreach(index, endPoint) {
   if(monster.type==='breaker')gameData.coreShield=Math.max(0,gameData.coreShield-25);
   progress().damaged[monster.spawnWave??gameData.currentWave]=true;
   damageCore(monster.type==='boss' ? BOSS_CORE_DAMAGE : monster.coreDamage, endPoint);
+  woundedThisStep?.delete(monster);
   gameData.monsters.splice(index,1);
   refreshBossAfterRemoval(monster);
 }

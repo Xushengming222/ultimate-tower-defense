@@ -688,10 +688,15 @@ function changeGameState(state) {
           const id = card.dataset.map;
           const map = mapConfigs[id];
           card.style.setProperty('--route', map.color);
-          if (card.querySelector('canvas')) return;
+          const oldPreview=card.querySelector('canvas');
+          if (oldPreview) {
+            if (!isMobileVersion) drawPreview(oldPreview,id==='random'?oldPreview.previewMap:map);
+            return;
+          }
           const canvas = document.createElement('canvas');
           card.querySelector('i').replaceWith(canvas);
-          drawPreview(canvas, id === 'random' ? generateRandomMap(50) : map);
+          canvas.previewMap=id==='random'?generateRandomMap(50):map;
+          drawPreview(canvas,canvas.previewMap);
         });
         break;
       case 'difficulty':
@@ -1774,7 +1779,18 @@ function renderSkinSelection() {
       });
     }
 
-    if (!isMobileVersion) skinOption.prepend(unitArt.icon('tower','energy',1,skin.id));
+    if (!isMobileVersion) {
+      const sample=document.createElement('canvas');
+      sample.width=336;sample.height=112;
+      sample.style.cssText='display:block;width:100%;max-width:168px;margin:0 auto 6px';
+      sample.title='入口 · 能量炮 · 核心';
+      sample.setAttribute('aria-label',skin.name+'入口、能量炮与核心');
+      const pen=sample.getContext('2d');
+      markerArt(pen,skin.id,false,56,56,104);
+      unitArt.drawTower(pen,'energy',168,56,94,-Math.PI/6,0,1,skin.id);
+      markerArt(pen,skin.id,true,280,56,104);
+      skinOption.prepend(sample);
+    }
     skinSelection.appendChild(skinOption);
   });
 

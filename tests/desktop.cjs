@@ -50,6 +50,19 @@ const assert=require('node:assert/strict');
             }
           }
         }
+        const markers=new Set();
+        for(const skin of Object.keys(skins.availableSkins)){
+          const sample=(core,time=0,hp=1,shield=false)=>{
+            art.clearRect(0,0,64,64);
+            markerArt(art,skin,core,32,32,56,time,hp,shield);
+            return tile.toDataURL();
+          };
+          const portal=sample(false), core=sample(true);
+          check(portal!==sample(false,300),'portal motion '+skin);
+          check(core!==sample(true,0,.2) && core!==sample(true,0,1,true),'core state '+skin);
+          markers.add(portal);markers.add(core);
+        }
+        check(markers.size===24,'unique portals and cores');
         const bodies=new Set(),trails=new Set();
         for(const [skin,meta] of Object.entries(skins.availableSkins)) {
           skins.currentSkin=skin;

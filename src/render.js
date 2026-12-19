@@ -81,7 +81,126 @@ function getRouteGeometry(map) {
   return geometry;
 }
 
-// 选图缩略图与战场使用同一条线路，青色为入口，红色为核心。
+// 按皮肤缓存静态外框、虫洞涡旋和晶体。多条路线共用贴图。
+const markerArt = (() => {
+  const themes = {
+    default:   ['#33ffce','#1681ec','#ff7961','#ffcf80',3],
+    gold:      ['#fff579','#f7900e','#ffae19','#fff690',4],
+    neon:      ['#1fffff','#f52ada','#ff48dc','#80ffff',3],
+    crystal:   ['#b5ffff','#5d93ff','#71baff','#ecffff',3],
+    shadow:    ['#bf82ff','#4c22be','#963fff','#ff8bd5',2],
+    rainbow:   ['#66ffef','#ff5bc4','#ff5b85','#ffe672',6],
+    cyber:     ['#9aff59','#04bfa8','#36ee91','#cdff68',4],
+    dragon:    ['#ff5959','#c31452','#ff3241','#ffcb62',3],
+    phoenix:   ['#ffbe3b','#ff4614','#ff6d10','#fffa87',5],
+    galaxy:    ['#bd83ff','#5064fc','#9857ff','#ffd6ff',2],
+    mech:      ['#92c9ff','#4173a4','#ffc345','#fff7c4',4],
+    elemental: ['#35ffdf','#ff782e','#ff813b','#4bffec',2]
+  };
+  const spectrum=['#ff546c','#ffc543','#a6ff6c','#45f5ff','#718aff','#ed75ff'];
+  const cache=new Map();
+  function get(skin) {
+    if(cache.has(skin))return cache.get(skin);
+    const [a,b,gem,light,n]=themes[skin] || themes.default;
+    function layer(draw) {
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=160;
+      const c=canvas.getContext('2d');
+      c.setTransform(2,0,0,2,80,80);
+      c.lineCap=c.lineJoin='round';
+      const shape=(d,fill,stroke,w=1.5)=>{
+        const path=new Path2D(d);
+        if(fill){c.fillStyle=fill;c.fill(path)}
+        if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke(path)}
+      };
+      const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()};
+      draw(c,shape,dot);
+      canvas.addEventListener('contextlost',()=>cache.delete(skin));
+      return canvas;
+    }
+    const rim=layer((c,path,dot)=>{
+      dot(0,0,28,'#050a20');
+      const count=skin==='mech'?8:skin==='rainbow'?6:skin==='crystal'?6:4;
+      for(let i=0;i<count;i++){
+        const col=skin==='rainbow'?spectrum[i]:skin==='elemental'&&i%2?b:a;
+        switch(skin) {
+          case 'gold':path('M-13 -24L-15 -33L-6 -29L0 -37L6 -29L15 -33L13 -24Z','#f6ad28','#fff7ab');break;
+          case 'neon':path('M-20 -23L-14 -30H14L20 -23',null,i%2?a:b,4);break;
+          case 'crystal':path('M-9 -26L0 -38L9 -26L0 -23Z','#6b9cfa',a);path('M0 -37L7 -26L0 -25Z','white');break;
+          case 'shadow':path('M-24 -13Q-19 -39 18 -32L3 -26L17 -23Q-4 -28 -24 -13Z','#501285',a);break;
+          case 'rainbow':path('M-13 -25Q0 -32 13 -25',null,col,5);break;
+          case 'cyber':path('M-21 -22L-11 -30H9V-35H18',null,a,3);dot(18,-35,3,'white');break;
+          case 'dragon':path('M-21 -15L-25 -32L-14 -26L-8 -37L10 -26L5 -23Z','#e72a3e','#ffb057');break;
+          case 'phoenix':path('M-22 -15Q-10 -38 19 -33L5 -29L24 -26L7 -23Q-11 -26 -22 -15Z','#ff7619','#ffe874');break;
+          case 'galaxy':dot(-14,-26,4,a);path('M-20 -23L-8 -29M-4 -29Q9 -30 18 -23',null,'#ffe8ff',2);break;
+          case 'mech':path('M-8 -25V-32H8V-25Z','#526a87','#b6e1ff');dot(0,-29,2,'#ffcc70');break;
+          case 'elemental':path('M-21 -18Q-3 -42 22 -25Q4 -28 -3 -23Z',col);break;
+          default:path('M-17 -22L-9 -28H9L17 -22',null,a,3);dot(0,-30,2,'white');
+        }
+        c.rotate(2*Math.PI/count);
+      }
+    });
+    const vortex=layer((c,path,dot)=>{
+      const fog=c.createRadialGradient(0,0,7,0,0,26);
+      fog.addColorStop(0,a);fog.addColorStop(.38,b+'ae');fog.addColorStop(1,'#030619');
+      dot(0,0,26,fog);
+      for(let i=0;i<n;i++){
+        const col=skin==='rainbow'?spectrum[i]:i%2&&['elemental','neon'].includes(skin)?b:a;
+        path(n>3?'M-25 -3C-18 -30 17 -26 14 -5Q11 11 -5 9C23 3 5 -32 -25 -3Z':
+          'M-25 -3C-18 -30 17 -26 14 -5Q11 11 -5 9C25 2 2 -29 -25 -3Z',col);
+        path('M-14 -15Q7 -24 12 -8',null,'#ffffffbf',1.5);
+        dot(-20,6,1.6,col);
+        c.rotate(2*Math.PI/n);
+      }
+      dot(0,0,10,'#dbffff');dot(0,0,8.4,'#030316');
+    });
+    const jewel=layer((c,path,dot)=>{
+      const glow=c.createRadialGradient(0,0,6,0,0,24);
+      glow.addColorStop(0,gem+'d0');glow.addColorStop(1,gem+'00');dot(0,0,24,glow);
+      switch(skin) {
+        case 'gold':path('M-18 -9L-9 -3L0 -17L9 -3L18 -9L13 10H-13Z',gem,light,2);path('M-11 14H11',null,light,3);break;
+        case 'neon':path('M0 -19L17 11H-17ZM0 17L-10 -6H10Z',null,gem,3);path('M0 -12L11 7H-11Z',null,light,2);break;
+        case 'crystal':path('M-18 -6L-10 -14H10L18 -6L0 16Z',gem,light);path('M-17 -6H17M-9 -13L0 15L9 -13',null,light,2);break;
+        case 'shadow':path('M-19 0Q0 -21 19 0Q0 21 -19 0Z',gem,light);path('M0 -13L5 0L0 13L-5 0Z','#170529',light);return;
+        case 'rainbow':for(const col of spectrum){path('M0 0L-9 -15H9Z',col);c.rotate(Math.PI/3)}break;
+        case 'cyber':path('M-12 -14H12V14H-12Z','#063431',gem,3);path('M-6 -18V-12M6 -18V-12M-6 18V12M6 18V12M-18 0H18',null,light,3);break;
+        case 'dragon':path('M-16 -16L0 -8L16 -16L13 5L0 18L-13 5Z',gem,light);path('M-12 -5L-3 0L-6 4ZM12 -5L3 0L6 4Z','#21061d');return;
+        case 'phoenix':path('M2 -20Q-17 -4 -13 8Q0 24 13 8Q18 0 10 -9L5 -3Z',gem,light);path('M0 -7Q-14 15 0 14Q11 11 0 -7',light);return;
+        case 'galaxy':dot(0,0,12,gem);path('M-20 8L20 -8',null,light,3);dot(-4,-5,3,'white');dot(12,-13,2,light);return;
+        case 'mech':path('M-16 0L-9 -14H9L16 0L9 14H-9Z','#495872','#cfecff',3);dot(0,0,9,gem);break;
+        case 'elemental':dot(0,0,16,gem);path('M0 -16A16 16 0 0 1 0 16C-24 16 24 -16 0 -16',light);dot(2,-8,3,light);dot(-2,8,3,gem);return;
+        default:path('M0 -19L15 -2L0 19L-15 -2Z',gem,light);path('M0 -19L-15 -2L0 0Z','white');path('M15 -2L0 19V0Z','#bf3247');return;
+      }
+      dot(0,0,4,'white');
+    });
+    const art={rim,vortex,jewel,gem};
+    cache.set(skin,art);return art;
+  }
+  function paint(c,skin,core,x,y,size,time=0,life=1,shield=false) {
+    const art=get(skin);
+    c.save();c.translate(x,y);c.scale(size/72,size/72);
+    c.drawImage(art.rim,-40,-40,80,80);
+    if(core){
+      const ring=(r,w,color,fraction)=>{
+        c.beginPath();c.lineWidth=w;c.strokeStyle=color;
+        c.arc(0,0,r,-Math.PI/2,Math.PI*(2*fraction-.5));c.stroke();
+      };
+      ring(24,4,'#482137',1);
+      ring(24,4,life<.3?'#ff3254':art.gem,life);
+      if(shield){c.setLineDash([10,5]);ring(29,3,'#69edff',1);c.setLineDash([])}
+      const scale=1+.055*Math.sin(time*(life < .3 ? .009 : .003));
+      c.scale(scale,scale);
+      c.drawImage(art.jewel,-40,-40,80,80);
+    } else {
+      c.rotate(time*.00155);
+      c.drawImage(art.vortex,-40,-40,80,80);
+    }
+    c.restore();
+  }
+  return paint;
+})();
+
+// 选图缩略图与战场共用路线和主题。
 function paintRoutes(c, map, cell, preview) {
   const w = 18 * cell, h = 12 * cell;
   c.save();
@@ -109,7 +228,12 @@ function paintRoutes(c, map, cell, preview) {
     c.stroke(arrows);
   }
   c.restore();
+  const portalTime=preview?0:performance.now();
   function marker(point) {
+    if (!isMobileVersion) {
+      markerArt(c,gameData.towerSkins.currentSkin,false,(point.x+.5)*cell,(point.y+.5)*cell,cell,portalTime);
+      return;
+    }
     const {x, y} = point;
     c.fillStyle = preview ? '#37f5ba' : '#128263';
     c.fillRect(x * cell, y * cell, cell, cell);
@@ -142,6 +266,11 @@ function renderPath() {
 // 以格子为单位绘制能量晶体。外环表示共享生命，蓝色护圈表示护盾。
 function drawCore(c, point, size, preview, time = 0) {
   const life = preview ? 1 : Math.max(0, Math.min(1, gameData.coreHealth / 100));
+  if (!isMobileVersion) {
+    markerArt(c,gameData.towerSkins.currentSkin,true,(point.x+.5)*size,(point.y+.5)*size,size,
+      preview?0:time,life,!preview && gameData.coreShield>0);
+    return;
+  }
   const pulse = preview ? 0 : Math.sin(time * (life < 0.3 ? 0.009 : 0.003));
   const color = life < 0.3 ? '#ff405c' : '#ff9475';
   c.save();

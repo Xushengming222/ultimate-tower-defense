@@ -140,7 +140,7 @@ function updateStep() {
     }
   });
 
-  if (gameData.isWaveActive && gameData.monsters.length === 0 && gameData.monstersSpawned >= gameData.totalMonstersInWave) {
+  if (gameData.coreHealth>0 && gameData.isWaveActive && gameData.monsters.length === 0 && gameData.monstersSpawned >= gameData.totalMonstersInWave) {
     gameData.isWaveActive = false;
     gameData.waveStartTime = Date.now(); // 开始5秒倒计时
 
@@ -202,58 +202,7 @@ function updateStep() {
   if (gameData.coreHealth <= 0) {
     gameData.isGameOver = true;
 
-    // 显示无尽模式统计
-    if (gameData.endlessMode.active) {
-      document.getElementById('endless-stats-summary').classList.remove('hidden');
-      document.getElementById('final-kills').textContent = gameData.endlessMode.totalKills;
-      document.getElementById('final-money').textContent = gameData.endlessMode.totalMoneyEarned;
-      document.getElementById('final-events').textContent = gameData.endlessMode.specialEvents.length;
-    } else {
-      document.getElementById('endless-stats-summary').classList.add('hidden');
-    }
-
     changeGameState('game-over');
-
-    // 启动倒计时
-    startGameOverCountdown();
-  }
-}
-
-// 游戏结束倒计时
-let gameOverCountdownTimer = null;
-let countdownCancelled = false;
-
-function startGameOverCountdown() {
-  let countdown = 3;
-  const countdownElement = document.getElementById('game-over-countdown');
-  countdownElement.textContent = countdown;
-  countdownCancelled = false;
-
-  gameOverCountdownTimer = setInterval(() => {
-    if (countdownCancelled) {
-      clearInterval(gameOverCountdownTimer);
-      return;
-    }
-
-    countdown--;
-    countdownElement.textContent = countdown;
-
-    if (countdown <= 0) {
-      clearInterval(gameOverCountdownTimer);
-      window.location.href = 'https://y.qq.com/n/ryqq_v2/mv/g0022q7z0um';
-    }
-  }, 1000);
-}
-
-function cancelRedirect() {
-  countdownCancelled = true;
-  if (gameOverCountdownTimer) {
-    clearInterval(gameOverCountdownTimer);
-    gameOverCountdownTimer = null;
-  }
-  const countdownElement = document.getElementById('game-over-countdown');
-  if (countdownElement) {
-    countdownElement.textContent = '已取消';
   }
 }
 
@@ -920,22 +869,6 @@ function createAAProjectile(tower, target) {
     target: { ...target.position },
     lock: target,
     speed: 15, // 格/秒，防空炮炮炮弹速度更快
-    tower: tower
-  };
-
-  gameData.projectiles.push(projectile);
-}
-
-// 创建核弹 projectile
-function createHowitzerProjectile(tower, target) {
-  recordShot(tower, target.position);
-  const projectile = {
-    type: 'howitzer',
-    towerType: 'howitzer',
-    damage: shotDamage(tower),
-    position: { ...tower.position },
-    target: { ...target.position },
-    speed: 3, // 格/秒
     tower: tower
   };
 
@@ -2300,7 +2233,9 @@ function updateEffects() {
         effect.lifetime -= gameData.deltaTime;
 
         if (effect.type === 'ultimate_wave') {
-          const ultimateDamage = 4000 * (1 + (gameData.playerSkills.find(s => s.id === 'ultimate')?.level - 1 || 0) * 0.2);
+          // 旧存档的分行特效只让第一行参与结算。
+          if (effect.y!==0) { gameData.effects.splice(i,1); break; }
+          const ultimateDamage = effect.damage ?? playerDamage(gameData.playerSkills.find(s=>s.id==='ultimate'));
           const progress = 1 - (effect.lifetime / effect.maxLifetime);
           const currentX = effect.x + (effect.targetX - effect.x) * progress;
 
@@ -2315,11 +2250,8 @@ function updateEffects() {
               continue;
             }
 
-            const dx = monster.position.x - currentX;
-            const dy = monster.position.y - effect.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-
-            if (distance < 1.5) {
+            // 检测上一帧至当前帧扫过的整条带，低帧率下也不会跳过目标。
+            if (monster.position.x >= (effect.previousX ?? effect.x)-.5 && monster.position.x <= currentX+.5) {
               monster.health -= ultimateDamage * vulnerability(monster);
               effect.damagedMonsters.push(monster);
               showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(ultimateDamage * vulnerability(monster))}`, '#DC2626', 1);
@@ -2334,6 +2266,7 @@ function updateEffects() {
                 gameData.monsters.splice(i, 1);
 
                 const money = awardKill(monster);
+                handleKillStreak();
                 updateGameInfo();
 
                 showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
@@ -2343,6 +2276,7 @@ function updateEffects() {
               }
             }
           }
+          effect.previousX=currentX;
         }
 
         if (effect.lifetime <= 0) {

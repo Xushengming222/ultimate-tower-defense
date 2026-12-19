@@ -289,7 +289,7 @@ const gameData = {
     { id: 'sniper', name: '狙击锁定', description: '所有狙击炮在10秒内暴击率提升至50%，射速提升100%', cooldown: 30, level: 1, upgradeCostBase: 1500 },
     { id: 'anti-air', name: '防空网络', description: '所有防空炮在10秒内射程提升50%，射速提高50%', cooldown: 25, level: 1, upgradeCostBase: 500 },
     { id: 'flame', name: '烈火焚天', description: '所有烈火炮在10秒内发射的子弹会造成范围灼烧伤害', cooldown: 30, level: 1, upgradeCostBase: 700 },
-    { id: 'howitzer', name: '核弹打击', description: '所有核弹发射井立即发射3枚核弹', cooldown: 60, level: 1, upgradeCostBase: 2500 },
+    { id: 'howitzer', name: '核弹打击', description: '立即刷新所有核弹发射井的发射冷却，需手动选择目标', cooldown: 60, level: 1, upgradeCostBase: 2500 },
     { id: 'repair', name: '紧急修复', description: '5秒内核心治疗和建筑维修量×4，核心每秒上限12点、本轮45点。充盾速度不变', cooldown: 40, level: 1, upgradeCostBase: 1000 },
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
     { id: 'magnetic', name: '磁力强化', description: '10秒内磁力炮减速提升至90%，牵引距离提升至1.6格', cooldown: 35, level: 1, upgradeCostBase: 900 },

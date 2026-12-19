@@ -155,6 +155,7 @@ function handleCanvasTouchStart(event) {
   // 检查是否在网格范围内
   if (gridX >= 0 && gridX < gameData.gridSize.width && gridY >= 0 && gridY < gameData.gridSize.height) {
     gameData.selectedCell = { x: gridX, y: gridY };
+    if (selectingTarget()) return;
 
     // 检查是否点击了已有的炮塔
     const clickedTower = gameData.towers.find(tower => tower.position.x === gridX && tower.position.y === gridY);
@@ -194,6 +195,13 @@ function handleCanvasTouchEnd(event) {
   if (gameData.gameState !== 'game' || gameData.isGameOver || gameData.isVictory) return;
 
   event.preventDefault();
+
+  // preventDefault 会阻止合成的 click，选点技能与核弹在松手时复用鼠标逻辑。
+  if (selectingTarget()) {
+    if (event.changedTouches[0]) handleCanvasClick(event.changedTouches[0]);
+    gameData.selectedCell=null;
+    return;
+  }
 
   // 如果有选中的炮塔且选中的格子有效，尝试放置炮塔
   if (gameData.selectedTower && gameData.selectedCell) {

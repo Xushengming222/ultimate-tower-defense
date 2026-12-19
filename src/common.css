@@ -1445,62 +1445,6 @@ canvas {
   color: #10B981;
 }
 
-.game-over-screen h2, .victory-screen h2 {
-  font-size: 3rem;
-  margin-bottom: 1rem;
-  text-shadow: 0 0 10px rgba(239, 68, 68, 0.8);
-}
-
-.game-over-screen p, .victory-screen p {
-  font-size: 1.2rem;
-  margin-bottom: 2rem;
-}
-
-.restart-button {
-  padding: 1rem 2rem;
-  font-size: 1.2rem;
-  font-weight: bold;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  background-color: #3B82F6;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
-}
-
-.restart-button:hover {
-  background-color: #2563EB;
-}
-
-.game-over-buttons {
-  display: flex;
-  gap: 1rem;
-  justify-content: center;
-  align-items: center;
-  margin-top: 1rem;
-}
-
-.cancel-button {
-  padding: 1rem 2rem;
-  font-size: 1.2rem;
-  font-weight: bold;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  background-color: #6B7280;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
-}
-
-.cancel-button:hover {
-  background-color: #4B5563;
-}
-
-.countdown-text {
-  font-size: 1.1rem;
-  color: #F59E0B;
-  margin: 1rem 0;
-  animation: pulse 1s ease-in-out infinite;
-}
-
 @keyframes pulse {
   0%, 100% {
     opacity: 1;
@@ -1935,10 +1879,6 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 .ability header i {color:var(--accent);font-size:18px;text-align:center;width:23px}
 #game-screen .ability .unit-icon {position:static;float:none;margin:0;width:28px;height:28px;flex:none}
 #game-screen .ability p {font:500 12px/1.4 system-ui;color:#b2c6de;margin:0}
-#game-screen .ability :is(.skill-tooltip,.player-skill-tooltip) {
-  display:block;position:static;flex:1;font:13px/1.6 system-ui;color:#d5e1f2;
-  padding:0;white-space:normal;background:none;visibility:visible;opacity:1;
-}
 .ability footer {justify-content:space-between;border-top:1px solid #ffffff16;padding-top:6px}
 #game-screen .ability .skill-upgrade-cost {color:#f9d68c !important}
 #game-screen .ability button {
@@ -2138,4 +2078,52 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
   #point-panel { grid-template-columns:1fr auto; padding:7px; gap:5px }
   #point-panel progress { grid-area:2/1/3/3; height:6px }
   #upgrade-regen { font-size:12px; padding:7px 4px }
+}
+body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #player-skills:not(.hidden),.mobile-panel:not(.hidden)) #pause-tools { display:none !important }
+#ability-tip {
+  position:fixed; z-index:210000; width:min(244px,92vw); box-sizing:border-box;
+  pointer-events:none; color:#e3efff; background:#101e34; padding:11px 14px;
+  border:1px solid #547799; border-radius:10px; box-shadow:0 5px 24px #02081699;
+  font:500 14px/1.65 system-ui;
+}
+#ability-tip small {display:block;color:#74e3d5;margin-top:5px;font-size:12px}
+#game-screen .ability header {cursor:help}
+#game-screen .ability {gap:5px;padding:10px}
+@media (hover:none) {
+  #game-screen .ability h3::after {content:' ⓘ';color:var(--accent);font-size:11px}
+}
+#victory-screen,#game-over-screen {
+  --signal:#62e8cb; --halo:#133e48;
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  padding:16px; box-sizing:border-box; overflow:auto; justify-content:flex-start;
+  background:radial-gradient(ellipse at 50% 26%,var(--halo),#080f1e 72%);
+}
+#game-over-screen {--signal:#ff937a; --halo:#462636}
+.report-card {
+  margin:auto; width:min(100%,510px); box-sizing:border-box; border-radius:22px;
+  background:#101c30; border:1px solid #34465e; box-shadow:0 25px 80px #03081599;
+  padding:clamp(16px,3vw,28px); font:500 14px/1.5 system-ui; color:#b7c9df;
+}
+.report-card header,.report-wave,.report-card footer {display:flex;align-items:center;justify-content:space-between}
+.report-card header {font-size:13px;font-weight:700;letter-spacing:.12em}
+.report-card time {letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.report-hero {
+  text-align:center; padding:4px 0 20px;
+  background:radial-gradient(ellipse closest-side,var(--halo),transparent);
+}
+.report-hero svg {margin:auto;display:block;width:clamp(78px,14vh,130px);color:var(--signal);filter:drop-shadow(0 0 14px var(--halo))}
+.report-card .report-hero h2 {font:900 clamp(28px,5vh,38px)/1.4 system-ui;letter-spacing:.09em;color:#fff;margin:0 0 4px}
+.report-wave {padding:12px 18px;background:#091427;border:1px solid #283a55;border-radius:14px}
+.report-wave strong {display:block;color:var(--signal);font-size:clamp(21px,4vw,29px)}
+.report-wave canvas {width:38%;max-width:132px;height:auto}
+.report-card dl {display:grid;grid-template-columns:1fr 1fr;gap:0 22px;margin:8px 0 20px}
+.report-card dl div {display:flex;align-items:center;justify-content:space-between;gap:5px;padding:12px 0;border-bottom:1px solid #283950}
+.report-card dd {margin:0;color:#f0f6ff;font-size:18px;font-weight:700}
+.report-card footer {gap:12px}
+.report-card button {flex:1;padding:12px 4px;font:bold 16px system-ui;background:var(--signal);color:#0a1524;border:0;border-radius:10px;cursor:pointer}
+.report-card button:hover {filter:brightness(1.12)}
+.report-card .report-home {color:#e3edfc;background:#263953}
+@media(max-width:440px) {
+  .report-card dl {gap:0 12px}
+  .report-card dl div {display:block;padding:8px 0}
 }

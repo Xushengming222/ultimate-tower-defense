@@ -47,9 +47,9 @@ function advanceActions(ms) {
     action.delay -= ms;
     if (action.delay > 0) return true;
     const {tower,monster,damage} = action;
-    if (tower && gameData.towers.includes(tower)) {
+    if (tower?.type==='rocket' && gameData.towers.includes(tower)) {
       const target = findTarget(tower) || findTarget(tower,Infinity);
-      if (target) (tower.type === 'rocket' ? createRocketProjectile : createHowitzerProjectile)(tower,target);
+      if (target) createRocketProjectile(tower,target);
     } else if (monster && monster.health > 0 && gameData.monsters.includes(monster)) {
       damageMonster(monster,damage,true);
       createLightBeamEffect(monster.position.x,monster.position.y);
@@ -194,8 +194,15 @@ function resumeSession() {
   }
 }
 
+function selectingTarget() {
+  const g=gameData;
+  return g.isHowitzerTargeting || g.isSkySkillActive || g.isWindSkillActive || g.isEarthSkillActive || g.isIceSkillActive;
+}
+function updatePauseVisibility() {
+  document.getElementById('pause-tools').hidden = !gameData.isPaused || selectingTarget();
+}
 function syncPauseTools() {
-  document.getElementById('pause-tools').hidden = !gameData.isPaused;
+  updatePauseVisibility();
   if (gameData.isPaused) pauseStarted = Date.now();
   else if (pauseStarted) {
     gameData.waveStartTime += Date.now()-pauseStarted;

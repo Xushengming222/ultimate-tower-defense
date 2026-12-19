@@ -1005,7 +1005,7 @@ function renderEffects() {
         renderPlayerCast(effect);
         break;
       case 'ultimate_wave':
-        // 保留原有碰撞采样，只绘制每道波前的第一行。
+        // 每道波纹独立绘制，命中由战斗逻辑统一结算。
         if (effect.y === 0) renderPlayerCast({...effect,kind:'ultimate'});
         break;
 

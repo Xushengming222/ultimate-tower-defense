@@ -589,28 +589,8 @@ ${gameControls}
     </div>
 
     <!-- 游戏结束界面 -->
-    <div class="game-over-screen hidden" id="game-over-screen">
-      <h2>游戏结束</h2>
-      <p>你坚持了 <span id="waves-survived">0</span> 波</p>
-      <p id="endless-stats-summary" class="hidden">
-        无尽模式统计:<br>
-        总击杀: <span id="final-kills">0</span><br>
-        总获得金钱: <span id="final-money">0</span><br>
-        触发事件: <span id="final-events">0</span>
-      </p>
-      <p class="countdown-text">将在 <span id="game-over-countdown">5</span> 秒后跳转</p>
-      <div class="game-over-buttons">
-        <div class="restart-button" id="restart-game">重新开始</div>
-        <div class="cancel-button" id="cancel-redirect">取消跳转</div>
-      </div>
-    </div>
-
-    <!-- 胜利界面 -->
-    <div class="victory-screen hidden" id="victory-screen">
-      <h2>恭喜通关!</h2>
-      <p>你成功击败了最终BOSS!</p>
-      <div class="restart-button" id="victory-restart">重新开始</div>
-    </div>
+    <div class="game-over-screen hidden" id="game-over-screen"></div>
+    <div class="victory-screen hidden" id="victory-screen"></div>
   </div>
 
 `);

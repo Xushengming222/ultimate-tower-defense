@@ -973,7 +973,7 @@ function renderSkillSelection() {
         dynamicDescription = `所有炮塔伤害提升${Math.round(100 + (effectMultiplier - 1) * 100)}%，持续10秒`;
         break;
       case 'sky':
-        dynamicDescription = `从天而降的陨石，对指定3x3区域造成${Math.round(1500 * effectMultiplier)}点伤害`;
+        dynamicDescription = `陨石对落点周围1.5格造成${Math.round(1500 * effectMultiplier)}点伤害`;
         break;
       case 'earth':
         dynamicDescription = `地震波，击退非Boss目标${6 + skill.level - 1}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
@@ -982,16 +982,16 @@ function renderSkillSelection() {
         dynamicDescription = `治疗核心${Math.round(40 * effectMultiplier)}点生命值，并为核心提供${Math.round(20 * effectMultiplier)}点临时护盾`;
         break;
       case 'wind':
-        dynamicDescription = `将所有怪物聚集到技能释放点，并造成${Math.round(400 * effectMultiplier)}点伤害`;
+        dynamicDescription = `牵引${5+skill.level}格内的怪物，并造成${Math.round(400 * effectMultiplier)}点伤害`;
         break;
       case 'ice':
-        dynamicDescription = `冻结所有怪物${Math.round(4 + (skill.level - 1) * 1)}秒，冻结期间怪物无法移动和攻击`;
+        dynamicDescription = `冻结${3+skill.level}格内的怪物${3+skill.level}秒，冻结期间怪物无法移动和攻击`;
         break;
       case 'life':
         dynamicDescription = `依次对${6 + (skill.level - 1) * 1}个怪物造成${Math.round(1000 * effectMultiplier)}点真实伤害（无视护甲）`;
         break;
       case 'ultimate':
-        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并治疗核心${Math.round(50 * effectMultiplier)}点（终极技能）`;
+        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并为核心增加${Math.round(50 * effectMultiplier)}点护盾（终极技能）`;
         break;
     }
 
@@ -1171,7 +1171,7 @@ function updateSkillUpgradeCostDisplay() {
         dynamicDescription = `所有炮塔伤害提升${Math.round(100 + (effectMultiplier - 1) * 100)}%，持续10秒`;
         break;
       case 'sky':
-        dynamicDescription = `从天而降的陨石，对指定3x3区域造成${Math.round(1500 * effectMultiplier)}点伤害`;
+        dynamicDescription = `陨石对落点周围1.5格造成${Math.round(1500 * effectMultiplier)}点伤害`;
         break;
       case 'earth':
         dynamicDescription = `地震波，击退非Boss目标${6 + skill.level - 1}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
@@ -1180,16 +1180,16 @@ function updateSkillUpgradeCostDisplay() {
         dynamicDescription = `治疗核心${Math.round(40 * effectMultiplier)}点生命值，并为核心提供${Math.round(20 * effectMultiplier)}点临时护盾`;
         break;
       case 'wind':
-        dynamicDescription = `将所有怪物聚集到技能释放点，并造成${Math.round(400 * effectMultiplier)}点伤害`;
+        dynamicDescription = `牵引${5+skill.level}格内的怪物，并造成${Math.round(400 * effectMultiplier)}点伤害`;
         break;
       case 'ice':
-        dynamicDescription = `冻结所有怪物${Math.round(4 + (skill.level - 1) * 1)}秒，冻结期间怪物无法移动和攻击`;
+        dynamicDescription = `冻结${3+skill.level}格内的怪物${3+skill.level}秒，冻结期间怪物无法移动和攻击`;
         break;
       case 'life':
         dynamicDescription = `依次对${6 + (skill.level - 1) * 1}个怪物造成${Math.round(1000 * effectMultiplier)}点真实伤害（无视护甲）`;
         break;
       case 'ultimate':
-        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并治疗核心${Math.round(50 * effectMultiplier)}点（终极技能）`;
+        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并为核心增加${Math.round(50 * effectMultiplier)}点护盾（终极技能）`;
         break;
     }
 
@@ -1925,8 +1925,6 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.stunDuration = 3;
-        tower.stunRangeMultiplier = 1.5;
       });
       break;
     case 'titan':
@@ -2145,7 +2143,6 @@ function startWave() {
   // 检查是否进入无尽模式
   if (gameData.waveSettings.endlessMode && gameData.currentWave > gameData.waveSettings.maxBaseWave && !gameData.endlessMode.active) {
     gameData.endlessMode.active = true;
-    gameData.coreShield = Math.min(100, gameData.coreShield);
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '无尽模式开启！', '#F59E0B', 3);
     // 显示无尽模式统计面板
     document.getElementById('endless-stats').classList.remove('hidden');
@@ -2274,8 +2271,7 @@ function triggerEndlessEvent() {
       }
 
       case 'shieldCore': {
-        const shield = Math.min(30, Math.max(0, 60 - gameData.coreShield));
-        gameData.coreShield += shield;
+        const shield = addCoreShield(30);
         showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: 核心+${shield}护盾！`, event.color, 3);
         break;
       }
@@ -2590,8 +2586,7 @@ function generateMonsters() {
         break;
       case 'monsterSlow': monster.speed *= 0.8; break;
       case 'monsterConfusion':
-        monster.isStunned = true;
-        monster.stunDuration = 2;
+        applyStun(monster,2);
         break;
     }
     monstersByType[monsterType].push(monster);
@@ -2842,7 +2837,7 @@ function executeSkySkill(gridX, gridY) {
   }
 
   // 创建陨石效果
-  createMeteorEffect(gridX, gridY);
+  playerCast('sky',gridX,gridY,1.5,.72);
 
   // 增加已选择数量
   gameData.skySkillSelections++;
@@ -2911,7 +2906,7 @@ function executeWindSkill(gridX, gridY) {
   }
 
   // 创建风效果
-  createWindEffect(gridX, gridY);
+  playerCast('wind',gridX,gridY,pullRange,.82);
 
   // 退出目标选择模式
   gameData.isWindSkillActive = false;
@@ -3046,7 +3041,7 @@ function executeEarthSkill(gridX, gridY) {
   }
 
   // 创建地震波效果
-  createEarthquakeWaveEffect(gridX, gridY, pushRange);
+  playerCast('earth',gridX,gridY,pushRange,.85);
 
   // 退出目标选择模式
   gameData.isEarthSkillActive = false;
@@ -3073,20 +3068,12 @@ function executeIceSkill(gridX, gridY) {
     // 只冻结一定范围内的怪物
     if (distance <= freezeRange) {
       monster.isFrozen = true;
-      monster.frozenTimer = freezeDuration;
-
-      // 给被冻住的怪物添加冻结特效
-      gameData.effects.push({
-        type: 'frozen_monster',
-        monsterIndex: i,
-        lifetime: freezeDuration,
-        maxLifetime: freezeDuration
-      });
+      monster.frozenDuration = Math.max(monster.frozenDuration || 0,freezeDuration);
     }
   }
 
   // 创建冰冻范围特效
-  createIceAreaEffect(gridX, gridY, freezeRange);
+  playerCast('ice',gridX,gridY,freezeRange,.85);
 
   // 退出目标选择模式
   gameData.isIceSkillActive = false;
@@ -3094,154 +3081,13 @@ function executeIceSkill(gridX, gridY) {
   showFloatingText(gridX, gridY, '冰之固结！', '#60A5FA', 2);
 }
 
-// 创建陨石效果
-function createMeteorEffect(x, y) {
-  for (let i = 0; i < 15; i++) {
-    const offsetX = (Math.random() - 0.5) * 3;
-    const offsetY = (Math.random() - 0.5) * 3;
-
-    gameData.effects.push({
-      type: 'meteor',
-      x: x + offsetX,
-      y: y + offsetY,
-      lifetime: 0.8,
-      maxLifetime: 0.8,
-      size: Math.random() * 0.4 + 0.2
-    });
-  }
+// 按真实时间播放，每次施法只记录位置与范围，无需为每个粒子建立对象。
+function playerCast(kind,x,y,radius,seconds) {
+  gameData.effects.push({type:'player_cast',kind,x,y,radius,lifetime:seconds,maxLifetime:seconds});
 }
 
-// 创建风效果
-function createWindEffect(x, y) {
-  for (let i = 0; i < 10; i++) {
-    const angle = (i / 10) * Math.PI * 2;
-    const distance = Math.random() * 1.5 + 0.5;
-
-    gameData.effects.push({
-      type: 'wind',
-      x: x + Math.cos(angle) * distance,
-      y: y + Math.sin(angle) * distance,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      angle: angle,
-      distance: distance
-    });
-  }
-}
-
-// 创建力之涌动特效
-function createForceEffect() {
-  for (let i = 0; i < 20; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'force',
-      x: x,
-      y: y,
-      lifetime: 0.8,
-      maxLifetime: 0.8,
-      size: Math.random() * 0.3 + 0.2
-    });
-  }
-}
-
-// 创建水之生灵特效
-function createWaterEffect() {
-  const cores = mapCores();
-  for (let i = 0; i < 15; i++) {
-    const {x: centerX, y: centerY} = cores[i % cores.length];
-    const angle = (i / 15) * Math.PI * 2;
-    const distance = Math.random() * 1.5 + 0.5;
-
-    gameData.effects.push({
-      type: 'water',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.7,
-      maxLifetime: 0.7,
-      angle: angle,
-      distance: distance
-    });
-  }
-}
-
-// 创建冰冻范围特效
-function createIceAreaEffect(centerX, centerY, range) {
-  // 创建冰冻范围的圆形特效
-  for (let i = 0; i < 30; i++) {
-    const angle = (i / 30) * Math.PI * 2;
-    const distance = range * (0.8 + Math.random() * 0.4);
-
-    gameData.effects.push({
-      type: 'ice_area',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.8,
-      maxLifetime: 0.8,
-      size: Math.random() * 0.3 + 0.2
-    });
-  }
-
-  // 创建中心冰晶
-  for (let i = 0; i < 15; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const distance = Math.random() * 2;
-
-    gameData.effects.push({
-      type: 'ice',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      size: Math.random() * 0.4 + 0.3
-    });
-  }
-}
-
-// 创建冰之固结特效
-function createIceEffect() {
-  for (let i = 0; i < 25; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'ice',
-      x: x,
-      y: y,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      size: Math.random() * 0.4 + 0.3
-    });
-  }
-}
-
-// 创建从天而降的光柱特效
-function createLightBeamEffect(x, y) {
-  gameData.effects.push({
-    type: 'light_beam',
-    x: x,
-    y: y,
-    lifetime: 0.5,
-    maxLifetime: 0.5
-  });
-}
-
-// 创建命之主宰特效
-function createLifeEffect() {
-  for (let i = 0; i < 12; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'life',
-      x: x,
-      y: y,
-      lifetime: 0.9,
-      maxLifetime: 0.9,
-      size: Math.random() * 0.5 + 0.3
-    });
-  }
+function createLightBeamEffect(x,y) {
+  playerCast('life',x,y,.65,.48);
 }
 
 // 创建终极信任特效
@@ -3552,9 +3398,9 @@ function showTowerInfo(tower) {
   towerInfoFireRate.textContent = Number(tower.fireRate.toFixed(3));
   if (tower.type === 'repair') {
     const rank = repairTeam().indexOf(tower);
-    const role = rank<0 ? '冻结中' : rank>2 ? '待命' : '治疗效率 ' + [100,50,25][rank] + '%';
+    const role = rank<0 ? '冻结中' : rank>2 ? '建筑维修' : '核心治疗效率 ' + [100,50,25][rank] + '%';
     const limit = tower.skillActive ? 45 : 30;
-    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点。' + tower.special;
+    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点 · 每次维修 ' + (40*repairAmount(tower.level)*(tower.repairMultiplier||1)) + ' 耐久。' + tower.special;
   } else if (tower.type === 'poison') {
     towerInfoSpecial.textContent = tower.special.replace('12点', poisonDose(tower)+'点');
   } else towerInfoSpecial.textContent = tower.special;
@@ -3813,8 +3659,8 @@ function updateMoneyDisplay() {
 }
 
 // 执行玩家技能效果
-function addSkillShield(amount) {
-  const gain = gameData.endlessMode.active ? Math.min(amount, Math.max(0, 100 - gameData.coreShield)) : amount;
+function addCoreShield(amount) {
+  const gain = Math.max(0,Math.min(amount, CORE_SHIELD_CAP - gameData.coreShield));
   gameData.coreShield += gain;
   return gain;
 }
@@ -3829,7 +3675,7 @@ function executePlayerSkill(skill) {
     case 'force':
       gameData.forceMultiplier = 1 + effectMultiplier;
       gameData.forceUntil = gameData.skillClock + 10000;
-      createForceEffect();
+      playerCast('force',0,0,1,.95);
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '力之涌现！伤害提升！', '#EF4444', 2);
       break;
 
@@ -3847,9 +3693,9 @@ function executePlayerSkill(skill) {
       const healAmount = 40 * effectMultiplier;
       const shieldAmount = 20 * effectMultiplier;
       gameData.coreHealth = Math.min(100, gameData.coreHealth + healAmount);
-      addSkillShield(shieldAmount);
+      addCoreShield(shieldAmount);
       updateGameInfo();
-      createWaterEffect();
+      for (const core of mapCores()) playerCast('water',core.x,core.y,1.35,1);
       showFloatingText(mapCores()[0].x, mapCores()[0].y, `+${Math.floor(healAmount)}`, '#10B981', 2);
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '水之生灵！', '#3B82F6', 2);
       break;
@@ -3879,7 +3725,6 @@ function executePlayerSkill(skill) {
         delay += 200; // 每个光柱之间间隔200ms
       }
 
-      createLifeEffect();
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '命之主宰！', '#A855F7', 2);
       break;
     }
@@ -3888,68 +3733,13 @@ function executePlayerSkill(skill) {
       const ultimateDamage = 4000 * effectMultiplier;
       const ultimateShield = 50 * effectMultiplier;
 
-      const gained = addSkillShield(ultimateShield);
+      const gained = addCoreShield(ultimateShield);
       updateGameInfo();
       createUltimateEffect();
       showFloatingText(mapCores()[0].x, mapCores()[0].y, `+${Math.floor(gained)}🛡️`, '#3B82F6', 2);
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '终极信任！', '#DC2626', 2);
       break;
     }
-  }
-}
-
-// 创建地震波效果
-function createEarthquakeWaveEffect(centerX, centerY, range) {
-  // 创建多个向外扩散的波纹
-  for (let wave = 0; wave < 3; wave++) {
-    for (let i = 0; i < 20; i++) {
-      const angle = (i / 20) * Math.PI * 2;
-      const distance = (wave + 1) * (range / 3);
-
-      gameData.effects.push({
-        type: 'earthquake_wave',
-        x: centerX,
-        y: centerY,
-        targetX: centerX + Math.cos(angle) * distance,
-        targetY: centerY + Math.sin(angle) * distance,
-        lifetime: 0.3 + wave * 0.2,
-        maxLifetime: 0.3 + wave * 0.2,
-        wave: wave,
-        angle: angle
-      });
-    }
-  }
-
-  // 创建中心震动效果
-  for (let i = 0; i < 15; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const distance = Math.random() * 1.5;
-
-    gameData.effects.push({
-      type: 'earthquake',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      size: Math.random() * 0.5 + 0.3
-    });
-  }
-}
-
-// 创建地震效果
-function createEarthquakeEffect() {
-  for (let i = 0; i < 20; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'earthquake',
-      x: x,
-      y: y,
-      lifetime: 0.5,
-      maxLifetime: 0.5,
-      size: Math.random() * 0.5 + 0.3
-    });
   }
 }
 

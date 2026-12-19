@@ -546,380 +546,159 @@ function renderMonsters() {
   ctx.restore();
 }
 
-// 绘制 projectile
-function renderProjectiles() {
-  const currentSkin = gameData.towerSkins.availableSkins[gameData.towerSkins.currentSkin];
-  const skinColors = currentSkin.colors;
-
-  gameData.projectiles.forEach(projectile => {
-    const x = gameData.gridOffset.x + projectile.position.x * gameData.cellSize + gameData.cellSize / 2;
-    const y = gameData.gridOffset.y + projectile.position.y * gameData.cellSize + gameData.cellSize / 2;
-
-    const towerColor = skinColors[projectile.towerType] || null;
-
-    // 尾迹长度不超过飞行距离，避免在刚出膛时穿过塔身。
-    if (projectile.tower && gameData.displaySettings.particleQuality !== 'low') {
-      const dx = projectile.position.x - projectile.tower.position.x;
-      const dy = projectile.position.y - projectile.tower.position.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > 0.12) {
-        const tail = Math.min(heavyGuns.has(projectile.towerType) ? 0.85 : 0.48, distance);
-        ctx.save();
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = projectile.type === 'rocket' ? 4 : 2;
-        ctx.strokeStyle = flashColors[projectile.towerType] || '#fff';
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - dx / distance * tail * gameData.cellSize, y - dy / distance * tail * gameData.cellSize);
-        ctx.stroke();
-        ctx.restore();
+// 弹体和尾焰分开缓存，飞行中只改变方向和尾焰长度。
+const ammoSprites = new Map();
+function ammoSprite(kind, paint) {
+  const key = kind + paint;
+  if (ammoSprites.has(key)) return ammoSprites.get(key);
+  const hostile = kind === 'hostile';
+  const nuke = kind === 'howitzer';
+  const missile = nuke || hostile || kind === 'rocket' || kind === 'anti-air';
+  const color = hostile ? '#ff3157' : kind==='anti-air' ? '#5ed7ff' : flashColors[kind] || '#9ffaff';
+  const shell = hostile ? '#ff3658' : paint || color;
+  function surface(w,h) {
+    const canvas=document.createElement('canvas');
+    canvas.width=w*2;canvas.height=h*2;
+    const c=canvas.getContext('2d');
+    c.scale(2,2);
+    c.translate(w/2,h/2);
+    c.lineJoin='round';
+    c.lineCap='round';
+    return c;
+  }
+  const c=surface(96,80);
+  const tau=2*Math.PI;
+  function poly(fill,points,border) {
+    c.beginPath(); c.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+    c.closePath();c.fillStyle=fill;c.fill();
+    if(border){c.lineWidth=2;c.strokeStyle=border;c.stroke()}
+  }
+  function disc(x,y,r,fill) {
+    c.beginPath(); c.arc(x,y,r,0,tau); c.fillStyle=fill;c.fill();
+  }
+  function ring(r,stroke,w,start=0,end=tau) {
+    c.beginPath();c.arc(0,0,r,start,end);c.lineWidth=w;c.strokeStyle=stroke;c.stroke();
+  }
+  const metal=c.createLinearGradient(0,-12,0,12);
+  for(const [p,col] of [[0,'#536685'],[.24,'#f8ffff'],[.48,'#bdd5eb'],[.62,'#62789a'],[1,'#212e46']])metal.addColorStop(p,col);
+  const glow=c.createRadialGradient(0,0,4,0,0,39);
+  glow.addColorStop(0,color+'cb');glow.addColorStop(1,color+'00');
+  disc(0,0,39,glow);
+  const dark='#0b142b';
+  if(missile) {
+    // 导弹的整流罩、翼面、分节弹舱和喷管。核弹增加辐射标志和双束带。
+    const h=nuke?14:hostile?12:9;
+    for(const side of [-1,1]) {
+      c.save();c.scale(1,side);
+      poly(shell,[-5,h-2,-23,h+10,-34,h+10,-28,h-1],dark);
+      poly('#ffffffb0',[-10,h,-26,h+7,-31,h+7,-28,h+5]);
+      c.restore();
+    }
+    poly(metal,[-34,-8,-22,-6,-22,6,-34,8],dark);
+    poly(hostile?'#49152c':metal,[-27,-h,14,-h,29,-h*.56,38,0,29,h*.56,14,h,-27,h],dark);
+    poly(shell,[13,-h,27,-h*.73,38,0,27,h*.73,13,h],dark);
+    poly('#ffffffc0',[15,-h+1,27,-h*.57,33,-1,15,-h*.35]);
+    c.fillStyle=dark;c.fillRect(-24,-h,6,2*h);c.fillRect(8,-h,4,h*2);
+    c.fillStyle=color;c.fillRect(-22,-h,2,2*h);
+    c.fillStyle='#fff';c.fillRect(-33,-6,3,12);
+    if(nuke) {
+      c.translate(-5,0);disc(0,0,11,'#ffdb3b');disc(0,0,3,dark);
+      for(let i=0;i<3;i++){ring(7,dark,4,0,.82);c.rotate(tau/3)}
+    } else if(hostile) {
+      poly('#fff3cd',[-13,-8,3,0,-13,8,-7,0]);
+      c.fillStyle='#ff577b';c.fillRect(-16,-h,22,3);
+    } else {
+      c.fillStyle=shell;c.fillRect(-14,-3,17,6);
+      c.fillStyle='#faffff';c.fillRect(-11,-2,10,2);
+    }
+  } else if (kind==='sniper') {
+    poly(metal,[-36,-5,17,-5,39,0,17,5,-36,5],dark);
+    poly(shell,[13,-5,17,-5,39,0,17,5,13,5]);
+    c.fillStyle='#fff';c.fillRect(-32,-3,44,2);
+    for(const x of [-35,-30,1]){c.fillStyle=color;c.fillRect(x,-7,3,14)}
+  } else if (kind==='pierce' || kind==='rapid') {
+    const w=kind==='pierce'?14:8;
+    poly(metal,[-29,-6,13,-6,36,0,13,6,-29,6],dark);
+    poly(shell,[-11,-w,37,0,-11,w,1,0],dark);
+    poly(color,[-10,-w,37,0,1,0]);
+    poly('#ffffff',[-23,-2,31,0,-23,2]);
+    for(const x of [-26,-18]){c.fillStyle=color;c.fillRect(x,-9,4,18)}
+  } else if(kind==='ice') {
+    for(const s of [-1,1]){
+      c.save();c.scale(1,s);
+      poly('#71dfff',[-31,13,-18,1,13,7,-23,19],'#dbffff');
+      c.restore();
+    }
+    poly(shell,[-24,0,-6,-17,34,0,-6,17],'#ceffff');
+    poly('#93eeff',[-6,-16,34,0,-13,0]);poly('#fff',[-16,0,-6,-8,29,0]);
+  } else if(kind==='titan') {
+    poly(metal,[-25,-16,9,-16,24,-7,24,7,9,16,-25,16],dark);
+    poly(shell,[8,-16,23,-9,29,0,23,9,8,16],dark);
+    for(const x of [-20,-8]){c.fillStyle=dark;c.fillRect(x,-17,8,34);c.fillStyle=color;c.fillRect(x+2,-15,4,30)}
+    poly('#fff3ba',[10,-12,21,-7,26,-1,10,-4]);
+  } else if(kind==='flame') {
+    poly('#ff6026',[-38,-14,-15,-10,-22,-21,11,-14,23,0,11,14,-32,19,-16,7,-39,0]);
+    disc(4,0,14,'#ffbe31');disc(8,0,9,'#fffbd7');
+  } else if(kind==='poison') {
+    disc(0,0,20,dark);disc(0,0,17,shell);disc(2,1,13,'#adff48');
+    for(const [x,y,r] of [[-4,-7,4],[7,2,3],[-23,12,5],[-30,-5,3],[16,-14,5]]) {
+      disc(x,y,r,'#b0ff6d');disc(x-1,y-1,r*.55,'#fff');
+    }
+  } else {
+    disc(0,0,17,shell);disc(0,0,11,color);disc(1,-2,7,'#fff');
+    if(kind==='electro'){
+      ring(19,dark,5);
+      for(let i=0;i<4;i++){
+        ring(21,color,4,0,.8);
+        poly('#fff7b5',[16,1,26,0,22,6,34,3,19,11,21,5]);c.rotate(tau/4);
       }
+    } else if(kind==='shockwave'){
+      for(const r of [22,30,38])ring(r,r===30?'#fff':color,3,-.93,.93);
+    } else if(kind==='storm'){
+      for(let i=0;i<3;i++){c.rotate(tau/3);ring(22,color,5,.18,1.75);ring(30,'#b6ffff',2,-.12,1.05)}
+    } else ring(20,'#e2fcff',2);
+  }
+  const f=surface(96,48);
+  const trail=f.createLinearGradient(-48,0,48,0);
+  trail.addColorStop(0,color+'00');trail.addColorStop(.72,color+'b0');trail.addColorStop(1,'#fffce5');
+  f.fillStyle=trail;f.beginPath();f.moveTo(48,-10);
+  f.bezierCurveTo(25,-18,4,-3,-48,0);f.bezierCurveTo(-6,4,27,17,48,10);f.fill();
+  f.fillStyle='#fffde4';f.beginPath();f.moveTo(48,-5);f.lineTo(3,0);f.lineTo(48,5);f.fill();
+  const sprite={body:c.canvas,trail:f.canvas,missile};
+  ammoSprites.set(key,sprite);
+  return sprite;
+}
+
+const ammoSizes = {howitzer:1.13,hostile:1,rocket:.91,'anti-air':.7,titan:.78,
+  pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
+
+function renderProjectiles() {
+  const {cellSize,gridOffset,towerSkins,gameSpeed,displaySettings}=gameData;
+  const colors=towerSkins.availableSkins[towerSkins.currentSkin].colors;
+  for (const p of gameData.projectiles) {
+    const kind=p.isBossRocket?'hostile':p.towerType || p.type;
+    const sprite=ammoSprite(kind,colors[kind]);
+    const dest=p.target?.position || p.target;
+    const dx=p.direction?.x ?? (dest ? dest.x-p.position.x : 1);
+    const dy=p.direction?.y ?? (dest ? dest.y-p.position.y : 0);
+    const scale=Math.max(25,cellSize)*(ammoSizes[kind] || .58)/80;
+    const origin=p.tower?.position;
+    const flown=origin?Math.hypot(p.position.x-origin.x,p.position.y-origin.y):1.5;
+    const phase=flown*12+gameData.skillClock*.026;
+    ctx.save();
+    ctx.translate(gridOffset.x+(p.position.x+.5)*cellSize,gridOffset.y+(p.position.y+.5)*cellSize);
+    ctx.rotate(Math.atan2(dy,dx));
+    ctx.scale(scale,scale);
+    const nozzle=sprite.missile?32:14;
+    const length=Math.min(flown*cellSize/scale-nozzle,sprite.missile?73+12*Math.sin(phase):55);
+    if(length>0 && (sprite.missile || (displaySettings.particleQuality!=='low' && gameSpeed<8))) {
+      ctx.drawImage(sprite.trail,-nozzle-length,-24,length,48);
     }
-
-    // 绘制 projectile
-    switch (projectile.type) {
-      case 'normal':
-        switch (projectile.towerType) {
-          case 'energy':
-            ctx.fillStyle = towerColor || '#3B82F6';
-            ctx.beginPath();
-            ctx.arc(x, y, 4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#3B82F6', 30);
-            ctx.beginPath();
-            ctx.arc(x, y, 2, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'rapid':
-            ctx.fillStyle = towerColor || '#10B981';
-            ctx.beginPath();
-            ctx.arc(x, y, 3, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'ice':
-            ctx.fillStyle = towerColor || '#60A5FA';
-            ctx.beginPath();
-            ctx.moveTo(x, y - 6);
-            ctx.lineTo(x + 4, y);
-            ctx.lineTo(x, y + 6);
-            ctx.lineTo(x - 4, y);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#60A5FA', 30);
-            ctx.beginPath();
-            ctx.moveTo(x, y - 3);
-            ctx.lineTo(x + 2, y);
-            ctx.lineTo(x, y + 3);
-            ctx.lineTo(x - 2, y);
-            ctx.closePath();
-            ctx.fill();
-            break;
-
-          case 'titan':
-            ctx.fillStyle = towerColor || '#1F2937';
-            ctx.beginPath();
-            ctx.arc(x, y, 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#1F2937', 30);
-            ctx.beginPath();
-            ctx.arc(x, y, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#1F2937', 60);
-            ctx.beginPath();
-            ctx.arc(x, y, 2, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'storm':
-            ctx.fillStyle = towerColor || '#06B6D4';
-            ctx.beginPath();
-            ctx.arc(x, y, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = adjustColorBrightness(towerColor || '#06B6D4', 30);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(x, y, 7, 0, Math.PI * 2);
-            ctx.stroke();
-            break;
-
-          case 'flame':
-            ctx.fillStyle = towerColor || '#F59E0B';
-            ctx.beginPath();
-            ctx.arc(x, y, 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#F59E0B', 30);
-            ctx.beginPath();
-            ctx.arc(x, y, 4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#F59E0B', 60);
-            ctx.beginPath();
-            ctx.arc(x, y, 2, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'poison':
-            ctx.fillStyle = towerColor || '#10B981';
-            ctx.beginPath();
-            ctx.arc(x, y, 4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#10B981', 60);
-            ctx.beginPath();
-            ctx.arc(x - 2, y - 2, 2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(x + 2, y + 1, 1.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(x + 1, y - 3, 1, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'shockwave':
-            ctx.fillStyle = towerColor || '#6366F1';
-            ctx.beginPath();
-            ctx.arc(x, y, 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = adjustColorBrightness(towerColor || '#6366F1', 30);
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(x, y, 9, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.strokeStyle = adjustColorBrightness(towerColor || '#6366F1', 60);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(x, y, 12, 0, Math.PI * 2);
-            ctx.stroke();
-            break;
-        }
-        break;
-
-      case 'anti-air':
-        ctx.fillStyle = towerColor || '#3B82F6';
-        ctx.save();
-        ctx.translate(x, y);
-        let aaAngle = 0;
-        if (projectile.target) {
-          const dx = projectile.target.x - projectile.position.x;
-          const dy = projectile.target.y - projectile.position.y;
-          aaAngle = Math.atan2(dy, dx);
-        }
-        ctx.rotate(aaAngle);
-        ctx.beginPath();
-        ctx.moveTo(0, -3);
-        ctx.lineTo(10, 0);
-        ctx.lineTo(0, 3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#3B82F6', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -1.5);
-        ctx.lineTo(6, 0);
-        ctx.lineTo(0, 1.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-        break;
-
-      case 'sniper':
-        ctx.fillStyle = towerColor || '#DC2626';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        // 计算方向
-        let sniperAngle = 0;
-        if (projectile.target) {
-          let targetX, targetY;
-          if (projectile.target.position) {
-            // 目标是怪物对象，使用实时位置
-            targetX = projectile.target.position.x;
-            targetY = projectile.target.position.y;
-          } else {
-            // 目标是固定位置
-            targetX = projectile.target.x;
-            targetY = projectile.target.y;
-          }
-          const dx = targetX - projectile.position.x;
-          const dy = targetY - projectile.position.y;
-          sniperAngle = Math.atan2(dy, dx);
-        }
-
-        ctx.rotate(sniperAngle);
-        ctx.beginPath();
-        ctx.moveTo(0, -4);
-        ctx.lineTo(20, 0);
-        ctx.lineTo(0, 4);
-        ctx.closePath();
-        ctx.fill();
-
-        // 尾焰
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#DC2626', 60);
-        ctx.beginPath();
-        ctx.moveTo(-10, -3);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-10, 3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-        break;
-
-      case 'pierce':
-        ctx.fillStyle = towerColor || '#8B5CF6';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        let angle = 0;
-        if (projectile.direction) {
-          angle = Math.atan2(projectile.direction.y, projectile.direction.x);
-        }
-
-        ctx.rotate(angle);
-
-        ctx.beginPath();
-        ctx.moveTo(0, -4);
-        ctx.lineTo(12, 0);
-        ctx.lineTo(0, 4);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#8B5CF6', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -2);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(0, 2);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
-        break;
-
-      case 'rocket':
-        ctx.fillStyle = towerColor || '#EF4444';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        let rocketAngle = 0;
-        if (projectile.target) {
-          const dx = projectile.target.x - projectile.position.x;
-          const dy = projectile.target.y - projectile.position.y;
-          rocketAngle = Math.atan2(dy, dx);
-        }
-
-        ctx.rotate(rocketAngle);
-
-        ctx.beginPath();
-        ctx.moveTo(0, -5);
-        ctx.lineTo(12, 0);
-        ctx.lineTo(0, 5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#EF4444', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -3);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(0, 3);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#EF4444', 60);
-        ctx.beginPath();
-        ctx.moveTo(-6, -4);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-6, 4);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#EF4444', 90);
-        ctx.beginPath();
-        ctx.moveTo(-4, -2);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-4, 2);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
-        break;
-
-      case 'electro':
-        ctx.fillStyle = towerColor || '#F59E0B';
-
-        ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#F59E0B', 30);
-        ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = towerColor || '#F59E0B';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x, y, 8, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = adjustColorBrightness(towerColor || '#F59E0B', 30);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(x, y, 11, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-
-      case 'howitzer':
-        ctx.fillStyle = towerColor || '#FFD700';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        let howitzerAngle = 0;
-        if (projectile.target) {
-          const dx = projectile.target.x - projectile.position.x;
-          const dy = projectile.target.y - projectile.position.y;
-          howitzerAngle = Math.atan2(dy, dx);
-        }
-
-        ctx.rotate(howitzerAngle);
-
-        ctx.beginPath();
-        ctx.moveTo(0, -8);
-        ctx.lineTo(16, 0);
-        ctx.lineTo(0, 8);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#FFD700', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -5);
-        ctx.lineTo(10, 0);
-        ctx.lineTo(0, 5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#FFD700', 60);
-        ctx.beginPath();
-        ctx.moveTo(-10, -6);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-10, 6);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#FFD700', 90);
-        ctx.beginPath();
-        ctx.moveTo(-6, -3);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-6, 3);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
-        break;
-    }
-  });
+    if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
+    ctx.drawImage(sprite.body,-48,-40,96,80);
+    ctx.restore();
+  }
 }
 
 // 绘制爆炸效果
@@ -937,6 +716,169 @@ function renderExplosions() {
     ctx.arc(explosion.x, explosion.y, explosion.radius * explosion.time * 1.5, 0, Math.PI * 2);
     ctx.fill();
   });
+}
+
+// 技能特效在棋盘坐标中绘制，低画质和高倍速下减少装饰线条。
+function renderPlayerCast(e) {
+  const t = Math.max(0, Math.min(1, 1-e.lifetime/e.maxLifetime));
+  const u = 1-(1-t)**3;
+  const simple = gameData.gameSpeed >= 8 || gameData.displaySettings.particleQuality === 'low';
+  const tau = Math.PI*2;
+  const r = e.radius;
+  const size = gameData.cellSize;
+  const fade = Math.min(1,(1-t)*2.4);
+  const ring = (radius,color,width=.05,alpha=1,start=0,end=tau)=>{
+    ctx.beginPath();
+    ctx.arc(0,0,radius,start,end);
+    ctx.globalAlpha=fade*alpha;
+    ctx.lineWidth=width;
+    ctx.strokeStyle=color;
+    ctx.stroke();
+  };
+  const stroke = (color,width,alpha=1)=>{
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.globalAlpha=fade*alpha;
+    ctx.stroke();
+  };
+  const beam = (color,height,width)=>{
+    const gradient = ctx.createLinearGradient(0,0,0,-height);
+    gradient.addColorStop(0,color);
+    gradient.addColorStop(1,color+'00');
+    ctx.globalAlpha = fade;
+    ctx.fillStyle=gradient;
+    ctx.fillRect(-width/2,-height,width,height);
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(-width/10,-height*.55,width/5,height*.55);
+  };
+  ctx.save();
+  ctx.translate(gameData.gridOffset.x,gameData.gridOffset.y);
+  ctx.scale(size,size);
+  ctx.translate(e.x+.5,e.y+.5);
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  switch (e.kind) {
+    case 'sky': {
+      ring(r,'#ff903a',.04,.65);
+      ctx.save();
+      ctx.rotate(.48);
+      const fall = Math.max(0,1-5*t);
+      ctx.translate(0,-fall*4);
+      beam('#ff7636',3.3*(1-t),.42*(1-t));
+      ring(.17,'#ffd26b',.28);
+      ctx.restore();
+      const splash = Math.max(0,(t-.18)/.82);
+      if (splash>0) {
+        ring(r*Math.sqrt(splash),'#ffb141',.16*(1-splash));
+        ctx.beginPath();
+        const count=simple?8:18;
+        for (let i=0;i<count;i++) {
+          ctx.rotate(tau/count);
+          const d=Math.sqrt(splash)*(r+.24*Math.sin(i*17));
+          ctx.moveTo(d*.58,0);ctx.lineTo(d,0);
+        }
+        stroke('#ffcf72',.06);
+      }
+      break;
+    }
+    case 'wind': {
+      const count=simple?3:6;
+      ctx.rotate(t*4);
+      for(let i=0;i<count;i++) {
+        ctx.rotate(tau/count);
+        ctx.beginPath();
+        ctx.moveTo(r*(1-.6*t),0);
+        ctx.quadraticCurveTo(.25*r,-r*.32,.1,0);
+        stroke('#47e6e4',.055,.65);
+        const d=r*(1-t)**2;
+        ctx.beginPath();ctx.moveTo(d+.25,-.12);ctx.lineTo(d,0);ctx.lineTo(d+.22,.16);
+        stroke('#affff5',.065);
+      }
+      ring(.25+.55*(1-t),'#78ffef',.075);
+      break;
+    }
+    case 'earth': {
+      ring(r*u,'#ffc073',.08,.8);
+      ring(r*u*.77,'#ff8053',.04,.65);
+      const count=simple?7:13;
+      ctx.beginPath();
+      for(let i=0;i<count;i++) {
+        ctx.rotate(tau/count);
+        const d=r*u*(.82+.16*Math.cos(4*i));
+        ctx.moveTo(.2,0);ctx.lineTo(d*.42,.17);ctx.lineTo(d*.59,-.1);
+        ctx.lineTo(d*.72,.14);ctx.lineTo(d,0);
+      }
+      stroke('#ff8349',.13,.28);
+      stroke('#ffe1a0',.038,.9);
+      break;
+    }
+    case 'ice': {
+      ring(r,'#95eaff',.035,.52);
+      ring(r*u,'#5cd3ff',.08);
+      ctx.rotate(.4*t);
+      ctx.beginPath();
+      for(let i=0;i<6;i++) {
+        ctx.rotate(tau/6);
+        const d=r*u;
+        ctx.moveTo(0,0);ctx.lineTo(d,0);
+        for(const branch of (simple?[.68]:[.42,.68])) {
+          ctx.moveTo(d*(branch+.16),d*.12);ctx.lineTo(d*branch,0);ctx.lineTo(d*(branch+.16),-d*.12);
+        }
+      }
+      stroke('#79ceff',.14,.25);
+      stroke('#dcffff',.045,.85);
+      break;
+    }
+    case 'force': {
+      ctx.beginPath();
+      for (const tower of gameData.towers) {
+        const {x,y}=tower.position;
+        const h=y-.15-u*.78;
+        ctx.moveTo(x-.22,h);ctx.lineTo(x,h-.18);ctx.lineTo(x+.22,h);
+        if (!simple) {ctx.moveTo(x-.22,h+.25);ctx.lineTo(x,h+.07);ctx.lineTo(x+.22,h+.25);}
+      }
+      stroke('#ff702e',.16,.45);
+      stroke('#ffe17e',.065);
+      break;
+    }
+    case 'water': {
+      ring(r*u,'#36f6dc',.06,.8);
+      ring(1.1-.56*u,'#82bbff',.09);
+      ctx.beginPath();
+      for(let i=0;i<6;i++) {
+        ctx.rotate(tau/6);
+        const d=.62+.43*u;
+        ctx.moveTo(d,0);ctx.lineTo(d*.5,d*.866);
+      }
+      stroke('#8ae7ff',.046);
+      ctx.beginPath();
+      ctx.moveTo(-.22,-u);ctx.lineTo(.22,-u);ctx.moveTo(0,-u-.22);ctx.lineTo(0,-u+.22);
+      stroke('#60ffae',.13);
+      break;
+    }
+    case 'life':
+      beam('#ba75ff',4.6,.58*(1-t));
+      ring(.23+r*u,'#c899ff',.06);
+      ctx.rotate(t*2);
+      ctx.beginPath();ctx.rect(-r*.6,-r*.6,r*1.2,r*1.2);
+      stroke('#fbe3ff',.045);
+      break;
+    case 'ultimate': {
+      const x=(e.targetX-e.x)*t;
+      const height=gameData.gridSize.height;
+      ctx.translate(x,-.5);
+      ctx.beginPath();ctx.moveTo(0,0);
+      for (let i=1;i<=height*2;i++) ctx.lineTo(.14*Math.sin(i*4+t*30),i/2);
+      stroke('#f23462',.94,.2);stroke('#ff334d',.32,.75);stroke('#fff1c4',.075);
+      for (let i=0;i<height;i+=simple?2:1) {
+        ctx.beginPath();
+        ctx.moveTo(-.12,i+.5);ctx.lineTo(-1.25-.6*Math.sin(i+t*18),i+.5);
+        stroke('#ff603a',.06,.72);
+      }
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 // 绘制特效
@@ -1059,267 +1001,13 @@ function renderEffects() {
         ctx.stroke();
         break;
 
-      case 'earthquake': {
-        const quakeAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const quakeX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const quakeY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const quakeRadius = effect.size * gameData.cellSize;
-
-        ctx.strokeStyle = `rgba(194, 178, 128, ${quakeAlpha * 0.6})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(quakeX, quakeY, quakeRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(194, 178, 128, ${quakeAlpha * 0.3})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(quakeX, quakeY, quakeRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
+      case 'player_cast':
+        renderPlayerCast(effect);
         break;
-      }
-
-      case 'earthquake_wave': {
-        const waveAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const progress = 1 - (effect.lifetime / effect.maxLifetime);
-        const currentX = gameData.gridOffset.x + (effect.x + (effect.targetX - effect.x) * progress) * gameData.cellSize + gameData.cellSize / 2;
-        const currentY = gameData.gridOffset.y + (effect.y + (effect.targetY - effect.y) * progress) * gameData.cellSize + gameData.cellSize / 2;
-        const waveRadius = (1 + effect.wave) * 15 * progress;
-
-        ctx.strokeStyle = `rgba(194, 178, 128, ${waveAlpha * 0.8})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(currentX, currentY, waveRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(139, 92, 246, ${waveAlpha * 0.4})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(currentX, currentY, waveRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
+      case 'ultimate_wave':
+        // 保留原有碰撞采样，只绘制每道波前的第一行。
+        if (effect.y === 0) renderPlayerCast({...effect,kind:'ultimate'});
         break;
-      }
-
-      case 'meteor': {
-        const meteorAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const meteorX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const meteorY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const meteorRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(245, 158, 11, ${meteorAlpha * 0.8})`;
-        ctx.beginPath();
-        ctx.arc(meteorX, meteorY, meteorRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = `rgba(239, 68, 68, ${meteorAlpha * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(meteorX, meteorY, meteorRadius * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      }
-
-      case 'wind': {
-        const windAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const windX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const windY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const windRadius = effect.distance * gameData.cellSize;
-
-        ctx.strokeStyle = `rgba(6, 182, 212, ${windAlpha * 0.5})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(windX, windY, windRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(6, 182, 212, ${windAlpha * 0.3})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(windX, windY, windRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'force': {
-        const forceAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const forceX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const forceY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const forceRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(239, 68, 68, ${forceAlpha * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(forceX, forceY, forceRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(239, 68, 68, ${forceAlpha * 0.8})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(forceX, forceY, forceRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'water': {
-        const waterAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const waterX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const waterY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const waterRadius = effect.distance * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(59, 130, 246, ${waterAlpha * 0.4})`;
-        ctx.beginPath();
-        ctx.arc(waterX, waterY, waterRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(59, 130, 246, ${waterAlpha * 0.6})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(waterX, waterY, waterRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ice': {
-        const iceAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const iceX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const iceY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const iceRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(96, 165, 250, ${iceAlpha * 0.5})`;
-        ctx.beginPath();
-        ctx.arc(iceX, iceY, iceRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(96, 165, 250, ${iceAlpha * 0.7})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(iceX, iceY, iceRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ice_area': {
-        const iceAreaAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const iceAreaX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const iceAreaY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const iceAreaRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(96, 165, 250, ${iceAreaAlpha * 0.3})`;
-        ctx.beginPath();
-        ctx.arc(iceAreaX, iceAreaY, iceAreaRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(96, 165, 250, ${iceAreaAlpha * 0.5})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(iceAreaX, iceAreaY, iceAreaRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'frozen_monster': {
-        const frozenAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        if (gameData.monsters[effect.monsterIndex]) {
-          const monster = gameData.monsters[effect.monsterIndex];
-          const frozenX = gameData.gridOffset.x + monster.position.x * gameData.cellSize + gameData.cellSize / 2;
-          const frozenY = gameData.gridOffset.y + monster.position.y * gameData.cellSize + gameData.cellSize / 2;
-
-          ctx.fillStyle = `rgba(96, 165, 250, ${frozenAlpha * 0.4})`;
-          ctx.beginPath();
-          ctx.arc(frozenX, frozenY, gameData.cellSize * 0.5, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = `rgba(96, 165, 250, ${frozenAlpha * 0.6})`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(frozenX, frozenY, gameData.cellSize * 0.5, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        break;
-      }
-
-      case 'light_beam': {
-        const beamAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const beamX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const beamY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const beamHeight = (1 - effect.lifetime / effect.maxLifetime) * gameData.cellSize * 3;
-
-        ctx.fillStyle = `rgba(168, 85, 247, ${beamAlpha * 0.6})`;
-        ctx.fillRect(beamX - 10, beamY - beamHeight, 20, beamHeight);
-
-        ctx.strokeStyle = `rgba(168, 85, 247, ${beamAlpha * 0.8})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(beamX, beamY - beamHeight);
-        ctx.lineTo(beamX, beamY);
-        ctx.stroke();
-
-        ctx.fillStyle = `rgba(168, 85, 247, ${beamAlpha * 0.8})`;
-        ctx.beginPath();
-        ctx.arc(beamX, beamY, 15, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      }
-
-      case 'life': {
-        const lifeAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const lifeX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const lifeY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const lifeRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(168, 85, 247, ${lifeAlpha * 0.5})`;
-        ctx.beginPath();
-        ctx.arc(lifeX, lifeY, lifeRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(168, 85, 247, ${lifeAlpha * 0.7})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(lifeX, lifeY, lifeRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ultimate': {
-        const ultimateAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const ultimateX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const ultimateY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const ultimateRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(220, 38, 38, ${ultimateAlpha * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(ultimateX, ultimateY, ultimateRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(220, 38, 38, ${ultimateAlpha * 0.8})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(ultimateX, ultimateY, ultimateRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ultimate_wave': {
-        const waveAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const waveX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const waveY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const waveTargetX = gameData.gridOffset.x + effect.targetX * gameData.cellSize + gameData.cellSize / 2;
-        const waveTargetY = gameData.gridOffset.y + effect.targetY * gameData.cellSize + gameData.cellSize / 2;
-
-        const gradient = ctx.createLinearGradient(waveX, waveY, waveTargetX, waveTargetY);
-        gradient.addColorStop(0, `rgba(220, 38, 38, 0)`);
-        gradient.addColorStop(0.3, `rgba(220, 38, 38, ${waveAlpha * 0.4})`);
-        gradient.addColorStop(0.7, `rgba(220, 38, 38, ${waveAlpha * 0.6})`);
-        gradient.addColorStop(1, `rgba(220, 38, 38, 0)`);
-
-        ctx.fillStyle = gradient;
-        ctx.fillRect(waveX, waveY - gameData.cellSize * 0.5, waveTargetX - waveX, gameData.cellSize);
-
-        ctx.strokeStyle = `rgba(220, 38, 38, ${waveAlpha * 0.5})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(waveX, waveY);
-        ctx.lineTo(waveTargetX, waveTargetY);
-        ctx.stroke();
-        break;
-      }
 
       case 'energy_hit':
         ctx.fillStyle = `rgba(${effect.color}, ${alpha * 0.6})`;

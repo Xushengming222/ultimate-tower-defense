@@ -124,7 +124,6 @@ function updateStep() {
       delete tower.skillEndTime;
       delete tower.slowMultiplier;
       delete tower.pierceCount;
-      delete tower.stunDuration;
       delete tower.critRate;
       delete tower.repairMultiplier;
       delete tower.knockbackDistance;
@@ -343,10 +342,53 @@ function repairCore(tower,rank) {
   showFloatingText(tower.position.x,tower.position.y,'+'+Number(amount.toFixed(2)),'#10B981');
 }
 
+function weakestBuilding() {
+  let target = null;
+  for (const t of gameData.towers) {
+    if (t.type !== 'repair' && t.health > 0 && t.health < t.maxHealth &&
+        (!target || t.health < target.health)) target = t;
+  }
+  return target;
+}
+
+function updateRepairs(elapsed) {
+  const team = repairTeam();
+  if (!team.length || gameData.coreHealth <= 0) return;
+  let target = weakestBuilding();
+  const idle = gameData.coreHealth >= 100 && !target && gameData.coreShield < CORE_SHIELD_CAP;
+  let charge = 0;
+  for (const [rank,tower] of team.entries()) {
+    // 护盾按独立的游戏秒计时，冷却加速、技能和等级不影响充能。
+    if (idle && rank < 5) {
+      tower.chargeTime = (tower.chargeTime || 0) + gameData.effectiveDeltaTime;
+      const ticks = Math.floor(tower.chargeTime + 1e-8);
+      tower.chargeTime = Math.max(0,tower.chargeTime-ticks);
+      charge += ticks;
+    } else tower.chargeTime = 0;
+
+    tower.fireTimer += elapsed;
+    if (tower.fireTimer < tower.fireRate) continue;
+    tower.fireTimer = gameData.endlessMode.active ? Math.min(elapsed,tower.fireTimer-tower.fireRate) : 0;
+    const boost = tower.skillActive && tower.repairMultiplier;
+    if (gameData.coreHealth < 100 && gameData.repairUsed < (boost ? 45 : 30)) {
+      repairCore(tower,rank);
+      continue;
+    }
+    if (!target) continue;
+    const amount = Math.min(target.maxHealth-target.health,40 * repairAmount(tower.level) * (boost || 1));
+    target.health += amount;
+    if (target.health >= target.maxHealth/2) target.guardUsed = false;
+    recordShot(tower,target.position);
+    showFloatingText(target.position.x,target.position.y,'+'+amount+' 耐久','#60efbc');
+    target = weakestBuilding();
+  }
+  if (charge && addCoreShield(charge)) updateGameInfo();
+}
+
 // 更新炮塔
 function updateTowers() {
   gameData.repairTime += gameData.effectiveDeltaTime;
-  let team;
+  let hasRepair = false;
   const event = gameData.endlessMode.event;
   const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1);
   // 先处理烈火炮的防冻保护效果
@@ -364,7 +406,10 @@ function updateTowers() {
       }
     }
 
-    if (tower.isFrozen) return;
+    if (tower.isFrozen) {
+      if (tower.type === 'repair') tower.chargeTime = 0;
+      return;
+    }
 
     // 处理炮塔中毒效果
     if (tower.isPoisoned) {
@@ -382,18 +427,9 @@ function updateTowers() {
       }
     }
 
-    // 处理修理塔的治疗逻辑
     if (tower.type === 'repair') {
-      tower.fireTimer += elapsed;
-
-      if (tower.fireTimer >= tower.fireRate) {
-        team ??= repairTeam();
-        repairCore(tower,team.indexOf(tower));
-
-        // 重置计时器
-        tower.fireTimer = gameData.endlessMode.active ? Math.min(elapsed, tower.fireTimer - tower.fireRate) : 0;
-      }
-      return; // 修理塔不需要寻找目标
+      hasRepair = true;
+      return;
     }
 
     // 处理磁力炮的持续磁力效果
@@ -428,6 +464,7 @@ function updateTowers() {
       }
     }
   });
+  if (hasRepair) updateRepairs(elapsed);
 }
 
 // 处理烈火炮的防冻保护效果
@@ -860,7 +897,7 @@ function createElectroProjectile(tower, target) {
   const projectile = {
     type: 'electro',
     towerType: tower.type,
-    damage: shotDamage(tower),
+    damage: shotDamage(tower) * (tower.skillActive ? 2 : 1),
     position: { ...tower.position },
     target: { ...target.position },
     lock: target,
@@ -1137,6 +1174,11 @@ function vulnerability(monster) {
 }
 
 // 处理 projectile 命中
+function applyStun(monster,seconds) {
+  monster.isStunned = true;
+  monster.stunDuration = seconds * (monster.type === gameData.waveSettings.bossMonster ? .5 : 1);
+}
+
 function handleProjectileHit(projectile, targetMonster = null) {
   // 灼烧伤害倍率。
   const dotScale = gameData.endlessMode.active && projectile.tower?.baseStats?.damage ?
@@ -1334,8 +1376,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             const distance = Math.sqrt(dx * dx + dy * dy);
 
             if (distance <= stunRange && !monster.isStunned && monster.type !== 'mech') {
-              monster.isStunned = true;
-              monster.stunDuration = 1.5;
+              applyStun(monster,1.5);
               createStunEffect(monster.position.x, monster.position.y);
               showFloatingText(monster.position.x, monster.position.y, '眩晕!', '#8B5CF6');
             }
@@ -1368,46 +1409,25 @@ function handleProjectileHit(projectile, targetMonster = null) {
       });
       break;
 
-    case 'electro':
-      // 创建爆炸效果
-      createExplosion(projectile.position.x, projectile.position.y, 0.9);
-
-      // 眩晕范围受技能影响
-      const stunRange = (projectile.tower && projectile.tower.skillActive && projectile.tower.stunRangeMultiplier) ?
-        0.9 * projectile.tower.stunRangeMultiplier : 0.9;
-
-      // 眩晕时长受技能影响
-      const stunDuration = (projectile.tower && projectile.tower.skillActive && projectile.tower.stunDuration) ?
-        projectile.tower.stunDuration : 1;
-
-      // 伤害范围内的所有怪物并造成眩晕
-      gameData.monsters.forEach(monster => {
-        const dx = monster.position.x - projectile.position.x;
-        const dy = monster.position.y - projectile.position.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        if (distance <= stunRange) {
-          damageMonster(monster, projectile.damage, false, projectile.towerType);
-
-          // 更新炮塔伤害统计
-          if (projectile.towerType) {
-            if (!gameData.gameStats.towerDamage[projectile.towerType]) {
-              gameData.gameStats.towerDamage[projectile.towerType] = 0;
-            }
-            gameData.gameStats.towerDamage[projectile.towerType] += projectile.damage;
-          }
-
-          // 眩晕效果
-          if (!monster.isStunned && monster.type !== 'mech') {
-            monster.isStunned = true;
-            monster.stunDuration = stunDuration;
-
-            // 创建眩晕效果
-            createStunEffect(monster.position.x, monster.position.y);
-          }
-        }
-      });
+    case 'electro': {
+      const target = projectile.lock || targetMonster;
+      if (!target || target.health <= 0 || target.isInvulnerable) break;
+      if (target.type === 'shielder' && target.shieldHealth > 0) {
+        target.shieldHealth = 0;
+        target.shieldRegenTimer = 5;
+        showFloatingText(target.position.x,target.position.y,'破盾','#ffdb66');
+      }
+      if (target.type === 'carapace' && (target.plates ?? 3) > 0) {
+        target.plates = 0;
+        showFloatingText(target.position.x,target.position.y,'破甲','#ffdb66');
+      }
+      const heavy = ['heavy','mech',gameData.waveSettings.bossMonster].includes(target.type);
+      const damage = projectile.damage * (heavy ? 2 : 1);
+      damageMonster(target,damage,false,'electro');
+      const stats = gameData.gameStats.towerDamage;
+      stats.electro = (stats.electro || 0) + damage;
       break;
+    }
 
     case 'anti-air': {
       const primary = projectile.lock;
@@ -1605,6 +1625,7 @@ function updateMonsters() {
       if (monster.vulnerableTime < 1e-9) monster.vulnerableTime = 0;
     }
     if (monster.isFrozen) {
+      monster.frozenDuration ??= monster.frozenTimer || 0;
       monster.frozenDuration -= gameData.effectiveDeltaTime;
       if (monster.frozenDuration <= 0) {
         monster.isFrozen = false;
@@ -2271,6 +2292,7 @@ function updateEffects() {
         }
         break;
 
+      case 'player_cast':
       case 'earthquake':
       case 'earthquake_wave':
       case 'meteor':

@@ -62,6 +62,8 @@ const assert = require('node:assert/strict');
         gameData.monsters=[];
         renderGame();
         check(shot.angle===Math.PI/2,'idle direction');
+        // 隔离濒危护盾测试，避免修理塔在保护期间修复被测建筑。
+        gameData.towers=gameData.towers.filter(t=>t!==repair);
         hitTower(tower,1600);
         check(tower.guardTime===3,'emergency shield');
         hitTower(tower,500);

@@ -262,18 +262,18 @@ const gameData = {
     { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '沿直线依次命中最多4个目标，每个目标只受伤一次' },
     { id: 'laser', name: '激光炮', range: 6, damage: 8, fireRate: 0.16, price: 500, special: '发射激光，用穿透性激光击中怪物' },
     { id: 'rocket', name: '火箭炮', range: 6, damage: 86, fireRate: 1.55, price: 600, special: '爆炸半径 1.2 格，可同时命中多个敌人' },
-    { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '眩晕眩晕，发射电磁击中怪物后炸开形成半径为0.9格的冲击波被冲击波波及和被射中的怪物获得一秒的眩晕效果并受到伤害' },
+    { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '单体追踪，先击碎护盾者的护盾或甲壳卫士的全部甲片，再造成伤害。对重甲士兵、机械士兵和 Boss 伤害翻倍' },
     { id: 'titan', name: '泰坦炮', range: 7, damage: 255, fireRate: 1.65, price: 1000, special: '超高伤害，毁灭每一个击中的怪物' },
     { id: 'sniper', name: '狙击炮', range: 24, damage: 260, fireRate: 2.25, price: 1200, special: '高速追踪，穿透甲壳，25%概率造成双倍伤害' },
     { id: 'anti-air', name: '防空炮', range: 9, damage: 80, fireRate: 0.5, price: 250, special: '对空追踪，命中后对1.5格内其他无人机造成50%溅射伤害。每4秒可额外拦截1枚射程内的Boss火箭' },
     { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
-    { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '等级最高的三座可用塔分别按100%、50%、25%治疗，其余待命。全场每秒最多恢复6点，每轮30点，清场后下轮重置。免疫耐久伤害。' },
+    { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限200' },
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '磁力牵引，周期性伤害并吸引范围内的敌人，使其减速30%并聚集在一起' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
-    { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '震荡波，发射冲击波使范围内的敌人眩晕1.5秒' }
+    { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' }
   ],
 
   // 技能数据（炮塔技能）
@@ -284,13 +284,13 @@ const gameData = {
     { id: 'pierce', name: '穿透强化', description: '10秒内穿深翻倍，每发最多命中8个目标，射程不变', cooldown: 30, level: 1, upgradeCostBase: 600 },
     { id: 'laser', name: '激光聚焦', description: '所有激光炮在8秒内伤害提升200%且可以折射两次', cooldown: 40, level: 1, upgradeCostBase: 750 },
     { id: 'rocket', name: '火箭齐射', description: '所有火箭炮立即依次发射9枚火箭弹', cooldown: 20, level: 1, upgradeCostBase: 1000 },
-    { id: 'electro', name: '电磁脉冲', description: '所有电磁炮在10秒内眩晕时间延长至3秒，眩晕范围增加50%', cooldown: 35, level: 1, upgradeCostBase: 700 },
+    { id: 'electro', name: '电磁过载', description: '10秒内电磁炮发射的炮弹伤害翻倍，可与重型目标加成叠加', cooldown: 35, level: 1, upgradeCostBase: 700 },
     { id: 'titan', name: '泰坦之力', description: '所有泰坦炮在15秒内伤害提升150%，且每次发射平行的两颗子弹', cooldown: 45, level: 1, upgradeCostBase: 1250 },
     { id: 'sniper', name: '狙击锁定', description: '所有狙击炮在10秒内暴击率提升至50%，射速提升100%', cooldown: 30, level: 1, upgradeCostBase: 1500 },
     { id: 'anti-air', name: '防空网络', description: '所有防空炮在10秒内射程提升50%，射速提高50%', cooldown: 25, level: 1, upgradeCostBase: 500 },
     { id: 'flame', name: '烈火焚天', description: '所有烈火炮在10秒内发射的子弹会造成范围灼烧伤害', cooldown: 30, level: 1, upgradeCostBase: 700 },
     { id: 'howitzer', name: '核弹打击', description: '所有核弹发射井立即发射3枚核弹', cooldown: 60, level: 1, upgradeCostBase: 2500 },
-    { id: 'repair', name: '紧急修复', description: '5秒内治疗量×4，每秒上限12点，本轮可额外恢复最多15点', cooldown: 40, level: 1, upgradeCostBase: 1000 },
+    { id: 'repair', name: '紧急修复', description: '5秒内核心治疗和建筑维修量×4，核心每秒上限12点、本轮45点。充盾速度不变', cooldown: 40, level: 1, upgradeCostBase: 1000 },
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
     { id: 'magnetic', name: '磁力强化', description: '所有磁力炮在10秒内减速效果提升至90%', cooldown: 35, level: 1, upgradeCostBase: 900 },
     { id: 'prism', name: '光棱折射', description: '所有光棱塔在10秒内反射次数增加7次，伤害提升50%', cooldown: 35, level: 1, upgradeCostBase: 1100 },
@@ -410,9 +410,9 @@ const gameData = {
     { id: 'vampire', name: '吸血鬼', health: 190, speed: 2.8, coreDamage: 12, reward: 20, special: '鲜血渴望，吸取周围炮塔的生命值，每秒使2格内炮塔损失12耐久' },
     { id: 'shielder', name: '护盾者', health: 240, speed: 2.4, coreDamage: 14, reward: 22, special: '能量护盾，护盾抵挡200点伤害，无尽阶段至少抵挡最大生命的12%，护盾破裂后5秒重新生成' },
     { id: 'berserker', name: '狂暴者', health: 240, speed: 3, coreDamage: 12, reward: 22, special: '狂暴之力，血量越低攻击力越高，每损失10%血量，核心伤害增加2' },
-    { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射和狙击' },
+    { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射、狙击和电磁破甲' },
     { id: 'sprinter', name: '疾行者', health: 105, speed: 3.6, coreDamage: 6, reward: 18, special: '生命低于40%时加速65%，减速和冻结可阻止冲刺' },
-    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: 100, reward: 350, special: '最终之战，登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
+    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: 100, reward: 350, special: '免疫击退，眩晕时间减半。登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
   ],
 
   // 难度设置
@@ -615,6 +615,7 @@ function upgradeBy(tower, levels) {
   tower.level += levels;
 }
 
+const CORE_SHIELD_CAP = 200;
 function repairAmount(level) {
   return 1 + Math.floor(6 * (level - 1) / (level + 9));
 }

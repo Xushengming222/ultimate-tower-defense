@@ -143,6 +143,20 @@ function resumeSession() {
     const save = decodeSession(localStorage.getItem(sessionKey));
     const {state,map,normal,endless,now} = save;
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
+    // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
+    for (const key of ['skills','playerSkills','towerTypes','monsterTypes']) {
+      for (const saved of state[key]) {
+        const fresh = gameData[key].find(item=>item.id===saved.id);
+        if (!fresh) continue;
+        if (fresh.description) saved.description=fresh.description;
+        if (fresh.special) saved.special=fresh.special;
+        if (saved.id==='electro') saved.name=fresh.name;
+      }
+    }
+    for (const tower of state.towers) {
+      tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
+    }
+    state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];
     mapConfigs[state.selectedMap] = map;

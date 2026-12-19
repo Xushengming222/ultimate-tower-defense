@@ -3909,18 +3909,18 @@ const gameData = {
     { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '沿直线依次命中最多4个目标，每个目标只受伤一次' },
     { id: 'laser', name: '激光炮', range: 6, damage: 8, fireRate: 0.16, price: 500, special: '发射激光，用穿透性激光击中怪物' },
     { id: 'rocket', name: '火箭炮', range: 6, damage: 86, fireRate: 1.55, price: 600, special: '爆炸半径 1.2 格，可同时命中多个敌人' },
-    { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '眩晕眩晕，发射电磁击中怪物后炸开形成半径为0.9格的冲击波被冲击波波及和被射中的怪物获得一秒的眩晕效果并受到伤害' },
+    { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '单体追踪，先击碎护盾者的护盾或甲壳卫士的全部甲片，再造成伤害。对重甲士兵、机械士兵和 Boss 伤害翻倍' },
     { id: 'titan', name: '泰坦炮', range: 7, damage: 255, fireRate: 1.65, price: 1000, special: '超高伤害，毁灭每一个击中的怪物' },
     { id: 'sniper', name: '狙击炮', range: 24, damage: 260, fireRate: 2.25, price: 1200, special: '高速追踪，穿透甲壳，25%概率造成双倍伤害' },
     { id: 'anti-air', name: '防空炮', range: 9, damage: 80, fireRate: 0.5, price: 250, special: '对空追踪，命中后对1.5格内其他无人机造成50%溅射伤害。每4秒可额外拦截1枚射程内的Boss火箭' },
     { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
-    { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '等级最高的三座可用塔分别按100%、50%、25%治疗，其余待命。全场每秒最多恢复6点，每轮30点，清场后下轮重置。免疫耐久伤害。' },
+    { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限200' },
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '磁力牵引，周期性伤害并吸引范围内的敌人，使其减速30%并聚集在一起' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
-    { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '震荡波，发射冲击波使范围内的敌人眩晕1.5秒' }
+    { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' }
   ],
 
   // 技能数据（炮塔技能）
@@ -3931,13 +3931,13 @@ const gameData = {
     { id: 'pierce', name: '穿透强化', description: '10秒内穿深翻倍，每发最多命中8个目标，射程不变', cooldown: 30, level: 1, upgradeCostBase: 600 },
     { id: 'laser', name: '激光聚焦', description: '所有激光炮在8秒内伤害提升200%且可以折射两次', cooldown: 40, level: 1, upgradeCostBase: 750 },
     { id: 'rocket', name: '火箭齐射', description: '所有火箭炮立即依次发射9枚火箭弹', cooldown: 20, level: 1, upgradeCostBase: 1000 },
-    { id: 'electro', name: '电磁脉冲', description: '所有电磁炮在10秒内眩晕时间延长至3秒，眩晕范围增加50%', cooldown: 35, level: 1, upgradeCostBase: 700 },
+    { id: 'electro', name: '电磁过载', description: '10秒内电磁炮发射的炮弹伤害翻倍，可与重型目标加成叠加', cooldown: 35, level: 1, upgradeCostBase: 700 },
     { id: 'titan', name: '泰坦之力', description: '所有泰坦炮在15秒内伤害提升150%，且每次发射平行的两颗子弹', cooldown: 45, level: 1, upgradeCostBase: 1250 },
     { id: 'sniper', name: '狙击锁定', description: '所有狙击炮在10秒内暴击率提升至50%，射速提升100%', cooldown: 30, level: 1, upgradeCostBase: 1500 },
     { id: 'anti-air', name: '防空网络', description: '所有防空炮在10秒内射程提升50%，射速提高50%', cooldown: 25, level: 1, upgradeCostBase: 500 },
     { id: 'flame', name: '烈火焚天', description: '所有烈火炮在10秒内发射的子弹会造成范围灼烧伤害', cooldown: 30, level: 1, upgradeCostBase: 700 },
     { id: 'howitzer', name: '核弹打击', description: '所有核弹发射井立即发射3枚核弹', cooldown: 60, level: 1, upgradeCostBase: 2500 },
-    { id: 'repair', name: '紧急修复', description: '5秒内治疗量×4，每秒上限12点，本轮可额外恢复最多15点', cooldown: 40, level: 1, upgradeCostBase: 1000 },
+    { id: 'repair', name: '紧急修复', description: '5秒内核心治疗和建筑维修量×4，核心每秒上限12点、本轮45点。充盾速度不变', cooldown: 40, level: 1, upgradeCostBase: 1000 },
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
     { id: 'magnetic', name: '磁力强化', description: '所有磁力炮在10秒内减速效果提升至90%', cooldown: 35, level: 1, upgradeCostBase: 900 },
     { id: 'prism', name: '光棱折射', description: '所有光棱塔在10秒内反射次数增加7次，伤害提升50%', cooldown: 35, level: 1, upgradeCostBase: 1100 },
@@ -4057,9 +4057,9 @@ const gameData = {
     { id: 'vampire', name: '吸血鬼', health: 190, speed: 2.8, coreDamage: 12, reward: 20, special: '鲜血渴望，吸取周围炮塔的生命值，每秒使2格内炮塔损失12耐久' },
     { id: 'shielder', name: '护盾者', health: 240, speed: 2.4, coreDamage: 14, reward: 22, special: '能量护盾，护盾抵挡200点伤害，无尽阶段至少抵挡最大生命的12%，护盾破裂后5秒重新生成' },
     { id: 'berserker', name: '狂暴者', health: 240, speed: 3, coreDamage: 12, reward: 22, special: '狂暴之力，血量越低攻击力越高，每损失10%血量，核心伤害增加2' },
-    { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射和狙击' },
+    { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射、狙击和电磁破甲' },
     { id: 'sprinter', name: '疾行者', health: 105, speed: 3.6, coreDamage: 6, reward: 18, special: '生命低于40%时加速65%，减速和冻结可阻止冲刺' },
-    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: 100, reward: 350, special: '最终之战，登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
+    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: 100, reward: 350, special: '免疫击退，眩晕时间减半。登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
   ],
 
   // 难度设置
@@ -4262,6 +4262,7 @@ function upgradeBy(tower, levels) {
   tower.level += levels;
 }
 
+const CORE_SHIELD_CAP = 200;
 function repairAmount(level) {
   return 1 + Math.floor(6 * (level - 1) / (level + 9));
 }
@@ -5383,7 +5384,7 @@ function renderSkillSelection() {
         dynamicDescription = `所有炮塔伤害提升${Math.round(100 + (effectMultiplier - 1) * 100)}%，持续10秒`;
         break;
       case 'sky':
-        dynamicDescription = `从天而降的陨石，对指定3x3区域造成${Math.round(1500 * effectMultiplier)}点伤害`;
+        dynamicDescription = `陨石对落点周围1.5格造成${Math.round(1500 * effectMultiplier)}点伤害`;
         break;
       case 'earth':
         dynamicDescription = `地震波，击退非Boss目标${6 + skill.level - 1}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
@@ -5392,16 +5393,16 @@ function renderSkillSelection() {
         dynamicDescription = `治疗核心${Math.round(40 * effectMultiplier)}点生命值，并为核心提供${Math.round(20 * effectMultiplier)}点临时护盾`;
         break;
       case 'wind':
-        dynamicDescription = `将所有怪物聚集到技能释放点，并造成${Math.round(400 * effectMultiplier)}点伤害`;
+        dynamicDescription = `牵引${5+skill.level}格内的怪物，并造成${Math.round(400 * effectMultiplier)}点伤害`;
         break;
       case 'ice':
-        dynamicDescription = `冻结所有怪物${Math.round(4 + (skill.level - 1) * 1)}秒，冻结期间怪物无法移动和攻击`;
+        dynamicDescription = `冻结${3+skill.level}格内的怪物${3+skill.level}秒，冻结期间怪物无法移动和攻击`;
         break;
       case 'life':
         dynamicDescription = `依次对${6 + (skill.level - 1) * 1}个怪物造成${Math.round(1000 * effectMultiplier)}点真实伤害（无视护甲）`;
         break;
       case 'ultimate':
-        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并治疗核心${Math.round(50 * effectMultiplier)}点（终极技能）`;
+        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并为核心增加${Math.round(50 * effectMultiplier)}点护盾（终极技能）`;
         break;
     }
 
@@ -5581,7 +5582,7 @@ function updateSkillUpgradeCostDisplay() {
         dynamicDescription = `所有炮塔伤害提升${Math.round(100 + (effectMultiplier - 1) * 100)}%，持续10秒`;
         break;
       case 'sky':
-        dynamicDescription = `从天而降的陨石，对指定3x3区域造成${Math.round(1500 * effectMultiplier)}点伤害`;
+        dynamicDescription = `陨石对落点周围1.5格造成${Math.round(1500 * effectMultiplier)}点伤害`;
         break;
       case 'earth':
         dynamicDescription = `地震波，击退非Boss目标${6 + skill.level - 1}格距离并造成${Math.round(600 * effectMultiplier)}点伤害`;
@@ -5590,16 +5591,16 @@ function updateSkillUpgradeCostDisplay() {
         dynamicDescription = `治疗核心${Math.round(40 * effectMultiplier)}点生命值，并为核心提供${Math.round(20 * effectMultiplier)}点临时护盾`;
         break;
       case 'wind':
-        dynamicDescription = `将所有怪物聚集到技能释放点，并造成${Math.round(400 * effectMultiplier)}点伤害`;
+        dynamicDescription = `牵引${5+skill.level}格内的怪物，并造成${Math.round(400 * effectMultiplier)}点伤害`;
         break;
       case 'ice':
-        dynamicDescription = `冻结所有怪物${Math.round(4 + (skill.level - 1) * 1)}秒，冻结期间怪物无法移动和攻击`;
+        dynamicDescription = `冻结${3+skill.level}格内的怪物${3+skill.level}秒，冻结期间怪物无法移动和攻击`;
         break;
       case 'life':
         dynamicDescription = `依次对${6 + (skill.level - 1) * 1}个怪物造成${Math.round(1000 * effectMultiplier)}点真实伤害（无视护甲）`;
         break;
       case 'ultimate':
-        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并治疗核心${Math.round(50 * effectMultiplier)}点（终极技能）`;
+        dynamicDescription = `红色波浪横扫全图，对接触到的怪物造成${Math.round(4000 * effectMultiplier)}点伤害，并为核心增加${Math.round(50 * effectMultiplier)}点护盾（终极技能）`;
         break;
     }
 
@@ -6335,8 +6336,6 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.stunDuration = 3;
-        tower.stunRangeMultiplier = 1.5;
       });
       break;
     case 'titan':
@@ -6555,7 +6554,6 @@ function startWave() {
   // 检查是否进入无尽模式
   if (gameData.waveSettings.endlessMode && gameData.currentWave > gameData.waveSettings.maxBaseWave && !gameData.endlessMode.active) {
     gameData.endlessMode.active = true;
-    gameData.coreShield = Math.min(100, gameData.coreShield);
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '无尽模式开启！', '#F59E0B', 3);
     // 显示无尽模式统计面板
     document.getElementById('endless-stats').classList.remove('hidden');
@@ -6684,8 +6682,7 @@ function triggerEndlessEvent() {
       }
 
       case 'shieldCore': {
-        const shield = Math.min(30, Math.max(0, 60 - gameData.coreShield));
-        gameData.coreShield += shield;
+        const shield = addCoreShield(30);
         showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: 核心+${shield}护盾！`, event.color, 3);
         break;
       }
@@ -7000,8 +6997,7 @@ function generateMonsters() {
         break;
       case 'monsterSlow': monster.speed *= 0.8; break;
       case 'monsterConfusion':
-        monster.isStunned = true;
-        monster.stunDuration = 2;
+        applyStun(monster,2);
         break;
     }
     monstersByType[monsterType].push(monster);
@@ -7252,7 +7248,7 @@ function executeSkySkill(gridX, gridY) {
   }
 
   // 创建陨石效果
-  createMeteorEffect(gridX, gridY);
+  playerCast('sky',gridX,gridY,1.5,.72);
 
   // 增加已选择数量
   gameData.skySkillSelections++;
@@ -7321,7 +7317,7 @@ function executeWindSkill(gridX, gridY) {
   }
 
   // 创建风效果
-  createWindEffect(gridX, gridY);
+  playerCast('wind',gridX,gridY,pullRange,.82);
 
   // 退出目标选择模式
   gameData.isWindSkillActive = false;
@@ -7456,7 +7452,7 @@ function executeEarthSkill(gridX, gridY) {
   }
 
   // 创建地震波效果
-  createEarthquakeWaveEffect(gridX, gridY, pushRange);
+  playerCast('earth',gridX,gridY,pushRange,.85);
 
   // 退出目标选择模式
   gameData.isEarthSkillActive = false;
@@ -7483,20 +7479,12 @@ function executeIceSkill(gridX, gridY) {
     // 只冻结一定范围内的怪物
     if (distance <= freezeRange) {
       monster.isFrozen = true;
-      monster.frozenTimer = freezeDuration;
-
-      // 给被冻住的怪物添加冻结特效
-      gameData.effects.push({
-        type: 'frozen_monster',
-        monsterIndex: i,
-        lifetime: freezeDuration,
-        maxLifetime: freezeDuration
-      });
+      monster.frozenDuration = Math.max(monster.frozenDuration || 0,freezeDuration);
     }
   }
 
   // 创建冰冻范围特效
-  createIceAreaEffect(gridX, gridY, freezeRange);
+  playerCast('ice',gridX,gridY,freezeRange,.85);
 
   // 退出目标选择模式
   gameData.isIceSkillActive = false;
@@ -7504,154 +7492,13 @@ function executeIceSkill(gridX, gridY) {
   showFloatingText(gridX, gridY, '冰之固结！', '#60A5FA', 2);
 }
 
-// 创建陨石效果
-function createMeteorEffect(x, y) {
-  for (let i = 0; i < 15; i++) {
-    const offsetX = (Math.random() - 0.5) * 3;
-    const offsetY = (Math.random() - 0.5) * 3;
-
-    gameData.effects.push({
-      type: 'meteor',
-      x: x + offsetX,
-      y: y + offsetY,
-      lifetime: 0.8,
-      maxLifetime: 0.8,
-      size: Math.random() * 0.4 + 0.2
-    });
-  }
+// 按真实时间播放，每次施法只记录位置与范围，无需为每个粒子建立对象。
+function playerCast(kind,x,y,radius,seconds) {
+  gameData.effects.push({type:'player_cast',kind,x,y,radius,lifetime:seconds,maxLifetime:seconds});
 }
 
-// 创建风效果
-function createWindEffect(x, y) {
-  for (let i = 0; i < 10; i++) {
-    const angle = (i / 10) * Math.PI * 2;
-    const distance = Math.random() * 1.5 + 0.5;
-
-    gameData.effects.push({
-      type: 'wind',
-      x: x + Math.cos(angle) * distance,
-      y: y + Math.sin(angle) * distance,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      angle: angle,
-      distance: distance
-    });
-  }
-}
-
-// 创建力之涌动特效
-function createForceEffect() {
-  for (let i = 0; i < 20; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'force',
-      x: x,
-      y: y,
-      lifetime: 0.8,
-      maxLifetime: 0.8,
-      size: Math.random() * 0.3 + 0.2
-    });
-  }
-}
-
-// 创建水之生灵特效
-function createWaterEffect() {
-  const cores = mapCores();
-  for (let i = 0; i < 15; i++) {
-    const {x: centerX, y: centerY} = cores[i % cores.length];
-    const angle = (i / 15) * Math.PI * 2;
-    const distance = Math.random() * 1.5 + 0.5;
-
-    gameData.effects.push({
-      type: 'water',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.7,
-      maxLifetime: 0.7,
-      angle: angle,
-      distance: distance
-    });
-  }
-}
-
-// 创建冰冻范围特效
-function createIceAreaEffect(centerX, centerY, range) {
-  // 创建冰冻范围的圆形特效
-  for (let i = 0; i < 30; i++) {
-    const angle = (i / 30) * Math.PI * 2;
-    const distance = range * (0.8 + Math.random() * 0.4);
-
-    gameData.effects.push({
-      type: 'ice_area',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.8,
-      maxLifetime: 0.8,
-      size: Math.random() * 0.3 + 0.2
-    });
-  }
-
-  // 创建中心冰晶
-  for (let i = 0; i < 15; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const distance = Math.random() * 2;
-
-    gameData.effects.push({
-      type: 'ice',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      size: Math.random() * 0.4 + 0.3
-    });
-  }
-}
-
-// 创建冰之固结特效
-function createIceEffect() {
-  for (let i = 0; i < 25; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'ice',
-      x: x,
-      y: y,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      size: Math.random() * 0.4 + 0.3
-    });
-  }
-}
-
-// 创建从天而降的光柱特效
-function createLightBeamEffect(x, y) {
-  gameData.effects.push({
-    type: 'light_beam',
-    x: x,
-    y: y,
-    lifetime: 0.5,
-    maxLifetime: 0.5
-  });
-}
-
-// 创建命之主宰特效
-function createLifeEffect() {
-  for (let i = 0; i < 12; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'life',
-      x: x,
-      y: y,
-      lifetime: 0.9,
-      maxLifetime: 0.9,
-      size: Math.random() * 0.5 + 0.3
-    });
-  }
+function createLightBeamEffect(x,y) {
+  playerCast('life',x,y,.65,.48);
 }
 
 // 创建终极信任特效
@@ -7962,9 +7809,9 @@ function showTowerInfo(tower) {
   towerInfoFireRate.textContent = Number(tower.fireRate.toFixed(3));
   if (tower.type === 'repair') {
     const rank = repairTeam().indexOf(tower);
-    const role = rank<0 ? '冻结中' : rank>2 ? '待命' : '治疗效率 ' + [100,50,25][rank] + '%';
+    const role = rank<0 ? '冻结中' : rank>2 ? '建筑维修' : '核心治疗效率 ' + [100,50,25][rank] + '%';
     const limit = tower.skillActive ? 45 : 30;
-    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点。' + tower.special;
+    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点 · 每次维修 ' + (40*repairAmount(tower.level)*(tower.repairMultiplier||1)) + ' 耐久。' + tower.special;
   } else if (tower.type === 'poison') {
     towerInfoSpecial.textContent = tower.special.replace('12点', poisonDose(tower)+'点');
   } else towerInfoSpecial.textContent = tower.special;
@@ -8223,8 +8070,8 @@ function updateMoneyDisplay() {
 }
 
 // 执行玩家技能效果
-function addSkillShield(amount) {
-  const gain = gameData.endlessMode.active ? Math.min(amount, Math.max(0, 100 - gameData.coreShield)) : amount;
+function addCoreShield(amount) {
+  const gain = Math.max(0,Math.min(amount, CORE_SHIELD_CAP - gameData.coreShield));
   gameData.coreShield += gain;
   return gain;
 }
@@ -8239,7 +8086,7 @@ function executePlayerSkill(skill) {
     case 'force':
       gameData.forceMultiplier = 1 + effectMultiplier;
       gameData.forceUntil = gameData.skillClock + 10000;
-      createForceEffect();
+      playerCast('force',0,0,1,.95);
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '力之涌现！伤害提升！', '#EF4444', 2);
       break;
 
@@ -8257,9 +8104,9 @@ function executePlayerSkill(skill) {
       const healAmount = 40 * effectMultiplier;
       const shieldAmount = 20 * effectMultiplier;
       gameData.coreHealth = Math.min(100, gameData.coreHealth + healAmount);
-      addSkillShield(shieldAmount);
+      addCoreShield(shieldAmount);
       updateGameInfo();
-      createWaterEffect();
+      for (const core of mapCores()) playerCast('water',core.x,core.y,1.35,1);
       showFloatingText(mapCores()[0].x, mapCores()[0].y, `+${Math.floor(healAmount)}`, '#10B981', 2);
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '水之生灵！', '#3B82F6', 2);
       break;
@@ -8289,7 +8136,6 @@ function executePlayerSkill(skill) {
         delay += 200; // 每个光柱之间间隔200ms
       }
 
-      createLifeEffect();
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '命之主宰！', '#A855F7', 2);
       break;
     }
@@ -8298,68 +8144,13 @@ function executePlayerSkill(skill) {
       const ultimateDamage = 4000 * effectMultiplier;
       const ultimateShield = 50 * effectMultiplier;
 
-      const gained = addSkillShield(ultimateShield);
+      const gained = addCoreShield(ultimateShield);
       updateGameInfo();
       createUltimateEffect();
       showFloatingText(mapCores()[0].x, mapCores()[0].y, `+${Math.floor(gained)}🛡️`, '#3B82F6', 2);
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '终极信任！', '#DC2626', 2);
       break;
     }
-  }
-}
-
-// 创建地震波效果
-function createEarthquakeWaveEffect(centerX, centerY, range) {
-  // 创建多个向外扩散的波纹
-  for (let wave = 0; wave < 3; wave++) {
-    for (let i = 0; i < 20; i++) {
-      const angle = (i / 20) * Math.PI * 2;
-      const distance = (wave + 1) * (range / 3);
-
-      gameData.effects.push({
-        type: 'earthquake_wave',
-        x: centerX,
-        y: centerY,
-        targetX: centerX + Math.cos(angle) * distance,
-        targetY: centerY + Math.sin(angle) * distance,
-        lifetime: 0.3 + wave * 0.2,
-        maxLifetime: 0.3 + wave * 0.2,
-        wave: wave,
-        angle: angle
-      });
-    }
-  }
-
-  // 创建中心震动效果
-  for (let i = 0; i < 15; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const distance = Math.random() * 1.5;
-
-    gameData.effects.push({
-      type: 'earthquake',
-      x: centerX + Math.cos(angle) * distance,
-      y: centerY + Math.sin(angle) * distance,
-      lifetime: 0.6,
-      maxLifetime: 0.6,
-      size: Math.random() * 0.5 + 0.3
-    });
-  }
-}
-
-// 创建地震效果
-function createEarthquakeEffect() {
-  for (let i = 0; i < 20; i++) {
-    const x = Math.random() * gameData.gridSize.width;
-    const y = Math.random() * gameData.gridSize.height;
-
-    gameData.effects.push({
-      type: 'earthquake',
-      x: x,
-      y: y,
-      lifetime: 0.5,
-      maxLifetime: 0.5,
-      size: Math.random() * 0.5 + 0.3
-    });
   }
 }
 
@@ -8793,7 +8584,6 @@ function updateStep() {
       delete tower.skillEndTime;
       delete tower.slowMultiplier;
       delete tower.pierceCount;
-      delete tower.stunDuration;
       delete tower.critRate;
       delete tower.repairMultiplier;
       delete tower.knockbackDistance;
@@ -9012,10 +8802,53 @@ function repairCore(tower,rank) {
   showFloatingText(tower.position.x,tower.position.y,'+'+Number(amount.toFixed(2)),'#10B981');
 }
 
+function weakestBuilding() {
+  let target = null;
+  for (const t of gameData.towers) {
+    if (t.type !== 'repair' && t.health > 0 && t.health < t.maxHealth &&
+        (!target || t.health < target.health)) target = t;
+  }
+  return target;
+}
+
+function updateRepairs(elapsed) {
+  const team = repairTeam();
+  if (!team.length || gameData.coreHealth <= 0) return;
+  let target = weakestBuilding();
+  const idle = gameData.coreHealth >= 100 && !target && gameData.coreShield < CORE_SHIELD_CAP;
+  let charge = 0;
+  for (const [rank,tower] of team.entries()) {
+    // 护盾按独立的游戏秒计时，冷却加速、技能和等级不影响充能。
+    if (idle && rank < 5) {
+      tower.chargeTime = (tower.chargeTime || 0) + gameData.effectiveDeltaTime;
+      const ticks = Math.floor(tower.chargeTime + 1e-8);
+      tower.chargeTime = Math.max(0,tower.chargeTime-ticks);
+      charge += ticks;
+    } else tower.chargeTime = 0;
+
+    tower.fireTimer += elapsed;
+    if (tower.fireTimer < tower.fireRate) continue;
+    tower.fireTimer = gameData.endlessMode.active ? Math.min(elapsed,tower.fireTimer-tower.fireRate) : 0;
+    const boost = tower.skillActive && tower.repairMultiplier;
+    if (gameData.coreHealth < 100 && gameData.repairUsed < (boost ? 45 : 30)) {
+      repairCore(tower,rank);
+      continue;
+    }
+    if (!target) continue;
+    const amount = Math.min(target.maxHealth-target.health,40 * repairAmount(tower.level) * (boost || 1));
+    target.health += amount;
+    if (target.health >= target.maxHealth/2) target.guardUsed = false;
+    recordShot(tower,target.position);
+    showFloatingText(target.position.x,target.position.y,'+'+amount+' 耐久','#60efbc');
+    target = weakestBuilding();
+  }
+  if (charge && addCoreShield(charge)) updateGameInfo();
+}
+
 // 更新炮塔
 function updateTowers() {
   gameData.repairTime += gameData.effectiveDeltaTime;
-  let team;
+  let hasRepair = false;
   const event = gameData.endlessMode.event;
   const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1);
   // 先处理烈火炮的防冻保护效果
@@ -9033,7 +8866,10 @@ function updateTowers() {
       }
     }
 
-    if (tower.isFrozen) return;
+    if (tower.isFrozen) {
+      if (tower.type === 'repair') tower.chargeTime = 0;
+      return;
+    }
 
     // 处理炮塔中毒效果
     if (tower.isPoisoned) {
@@ -9051,18 +8887,9 @@ function updateTowers() {
       }
     }
 
-    // 处理修理塔的治疗逻辑
     if (tower.type === 'repair') {
-      tower.fireTimer += elapsed;
-
-      if (tower.fireTimer >= tower.fireRate) {
-        team ??= repairTeam();
-        repairCore(tower,team.indexOf(tower));
-
-        // 重置计时器
-        tower.fireTimer = gameData.endlessMode.active ? Math.min(elapsed, tower.fireTimer - tower.fireRate) : 0;
-      }
-      return; // 修理塔不需要寻找目标
+      hasRepair = true;
+      return;
     }
 
     // 处理磁力炮的持续磁力效果
@@ -9097,6 +8924,7 @@ function updateTowers() {
       }
     }
   });
+  if (hasRepair) updateRepairs(elapsed);
 }
 
 // 处理烈火炮的防冻保护效果
@@ -9529,7 +9357,7 @@ function createElectroProjectile(tower, target) {
   const projectile = {
     type: 'electro',
     towerType: tower.type,
-    damage: shotDamage(tower),
+    damage: shotDamage(tower) * (tower.skillActive ? 2 : 1),
     position: { ...tower.position },
     target: { ...target.position },
     lock: target,
@@ -9806,6 +9634,11 @@ function vulnerability(monster) {
 }
 
 // 处理 projectile 命中
+function applyStun(monster,seconds) {
+  monster.isStunned = true;
+  monster.stunDuration = seconds * (monster.type === gameData.waveSettings.bossMonster ? .5 : 1);
+}
+
 function handleProjectileHit(projectile, targetMonster = null) {
   // 灼烧伤害倍率。
   const dotScale = gameData.endlessMode.active && projectile.tower?.baseStats?.damage ?
@@ -10003,8 +9836,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             const distance = Math.sqrt(dx * dx + dy * dy);
 
             if (distance <= stunRange && !monster.isStunned && monster.type !== 'mech') {
-              monster.isStunned = true;
-              monster.stunDuration = 1.5;
+              applyStun(monster,1.5);
               createStunEffect(monster.position.x, monster.position.y);
               showFloatingText(monster.position.x, monster.position.y, '眩晕!', '#8B5CF6');
             }
@@ -10037,46 +9869,25 @@ function handleProjectileHit(projectile, targetMonster = null) {
       });
       break;
 
-    case 'electro':
-      // 创建爆炸效果
-      createExplosion(projectile.position.x, projectile.position.y, 0.9);
-
-      // 眩晕范围受技能影响
-      const stunRange = (projectile.tower && projectile.tower.skillActive && projectile.tower.stunRangeMultiplier) ?
-        0.9 * projectile.tower.stunRangeMultiplier : 0.9;
-
-      // 眩晕时长受技能影响
-      const stunDuration = (projectile.tower && projectile.tower.skillActive && projectile.tower.stunDuration) ?
-        projectile.tower.stunDuration : 1;
-
-      // 伤害范围内的所有怪物并造成眩晕
-      gameData.monsters.forEach(monster => {
-        const dx = monster.position.x - projectile.position.x;
-        const dy = monster.position.y - projectile.position.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        if (distance <= stunRange) {
-          damageMonster(monster, projectile.damage, false, projectile.towerType);
-
-          // 更新炮塔伤害统计
-          if (projectile.towerType) {
-            if (!gameData.gameStats.towerDamage[projectile.towerType]) {
-              gameData.gameStats.towerDamage[projectile.towerType] = 0;
-            }
-            gameData.gameStats.towerDamage[projectile.towerType] += projectile.damage;
-          }
-
-          // 眩晕效果
-          if (!monster.isStunned && monster.type !== 'mech') {
-            monster.isStunned = true;
-            monster.stunDuration = stunDuration;
-
-            // 创建眩晕效果
-            createStunEffect(monster.position.x, monster.position.y);
-          }
-        }
-      });
+    case 'electro': {
+      const target = projectile.lock || targetMonster;
+      if (!target || target.health <= 0 || target.isInvulnerable) break;
+      if (target.type === 'shielder' && target.shieldHealth > 0) {
+        target.shieldHealth = 0;
+        target.shieldRegenTimer = 5;
+        showFloatingText(target.position.x,target.position.y,'破盾','#ffdb66');
+      }
+      if (target.type === 'carapace' && (target.plates ?? 3) > 0) {
+        target.plates = 0;
+        showFloatingText(target.position.x,target.position.y,'破甲','#ffdb66');
+      }
+      const heavy = ['heavy','mech',gameData.waveSettings.bossMonster].includes(target.type);
+      const damage = projectile.damage * (heavy ? 2 : 1);
+      damageMonster(target,damage,false,'electro');
+      const stats = gameData.gameStats.towerDamage;
+      stats.electro = (stats.electro || 0) + damage;
       break;
+    }
 
     case 'anti-air': {
       const primary = projectile.lock;
@@ -10274,6 +10085,7 @@ function updateMonsters() {
       if (monster.vulnerableTime < 1e-9) monster.vulnerableTime = 0;
     }
     if (monster.isFrozen) {
+      monster.frozenDuration ??= monster.frozenTimer || 0;
       monster.frozenDuration -= gameData.effectiveDeltaTime;
       if (monster.frozenDuration <= 0) {
         monster.isFrozen = false;
@@ -10940,6 +10752,7 @@ function updateEffects() {
         }
         break;
 
+      case 'player_cast':
       case 'earthquake':
       case 'earthquake_wave':
       case 'meteor':
@@ -11919,380 +11732,159 @@ function renderMonsters() {
   ctx.restore();
 }
 
-// 绘制 projectile
-function renderProjectiles() {
-  const currentSkin = gameData.towerSkins.availableSkins[gameData.towerSkins.currentSkin];
-  const skinColors = currentSkin.colors;
-
-  gameData.projectiles.forEach(projectile => {
-    const x = gameData.gridOffset.x + projectile.position.x * gameData.cellSize + gameData.cellSize / 2;
-    const y = gameData.gridOffset.y + projectile.position.y * gameData.cellSize + gameData.cellSize / 2;
-
-    const towerColor = skinColors[projectile.towerType] || null;
-
-    // 尾迹长度不超过飞行距离，避免在刚出膛时穿过塔身。
-    if (projectile.tower && gameData.displaySettings.particleQuality !== 'low') {
-      const dx = projectile.position.x - projectile.tower.position.x;
-      const dy = projectile.position.y - projectile.tower.position.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > 0.12) {
-        const tail = Math.min(heavyGuns.has(projectile.towerType) ? 0.85 : 0.48, distance);
-        ctx.save();
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = projectile.type === 'rocket' ? 4 : 2;
-        ctx.strokeStyle = flashColors[projectile.towerType] || '#fff';
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - dx / distance * tail * gameData.cellSize, y - dy / distance * tail * gameData.cellSize);
-        ctx.stroke();
-        ctx.restore();
+// 弹体和尾焰分开缓存，飞行中只改变方向和尾焰长度。
+const ammoSprites = new Map();
+function ammoSprite(kind, paint) {
+  const key = kind + paint;
+  if (ammoSprites.has(key)) return ammoSprites.get(key);
+  const hostile = kind === 'hostile';
+  const nuke = kind === 'howitzer';
+  const missile = nuke || hostile || kind === 'rocket' || kind === 'anti-air';
+  const color = hostile ? '#ff3157' : kind==='anti-air' ? '#5ed7ff' : flashColors[kind] || '#9ffaff';
+  const shell = hostile ? '#ff3658' : paint || color;
+  function surface(w,h) {
+    const canvas=document.createElement('canvas');
+    canvas.width=w*2;canvas.height=h*2;
+    const c=canvas.getContext('2d');
+    c.scale(2,2);
+    c.translate(w/2,h/2);
+    c.lineJoin='round';
+    c.lineCap='round';
+    return c;
+  }
+  const c=surface(96,80);
+  const tau=2*Math.PI;
+  function poly(fill,points,border) {
+    c.beginPath(); c.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+    c.closePath();c.fillStyle=fill;c.fill();
+    if(border){c.lineWidth=2;c.strokeStyle=border;c.stroke()}
+  }
+  function disc(x,y,r,fill) {
+    c.beginPath(); c.arc(x,y,r,0,tau); c.fillStyle=fill;c.fill();
+  }
+  function ring(r,stroke,w,start=0,end=tau) {
+    c.beginPath();c.arc(0,0,r,start,end);c.lineWidth=w;c.strokeStyle=stroke;c.stroke();
+  }
+  const metal=c.createLinearGradient(0,-12,0,12);
+  for(const [p,col] of [[0,'#536685'],[.24,'#f8ffff'],[.48,'#bdd5eb'],[.62,'#62789a'],[1,'#212e46']])metal.addColorStop(p,col);
+  const glow=c.createRadialGradient(0,0,4,0,0,39);
+  glow.addColorStop(0,color+'cb');glow.addColorStop(1,color+'00');
+  disc(0,0,39,glow);
+  const dark='#0b142b';
+  if(missile) {
+    // 导弹的整流罩、翼面、分节弹舱和喷管。核弹增加辐射标志和双束带。
+    const h=nuke?14:hostile?12:9;
+    for(const side of [-1,1]) {
+      c.save();c.scale(1,side);
+      poly(shell,[-5,h-2,-23,h+10,-34,h+10,-28,h-1],dark);
+      poly('#ffffffb0',[-10,h,-26,h+7,-31,h+7,-28,h+5]);
+      c.restore();
+    }
+    poly(metal,[-34,-8,-22,-6,-22,6,-34,8],dark);
+    poly(hostile?'#49152c':metal,[-27,-h,14,-h,29,-h*.56,38,0,29,h*.56,14,h,-27,h],dark);
+    poly(shell,[13,-h,27,-h*.73,38,0,27,h*.73,13,h],dark);
+    poly('#ffffffc0',[15,-h+1,27,-h*.57,33,-1,15,-h*.35]);
+    c.fillStyle=dark;c.fillRect(-24,-h,6,2*h);c.fillRect(8,-h,4,h*2);
+    c.fillStyle=color;c.fillRect(-22,-h,2,2*h);
+    c.fillStyle='#fff';c.fillRect(-33,-6,3,12);
+    if(nuke) {
+      c.translate(-5,0);disc(0,0,11,'#ffdb3b');disc(0,0,3,dark);
+      for(let i=0;i<3;i++){ring(7,dark,4,0,.82);c.rotate(tau/3)}
+    } else if(hostile) {
+      poly('#fff3cd',[-13,-8,3,0,-13,8,-7,0]);
+      c.fillStyle='#ff577b';c.fillRect(-16,-h,22,3);
+    } else {
+      c.fillStyle=shell;c.fillRect(-14,-3,17,6);
+      c.fillStyle='#faffff';c.fillRect(-11,-2,10,2);
+    }
+  } else if (kind==='sniper') {
+    poly(metal,[-36,-5,17,-5,39,0,17,5,-36,5],dark);
+    poly(shell,[13,-5,17,-5,39,0,17,5,13,5]);
+    c.fillStyle='#fff';c.fillRect(-32,-3,44,2);
+    for(const x of [-35,-30,1]){c.fillStyle=color;c.fillRect(x,-7,3,14)}
+  } else if (kind==='pierce' || kind==='rapid') {
+    const w=kind==='pierce'?14:8;
+    poly(metal,[-29,-6,13,-6,36,0,13,6,-29,6],dark);
+    poly(shell,[-11,-w,37,0,-11,w,1,0],dark);
+    poly(color,[-10,-w,37,0,1,0]);
+    poly('#ffffff',[-23,-2,31,0,-23,2]);
+    for(const x of [-26,-18]){c.fillStyle=color;c.fillRect(x,-9,4,18)}
+  } else if(kind==='ice') {
+    for(const s of [-1,1]){
+      c.save();c.scale(1,s);
+      poly('#71dfff',[-31,13,-18,1,13,7,-23,19],'#dbffff');
+      c.restore();
+    }
+    poly(shell,[-24,0,-6,-17,34,0,-6,17],'#ceffff');
+    poly('#93eeff',[-6,-16,34,0,-13,0]);poly('#fff',[-16,0,-6,-8,29,0]);
+  } else if(kind==='titan') {
+    poly(metal,[-25,-16,9,-16,24,-7,24,7,9,16,-25,16],dark);
+    poly(shell,[8,-16,23,-9,29,0,23,9,8,16],dark);
+    for(const x of [-20,-8]){c.fillStyle=dark;c.fillRect(x,-17,8,34);c.fillStyle=color;c.fillRect(x+2,-15,4,30)}
+    poly('#fff3ba',[10,-12,21,-7,26,-1,10,-4]);
+  } else if(kind==='flame') {
+    poly('#ff6026',[-38,-14,-15,-10,-22,-21,11,-14,23,0,11,14,-32,19,-16,7,-39,0]);
+    disc(4,0,14,'#ffbe31');disc(8,0,9,'#fffbd7');
+  } else if(kind==='poison') {
+    disc(0,0,20,dark);disc(0,0,17,shell);disc(2,1,13,'#adff48');
+    for(const [x,y,r] of [[-4,-7,4],[7,2,3],[-23,12,5],[-30,-5,3],[16,-14,5]]) {
+      disc(x,y,r,'#b0ff6d');disc(x-1,y-1,r*.55,'#fff');
+    }
+  } else {
+    disc(0,0,17,shell);disc(0,0,11,color);disc(1,-2,7,'#fff');
+    if(kind==='electro'){
+      ring(19,dark,5);
+      for(let i=0;i<4;i++){
+        ring(21,color,4,0,.8);
+        poly('#fff7b5',[16,1,26,0,22,6,34,3,19,11,21,5]);c.rotate(tau/4);
       }
+    } else if(kind==='shockwave'){
+      for(const r of [22,30,38])ring(r,r===30?'#fff':color,3,-.93,.93);
+    } else if(kind==='storm'){
+      for(let i=0;i<3;i++){c.rotate(tau/3);ring(22,color,5,.18,1.75);ring(30,'#b6ffff',2,-.12,1.05)}
+    } else ring(20,'#e2fcff',2);
+  }
+  const f=surface(96,48);
+  const trail=f.createLinearGradient(-48,0,48,0);
+  trail.addColorStop(0,color+'00');trail.addColorStop(.72,color+'b0');trail.addColorStop(1,'#fffce5');
+  f.fillStyle=trail;f.beginPath();f.moveTo(48,-10);
+  f.bezierCurveTo(25,-18,4,-3,-48,0);f.bezierCurveTo(-6,4,27,17,48,10);f.fill();
+  f.fillStyle='#fffde4';f.beginPath();f.moveTo(48,-5);f.lineTo(3,0);f.lineTo(48,5);f.fill();
+  const sprite={body:c.canvas,trail:f.canvas,missile};
+  ammoSprites.set(key,sprite);
+  return sprite;
+}
+
+const ammoSizes = {howitzer:1.13,hostile:1,rocket:.91,'anti-air':.7,titan:.78,
+  pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
+
+function renderProjectiles() {
+  const {cellSize,gridOffset,towerSkins,gameSpeed,displaySettings}=gameData;
+  const colors=towerSkins.availableSkins[towerSkins.currentSkin].colors;
+  for (const p of gameData.projectiles) {
+    const kind=p.isBossRocket?'hostile':p.towerType || p.type;
+    const sprite=ammoSprite(kind,colors[kind]);
+    const dest=p.target?.position || p.target;
+    const dx=p.direction?.x ?? (dest ? dest.x-p.position.x : 1);
+    const dy=p.direction?.y ?? (dest ? dest.y-p.position.y : 0);
+    const scale=Math.max(25,cellSize)*(ammoSizes[kind] || .58)/80;
+    const origin=p.tower?.position;
+    const flown=origin?Math.hypot(p.position.x-origin.x,p.position.y-origin.y):1.5;
+    const phase=flown*12+gameData.skillClock*.026;
+    ctx.save();
+    ctx.translate(gridOffset.x+(p.position.x+.5)*cellSize,gridOffset.y+(p.position.y+.5)*cellSize);
+    ctx.rotate(Math.atan2(dy,dx));
+    ctx.scale(scale,scale);
+    const nozzle=sprite.missile?32:14;
+    const length=Math.min(flown*cellSize/scale-nozzle,sprite.missile?73+12*Math.sin(phase):55);
+    if(length>0 && (sprite.missile || (displaySettings.particleQuality!=='low' && gameSpeed<8))) {
+      ctx.drawImage(sprite.trail,-nozzle-length,-24,length,48);
     }
-
-    // 绘制 projectile
-    switch (projectile.type) {
-      case 'normal':
-        switch (projectile.towerType) {
-          case 'energy':
-            ctx.fillStyle = towerColor || '#3B82F6';
-            ctx.beginPath();
-            ctx.arc(x, y, 4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#3B82F6', 30);
-            ctx.beginPath();
-            ctx.arc(x, y, 2, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'rapid':
-            ctx.fillStyle = towerColor || '#10B981';
-            ctx.beginPath();
-            ctx.arc(x, y, 3, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'ice':
-            ctx.fillStyle = towerColor || '#60A5FA';
-            ctx.beginPath();
-            ctx.moveTo(x, y - 6);
-            ctx.lineTo(x + 4, y);
-            ctx.lineTo(x, y + 6);
-            ctx.lineTo(x - 4, y);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#60A5FA', 30);
-            ctx.beginPath();
-            ctx.moveTo(x, y - 3);
-            ctx.lineTo(x + 2, y);
-            ctx.lineTo(x, y + 3);
-            ctx.lineTo(x - 2, y);
-            ctx.closePath();
-            ctx.fill();
-            break;
-
-          case 'titan':
-            ctx.fillStyle = towerColor || '#1F2937';
-            ctx.beginPath();
-            ctx.arc(x, y, 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#1F2937', 30);
-            ctx.beginPath();
-            ctx.arc(x, y, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#1F2937', 60);
-            ctx.beginPath();
-            ctx.arc(x, y, 2, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'storm':
-            ctx.fillStyle = towerColor || '#06B6D4';
-            ctx.beginPath();
-            ctx.arc(x, y, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = adjustColorBrightness(towerColor || '#06B6D4', 30);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(x, y, 7, 0, Math.PI * 2);
-            ctx.stroke();
-            break;
-
-          case 'flame':
-            ctx.fillStyle = towerColor || '#F59E0B';
-            ctx.beginPath();
-            ctx.arc(x, y, 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#F59E0B', 30);
-            ctx.beginPath();
-            ctx.arc(x, y, 4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#F59E0B', 60);
-            ctx.beginPath();
-            ctx.arc(x, y, 2, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'poison':
-            ctx.fillStyle = towerColor || '#10B981';
-            ctx.beginPath();
-            ctx.arc(x, y, 4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = adjustColorBrightness(towerColor || '#10B981', 60);
-            ctx.beginPath();
-            ctx.arc(x - 2, y - 2, 2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(x + 2, y + 1, 1.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(x + 1, y - 3, 1, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-
-          case 'shockwave':
-            ctx.fillStyle = towerColor || '#6366F1';
-            ctx.beginPath();
-            ctx.arc(x, y, 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = adjustColorBrightness(towerColor || '#6366F1', 30);
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(x, y, 9, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.strokeStyle = adjustColorBrightness(towerColor || '#6366F1', 60);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(x, y, 12, 0, Math.PI * 2);
-            ctx.stroke();
-            break;
-        }
-        break;
-
-      case 'anti-air':
-        ctx.fillStyle = towerColor || '#3B82F6';
-        ctx.save();
-        ctx.translate(x, y);
-        let aaAngle = 0;
-        if (projectile.target) {
-          const dx = projectile.target.x - projectile.position.x;
-          const dy = projectile.target.y - projectile.position.y;
-          aaAngle = Math.atan2(dy, dx);
-        }
-        ctx.rotate(aaAngle);
-        ctx.beginPath();
-        ctx.moveTo(0, -3);
-        ctx.lineTo(10, 0);
-        ctx.lineTo(0, 3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#3B82F6', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -1.5);
-        ctx.lineTo(6, 0);
-        ctx.lineTo(0, 1.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-        break;
-
-      case 'sniper':
-        ctx.fillStyle = towerColor || '#DC2626';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        // 计算方向
-        let sniperAngle = 0;
-        if (projectile.target) {
-          let targetX, targetY;
-          if (projectile.target.position) {
-            // 目标是怪物对象，使用实时位置
-            targetX = projectile.target.position.x;
-            targetY = projectile.target.position.y;
-          } else {
-            // 目标是固定位置
-            targetX = projectile.target.x;
-            targetY = projectile.target.y;
-          }
-          const dx = targetX - projectile.position.x;
-          const dy = targetY - projectile.position.y;
-          sniperAngle = Math.atan2(dy, dx);
-        }
-
-        ctx.rotate(sniperAngle);
-        ctx.beginPath();
-        ctx.moveTo(0, -4);
-        ctx.lineTo(20, 0);
-        ctx.lineTo(0, 4);
-        ctx.closePath();
-        ctx.fill();
-
-        // 尾焰
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#DC2626', 60);
-        ctx.beginPath();
-        ctx.moveTo(-10, -3);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-10, 3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-        break;
-
-      case 'pierce':
-        ctx.fillStyle = towerColor || '#8B5CF6';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        let angle = 0;
-        if (projectile.direction) {
-          angle = Math.atan2(projectile.direction.y, projectile.direction.x);
-        }
-
-        ctx.rotate(angle);
-
-        ctx.beginPath();
-        ctx.moveTo(0, -4);
-        ctx.lineTo(12, 0);
-        ctx.lineTo(0, 4);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#8B5CF6', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -2);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(0, 2);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
-        break;
-
-      case 'rocket':
-        ctx.fillStyle = towerColor || '#EF4444';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        let rocketAngle = 0;
-        if (projectile.target) {
-          const dx = projectile.target.x - projectile.position.x;
-          const dy = projectile.target.y - projectile.position.y;
-          rocketAngle = Math.atan2(dy, dx);
-        }
-
-        ctx.rotate(rocketAngle);
-
-        ctx.beginPath();
-        ctx.moveTo(0, -5);
-        ctx.lineTo(12, 0);
-        ctx.lineTo(0, 5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#EF4444', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -3);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(0, 3);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#EF4444', 60);
-        ctx.beginPath();
-        ctx.moveTo(-6, -4);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-6, 4);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#EF4444', 90);
-        ctx.beginPath();
-        ctx.moveTo(-4, -2);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-4, 2);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
-        break;
-
-      case 'electro':
-        ctx.fillStyle = towerColor || '#F59E0B';
-
-        ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#F59E0B', 30);
-        ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = towerColor || '#F59E0B';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x, y, 8, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = adjustColorBrightness(towerColor || '#F59E0B', 30);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(x, y, 11, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-
-      case 'howitzer':
-        ctx.fillStyle = towerColor || '#FFD700';
-
-        ctx.save();
-        ctx.translate(x, y);
-
-        let howitzerAngle = 0;
-        if (projectile.target) {
-          const dx = projectile.target.x - projectile.position.x;
-          const dy = projectile.target.y - projectile.position.y;
-          howitzerAngle = Math.atan2(dy, dx);
-        }
-
-        ctx.rotate(howitzerAngle);
-
-        ctx.beginPath();
-        ctx.moveTo(0, -8);
-        ctx.lineTo(16, 0);
-        ctx.lineTo(0, 8);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#FFD700', 30);
-        ctx.beginPath();
-        ctx.moveTo(0, -5);
-        ctx.lineTo(10, 0);
-        ctx.lineTo(0, 5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#FFD700', 60);
-        ctx.beginPath();
-        ctx.moveTo(-10, -6);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-10, 6);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = adjustColorBrightness(towerColor || '#FFD700', 90);
-        ctx.beginPath();
-        ctx.moveTo(-6, -3);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-6, 3);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
-        break;
-    }
-  });
+    if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
+    ctx.drawImage(sprite.body,-48,-40,96,80);
+    ctx.restore();
+  }
 }
 
 // 绘制爆炸效果
@@ -12310,6 +11902,169 @@ function renderExplosions() {
     ctx.arc(explosion.x, explosion.y, explosion.radius * explosion.time * 1.5, 0, Math.PI * 2);
     ctx.fill();
   });
+}
+
+// 技能特效在棋盘坐标中绘制，低画质和高倍速下减少装饰线条。
+function renderPlayerCast(e) {
+  const t = Math.max(0, Math.min(1, 1-e.lifetime/e.maxLifetime));
+  const u = 1-(1-t)**3;
+  const simple = gameData.gameSpeed >= 8 || gameData.displaySettings.particleQuality === 'low';
+  const tau = Math.PI*2;
+  const r = e.radius;
+  const size = gameData.cellSize;
+  const fade = Math.min(1,(1-t)*2.4);
+  const ring = (radius,color,width=.05,alpha=1,start=0,end=tau)=>{
+    ctx.beginPath();
+    ctx.arc(0,0,radius,start,end);
+    ctx.globalAlpha=fade*alpha;
+    ctx.lineWidth=width;
+    ctx.strokeStyle=color;
+    ctx.stroke();
+  };
+  const stroke = (color,width,alpha=1)=>{
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.globalAlpha=fade*alpha;
+    ctx.stroke();
+  };
+  const beam = (color,height,width)=>{
+    const gradient = ctx.createLinearGradient(0,0,0,-height);
+    gradient.addColorStop(0,color);
+    gradient.addColorStop(1,color+'00');
+    ctx.globalAlpha = fade;
+    ctx.fillStyle=gradient;
+    ctx.fillRect(-width/2,-height,width,height);
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(-width/10,-height*.55,width/5,height*.55);
+  };
+  ctx.save();
+  ctx.translate(gameData.gridOffset.x,gameData.gridOffset.y);
+  ctx.scale(size,size);
+  ctx.translate(e.x+.5,e.y+.5);
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  switch (e.kind) {
+    case 'sky': {
+      ring(r,'#ff903a',.04,.65);
+      ctx.save();
+      ctx.rotate(.48);
+      const fall = Math.max(0,1-5*t);
+      ctx.translate(0,-fall*4);
+      beam('#ff7636',3.3*(1-t),.42*(1-t));
+      ring(.17,'#ffd26b',.28);
+      ctx.restore();
+      const splash = Math.max(0,(t-.18)/.82);
+      if (splash>0) {
+        ring(r*Math.sqrt(splash),'#ffb141',.16*(1-splash));
+        ctx.beginPath();
+        const count=simple?8:18;
+        for (let i=0;i<count;i++) {
+          ctx.rotate(tau/count);
+          const d=Math.sqrt(splash)*(r+.24*Math.sin(i*17));
+          ctx.moveTo(d*.58,0);ctx.lineTo(d,0);
+        }
+        stroke('#ffcf72',.06);
+      }
+      break;
+    }
+    case 'wind': {
+      const count=simple?3:6;
+      ctx.rotate(t*4);
+      for(let i=0;i<count;i++) {
+        ctx.rotate(tau/count);
+        ctx.beginPath();
+        ctx.moveTo(r*(1-.6*t),0);
+        ctx.quadraticCurveTo(.25*r,-r*.32,.1,0);
+        stroke('#47e6e4',.055,.65);
+        const d=r*(1-t)**2;
+        ctx.beginPath();ctx.moveTo(d+.25,-.12);ctx.lineTo(d,0);ctx.lineTo(d+.22,.16);
+        stroke('#affff5',.065);
+      }
+      ring(.25+.55*(1-t),'#78ffef',.075);
+      break;
+    }
+    case 'earth': {
+      ring(r*u,'#ffc073',.08,.8);
+      ring(r*u*.77,'#ff8053',.04,.65);
+      const count=simple?7:13;
+      ctx.beginPath();
+      for(let i=0;i<count;i++) {
+        ctx.rotate(tau/count);
+        const d=r*u*(.82+.16*Math.cos(4*i));
+        ctx.moveTo(.2,0);ctx.lineTo(d*.42,.17);ctx.lineTo(d*.59,-.1);
+        ctx.lineTo(d*.72,.14);ctx.lineTo(d,0);
+      }
+      stroke('#ff8349',.13,.28);
+      stroke('#ffe1a0',.038,.9);
+      break;
+    }
+    case 'ice': {
+      ring(r,'#95eaff',.035,.52);
+      ring(r*u,'#5cd3ff',.08);
+      ctx.rotate(.4*t);
+      ctx.beginPath();
+      for(let i=0;i<6;i++) {
+        ctx.rotate(tau/6);
+        const d=r*u;
+        ctx.moveTo(0,0);ctx.lineTo(d,0);
+        for(const branch of (simple?[.68]:[.42,.68])) {
+          ctx.moveTo(d*(branch+.16),d*.12);ctx.lineTo(d*branch,0);ctx.lineTo(d*(branch+.16),-d*.12);
+        }
+      }
+      stroke('#79ceff',.14,.25);
+      stroke('#dcffff',.045,.85);
+      break;
+    }
+    case 'force': {
+      ctx.beginPath();
+      for (const tower of gameData.towers) {
+        const {x,y}=tower.position;
+        const h=y-.15-u*.78;
+        ctx.moveTo(x-.22,h);ctx.lineTo(x,h-.18);ctx.lineTo(x+.22,h);
+        if (!simple) {ctx.moveTo(x-.22,h+.25);ctx.lineTo(x,h+.07);ctx.lineTo(x+.22,h+.25);}
+      }
+      stroke('#ff702e',.16,.45);
+      stroke('#ffe17e',.065);
+      break;
+    }
+    case 'water': {
+      ring(r*u,'#36f6dc',.06,.8);
+      ring(1.1-.56*u,'#82bbff',.09);
+      ctx.beginPath();
+      for(let i=0;i<6;i++) {
+        ctx.rotate(tau/6);
+        const d=.62+.43*u;
+        ctx.moveTo(d,0);ctx.lineTo(d*.5,d*.866);
+      }
+      stroke('#8ae7ff',.046);
+      ctx.beginPath();
+      ctx.moveTo(-.22,-u);ctx.lineTo(.22,-u);ctx.moveTo(0,-u-.22);ctx.lineTo(0,-u+.22);
+      stroke('#60ffae',.13);
+      break;
+    }
+    case 'life':
+      beam('#ba75ff',4.6,.58*(1-t));
+      ring(.23+r*u,'#c899ff',.06);
+      ctx.rotate(t*2);
+      ctx.beginPath();ctx.rect(-r*.6,-r*.6,r*1.2,r*1.2);
+      stroke('#fbe3ff',.045);
+      break;
+    case 'ultimate': {
+      const x=(e.targetX-e.x)*t;
+      const height=gameData.gridSize.height;
+      ctx.translate(x,-.5);
+      ctx.beginPath();ctx.moveTo(0,0);
+      for (let i=1;i<=height*2;i++) ctx.lineTo(.14*Math.sin(i*4+t*30),i/2);
+      stroke('#f23462',.94,.2);stroke('#ff334d',.32,.75);stroke('#fff1c4',.075);
+      for (let i=0;i<height;i+=simple?2:1) {
+        ctx.beginPath();
+        ctx.moveTo(-.12,i+.5);ctx.lineTo(-1.25-.6*Math.sin(i+t*18),i+.5);
+        stroke('#ff603a',.06,.72);
+      }
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 // 绘制特效
@@ -12432,267 +12187,13 @@ function renderEffects() {
         ctx.stroke();
         break;
 
-      case 'earthquake': {
-        const quakeAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const quakeX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const quakeY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const quakeRadius = effect.size * gameData.cellSize;
-
-        ctx.strokeStyle = `rgba(194, 178, 128, ${quakeAlpha * 0.6})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(quakeX, quakeY, quakeRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(194, 178, 128, ${quakeAlpha * 0.3})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(quakeX, quakeY, quakeRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
+      case 'player_cast':
+        renderPlayerCast(effect);
         break;
-      }
-
-      case 'earthquake_wave': {
-        const waveAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const progress = 1 - (effect.lifetime / effect.maxLifetime);
-        const currentX = gameData.gridOffset.x + (effect.x + (effect.targetX - effect.x) * progress) * gameData.cellSize + gameData.cellSize / 2;
-        const currentY = gameData.gridOffset.y + (effect.y + (effect.targetY - effect.y) * progress) * gameData.cellSize + gameData.cellSize / 2;
-        const waveRadius = (1 + effect.wave) * 15 * progress;
-
-        ctx.strokeStyle = `rgba(194, 178, 128, ${waveAlpha * 0.8})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(currentX, currentY, waveRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(139, 92, 246, ${waveAlpha * 0.4})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(currentX, currentY, waveRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
+      case 'ultimate_wave':
+        // 保留原有碰撞采样，只绘制每道波前的第一行。
+        if (effect.y === 0) renderPlayerCast({...effect,kind:'ultimate'});
         break;
-      }
-
-      case 'meteor': {
-        const meteorAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const meteorX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const meteorY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const meteorRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(245, 158, 11, ${meteorAlpha * 0.8})`;
-        ctx.beginPath();
-        ctx.arc(meteorX, meteorY, meteorRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = `rgba(239, 68, 68, ${meteorAlpha * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(meteorX, meteorY, meteorRadius * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      }
-
-      case 'wind': {
-        const windAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const windX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const windY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const windRadius = effect.distance * gameData.cellSize;
-
-        ctx.strokeStyle = `rgba(6, 182, 212, ${windAlpha * 0.5})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(windX, windY, windRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(6, 182, 212, ${windAlpha * 0.3})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(windX, windY, windRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'force': {
-        const forceAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const forceX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const forceY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const forceRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(239, 68, 68, ${forceAlpha * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(forceX, forceY, forceRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(239, 68, 68, ${forceAlpha * 0.8})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(forceX, forceY, forceRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'water': {
-        const waterAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const waterX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const waterY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const waterRadius = effect.distance * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(59, 130, 246, ${waterAlpha * 0.4})`;
-        ctx.beginPath();
-        ctx.arc(waterX, waterY, waterRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(59, 130, 246, ${waterAlpha * 0.6})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(waterX, waterY, waterRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ice': {
-        const iceAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const iceX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const iceY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const iceRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(96, 165, 250, ${iceAlpha * 0.5})`;
-        ctx.beginPath();
-        ctx.arc(iceX, iceY, iceRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(96, 165, 250, ${iceAlpha * 0.7})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(iceX, iceY, iceRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ice_area': {
-        const iceAreaAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const iceAreaX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const iceAreaY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const iceAreaRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(96, 165, 250, ${iceAreaAlpha * 0.3})`;
-        ctx.beginPath();
-        ctx.arc(iceAreaX, iceAreaY, iceAreaRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(96, 165, 250, ${iceAreaAlpha * 0.5})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(iceAreaX, iceAreaY, iceAreaRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'frozen_monster': {
-        const frozenAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        if (gameData.monsters[effect.monsterIndex]) {
-          const monster = gameData.monsters[effect.monsterIndex];
-          const frozenX = gameData.gridOffset.x + monster.position.x * gameData.cellSize + gameData.cellSize / 2;
-          const frozenY = gameData.gridOffset.y + monster.position.y * gameData.cellSize + gameData.cellSize / 2;
-
-          ctx.fillStyle = `rgba(96, 165, 250, ${frozenAlpha * 0.4})`;
-          ctx.beginPath();
-          ctx.arc(frozenX, frozenY, gameData.cellSize * 0.5, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = `rgba(96, 165, 250, ${frozenAlpha * 0.6})`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(frozenX, frozenY, gameData.cellSize * 0.5, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        break;
-      }
-
-      case 'light_beam': {
-        const beamAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const beamX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const beamY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const beamHeight = (1 - effect.lifetime / effect.maxLifetime) * gameData.cellSize * 3;
-
-        ctx.fillStyle = `rgba(168, 85, 247, ${beamAlpha * 0.6})`;
-        ctx.fillRect(beamX - 10, beamY - beamHeight, 20, beamHeight);
-
-        ctx.strokeStyle = `rgba(168, 85, 247, ${beamAlpha * 0.8})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(beamX, beamY - beamHeight);
-        ctx.lineTo(beamX, beamY);
-        ctx.stroke();
-
-        ctx.fillStyle = `rgba(168, 85, 247, ${beamAlpha * 0.8})`;
-        ctx.beginPath();
-        ctx.arc(beamX, beamY, 15, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      }
-
-      case 'life': {
-        const lifeAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const lifeX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const lifeY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const lifeRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(168, 85, 247, ${lifeAlpha * 0.5})`;
-        ctx.beginPath();
-        ctx.arc(lifeX, lifeY, lifeRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(168, 85, 247, ${lifeAlpha * 0.7})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(lifeX, lifeY, lifeRadius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ultimate': {
-        const ultimateAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const ultimateX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const ultimateY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const ultimateRadius = effect.size * gameData.cellSize;
-
-        ctx.fillStyle = `rgba(220, 38, 38, ${ultimateAlpha * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(ultimateX, ultimateY, ultimateRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(220, 38, 38, ${ultimateAlpha * 0.8})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(ultimateX, ultimateY, ultimateRadius * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-
-      case 'ultimate_wave': {
-        const waveAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const waveX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const waveY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const waveTargetX = gameData.gridOffset.x + effect.targetX * gameData.cellSize + gameData.cellSize / 2;
-        const waveTargetY = gameData.gridOffset.y + effect.targetY * gameData.cellSize + gameData.cellSize / 2;
-
-        const gradient = ctx.createLinearGradient(waveX, waveY, waveTargetX, waveTargetY);
-        gradient.addColorStop(0, `rgba(220, 38, 38, 0)`);
-        gradient.addColorStop(0.3, `rgba(220, 38, 38, ${waveAlpha * 0.4})`);
-        gradient.addColorStop(0.7, `rgba(220, 38, 38, ${waveAlpha * 0.6})`);
-        gradient.addColorStop(1, `rgba(220, 38, 38, 0)`);
-
-        ctx.fillStyle = gradient;
-        ctx.fillRect(waveX, waveY - gameData.cellSize * 0.5, waveTargetX - waveX, gameData.cellSize);
-
-        ctx.strokeStyle = `rgba(220, 38, 38, ${waveAlpha * 0.5})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(waveX, waveY);
-        ctx.lineTo(waveTargetX, waveTargetY);
-        ctx.stroke();
-        break;
-      }
 
       case 'energy_hit':
         ctx.fillStyle = `rgba(${effect.color}, ${alpha * 0.6})`;
@@ -13685,6 +13186,20 @@ function resumeSession() {
     const save = decodeSession(localStorage.getItem(sessionKey));
     const {state,map,normal,endless,now} = save;
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
+    // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
+    for (const key of ['skills','playerSkills','towerTypes','monsterTypes']) {
+      for (const saved of state[key]) {
+        const fresh = gameData[key].find(item=>item.id===saved.id);
+        if (!fresh) continue;
+        if (fresh.description) saved.description=fresh.description;
+        if (fresh.special) saved.special=fresh.special;
+        if (saved.id==='electro') saved.name=fresh.name;
+      }
+    }
+    for (const tower of state.towers) {
+      tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
+    }
+    state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];
     mapConfigs[state.selectedMap] = map;

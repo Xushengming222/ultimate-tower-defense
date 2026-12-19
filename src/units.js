@@ -17,10 +17,10 @@ const unitArt = (() => {
   };
 
   // 只在首次使用或更换皮肤时绘制细节，帧内仅叠放图层和状态标记。
-  function sprite(kind, type) {
-    const key = kind + '/' + type;
+  function sprite(kind,type,tier,skin) {
+    const key = kind+'/'+type+'/'+tier+'/'+skin;
     const color = kind === 'enemy' ? enemyPaint[type] :
-      gameData.towerSkins.availableSkins[gameData.towerSkins.currentSkin].colors[type] || towerPaint[type];
+      gameData.towerSkins.availableSkins[skin].colors[type] || towerPaint[type];
     const entry = cache.get(key);
     if (entry && entry.color === color) return entry.canvas;
     const canvas = document.createElement('canvas');
@@ -29,8 +29,13 @@ const unitArt = (() => {
     c.setTransform(2,0,0,2,80,80);
     c.lineJoin = c.lineCap = 'round';
     const pen = brushes(c, color || rim);
-    if (kind === 'base') chassis(pen);
-    else if (kind === 'head') turret(pen,type);
+    if (kind==='base') {
+      chassis(pen);
+      if (!isMobileVersion && skin!=='default') skinFrame(pen,skin);
+    } else if (kind==='head') {
+      turret(pen,type);
+      if (tier) equipment(pen,tier);
+    }
     else enemy(pen,type);
     canvas.addEventListener('contextlost', () => cache.delete(key));
     cache.set(key,{canvas,color});
@@ -66,6 +71,80 @@ const unitArt = (() => {
       c.restore();
     }
     return {c,color,paint,bright,metal,dark,path,line,disk,mirror,glow};
+  }
+
+  // 皮肤改变装甲轮廓，等级配件随炮头旋转。仅生成缓存图时绘制。
+  function skinFrame(p,skin) {
+    const {c,path,line,disk,paint,metal,dark,color,glow,mirror}=p;
+    mirror(()=>{
+      switch(skin) {
+        case 'gold':
+          path('M-30 -13L-33 -34L-23 -25L-15 -35L-10 -24L-19 -20Z',paint);
+          disk(-23,-25,3,'#fff5c0');line('M-29 10V22L-20 30H-8','#ffe487',4);break;
+        case 'neon':
+          line('M-8 -29H-23L-31 -21V20L-22 29H-8',color,6);
+          line('M-8 -29H-23L-31 -21V20L-22 29H-8',white,1.7);break;
+        case 'crystal':
+          path('M-18 -16L-22 -35L-34 -21L-26 -5Z',paint);
+          path('M-22 -34L-27 -19L-18 -16Z',white,null);
+          path('M-17 21L-28 9L-32 28L-20 33Z',paint);break;
+        case 'shadow':
+          path('M-17 -18Q-34 -18 -31 -36Q-42 -9 -22 4L-36 27L-14 17Z',dark);
+          line('M-31 -19L-24 -9M-28 17L-21 13',color,3);break;
+        case 'rainbow':
+          ['#fb7185','#facc15','#5eead4','#8b9aff'].forEach((ink,i)=>{
+            c.beginPath();c.arc(0,0,30,Math.PI/2+i*.785+.04,Math.PI/2+(i+1)*.785-.04);
+            c.strokeStyle=ink;c.lineWidth=6;c.stroke();
+          });break;
+        case 'cyber':
+          path('M-34 -21H-24V21H-34Z',dark);
+          for(const y of [-14,0,14]) {line('M-34 '+y+'h10',color,4);disk(-34,y,2,white,null)}
+          line('M-21 -29H-7V-23',color,4);break;
+        case 'dragon':
+          path('M-19 -15Q-36 -18 -35 -35L-26 -22L-18 -34L-10 -20Z',paint);
+          path('M-22 -6L-34 4L-28 6L-33 20L-20 27L-26 15Z',paint);
+          glow(-21,-21,3);break;
+        case 'phoenix':
+          for(let j=0;j<3;j++) {
+            c.save();c.rotate(-.35*j);
+            path('M-18 10Q-39 -3 -35 -28Q-30 -10 -18 -12Z',j===1?metal:paint);
+            c.restore();
+          }break;
+        case 'galaxy':
+          c.save();c.rotate(-.53);c.beginPath();c.ellipse(0,0,37,15,0,1.58,4.71);
+          c.strokeStyle=color;c.lineWidth=4;c.stroke();glow(-35,3,4);c.restore();glow(-18,-26,2);break;
+        case 'mech':
+          path('M-34 -23H-24V23H-34Z',metal);
+          for(let j=-18;j<22;j+=9)line('M-33 '+j+'h8',ink,4);break;
+        case 'elemental':
+          for(const sign of [-1,1]) {
+            c.save();c.scale(1,sign);path('M-20 -14Q-36 -20 -32 -32Q-11 -33 -20 -14Z',sign>0?paint:'#4ed8c9');
+            line('M-29 -29L-20 -17',white,2);c.restore();
+          }break;
+      }
+    });
+  }
+
+  function equipment(p,tier) {
+    const {c,path,line,metal,dark,paint,glow}=p;
+    const side=()=>{
+      if(tier>=1) path('M-17 -16L-8 -25H7L14 -17L4 -14Z',metal);
+      if(tier>=2) path('M-20 -15L-27 -30L-4 -21L-10 -13Z',paint);
+      if(tier>=3) {
+        path('M-2 -23H19L25 -17L14 -12H-2Z',dark);
+        line('M4 -18H18',white,3);
+      }
+      if(tier>=4) {
+        path('M-13 -23L-6 -32H11L18 -24L5 -21Z','#eead46');
+        glow(2,-26,3);
+      }
+      if(tier>=5) {
+        path('M-27 -8L-34 -27L-17 -16L-22 -7Z','#fff1ae');
+        path('M15 -14L32 -26L27 -10L19 -7Z','#f6b742');
+        line('M21 -13L28 -19',white,2);
+      }
+    };
+    side(); c.save(); c.scale(1,-1); side(); c.restore();
   }
 
   function chassis({c,path,disk,line,dark,color}) {
@@ -315,28 +394,28 @@ const unitArt = (() => {
     }
   }
 
-  function stamp(c,kind,type,x,y,size) {
+  function stamp(c,kind,type,x,y,size,tier=0,skin=gameData.towerSkins.currentSkin) {
     const side = size * 1.25;
-    c.drawImage(sprite(kind,type), x-side/2,y-side/2,side,side);
+    c.drawImage(sprite(kind,type,tier,skin), x-side/2,y-side/2,side,side);
   }
 
-  function drawTower(c,type,x,y,size,angle,recoil=0) {
-    stamp(c,'base',type,x,y,size);
+  function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=gameData.towerSkins.currentSkin) {
+    stamp(c,'base',type,x,y,size,0,skin);
     c.save();
     c.translate(x,y);
     c.rotate(angle);
-    stamp(c,'head',type,-recoil,0,size);
+    stamp(c,'head',type,-recoil,0,size,isMobileVersion?0:Math.floor(level/10),skin);
     c.restore();
   }
 
-  function icon(kind,type) {
+  function icon(kind,type,level=1,skin=gameData.towerSkins.currentSkin) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 112;
     canvas.className = 'unit-icon';
     canvas.setAttribute('aria-hidden','true');
     const c = canvas.getContext('2d');
     if(kind==='enemy') stamp(c,kind,type,56,56,96);
-    else drawTower(c,type,56,56,94,['repair','magnetic'].includes(type)?0:-Math.PI/6);
+    else drawTower(c,type,56,56,94,['repair','magnetic'].includes(type)?0:-Math.PI/6,0,level,skin);
     return canvas;
   }
   return {stamp,drawTower,icon,enemyPaint};

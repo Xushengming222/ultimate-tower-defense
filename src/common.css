@@ -2127,3 +2127,25 @@ body:has(#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #
   .report-card dl {gap:0 12px}
   .report-card dl div {display:block;padding:8px 0}
 }
+/* 电脑版边栏收起后宽度归零，折叠按钮保留在画布边缘。 */
+html[data-device="desktop"] .game-content {overflow:hidden}
+#skill-selection-container,#tower-selection-container {flex:none;min-width:0;transition:width .2s ease!important}
+#skill-selection-container.skill-selection-collapsed,#tower-selection-container.tower-selection-collapsed {width:0!important}
+.skill-selection-collapsed #skill-selection,.tower-selection-collapsed #tower-selection {display:none!important}
+#game-screen #skill-selection-container #skill-selection,#tower-selection-container #tower-selection {
+  box-sizing:border-box;min-width:0;overflow-x:hidden;background:#0e1b30!important;
+  scrollbar-width:thin;scrollbar-color:#405976 transparent;gap:8px;padding:9px!important
+}
+#skill-selection-toggle,#tower-selection-toggle {width:24px;height:54px;border:1px solid #496585;box-shadow:none;transition:background .14s;background:#203858;color:#bcdbff}
+#skill-selection-toggle {right:-24px;border-radius:0 10px 10px 0;border-left:none}
+#tower-selection-toggle {left:-24px;border-radius:10px 0 0 10px;border-right:none}
+#skill-selection-toggle:hover,#tower-selection-toggle:hover {background:#275f97;color:white}
+#tower-selection-container .tower-option {box-sizing:border-box;flex:none;padding:10px 12px;border-radius:12px;margin:0;background:#172840;border:1px solid #304562}
+#tower-selection-container .tower-option:is(:hover,.selected) {background:#213d65;border-color:#75baff}
+#tower-selection-container .tower-option p {margin:3px 0;color:#bdd1ea}
+#tower-selection-container .tower-option h3 {margin:0 0 5px;font-size:15px}
+#game-screen #skill-selection .skill-actions {display:flex;gap:6px}
+#game-screen #skill-selection .skill-auto {width:64px!important;flex:none;background:#213550!important;color:#adbeda!important;border:1px solid #415875!important;font-size:12px!important}
+#game-screen #skill-selection .skill-auto[aria-pressed=true] {color:#8affda!important;border-color:#42c2a9!important;background:#144343!important}
+#tower-readout {position:fixed;z-index:1100;pointer-events:none;border:1px solid #426689;border-radius:12px;background:#0b192ef7;color:#deebfa;padding:12px 15px;max-width:238px;white-space:pre-line;font:13px/1.75 system-ui;box-shadow:0 10px 22px #0006}
+#tower-readout::first-line {color:#74e5d4;font-weight:700;font-size:15px}

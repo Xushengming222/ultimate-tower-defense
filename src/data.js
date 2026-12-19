@@ -445,7 +445,9 @@ const gameData = {
 };
 
 // 保存初始数据（用于重置）
-const initialTowerTypes = JSON.parse(JSON.stringify(gameData.towerTypes));
+
+if (!isMobileVersion) gameData.monsterTypes.find(m=>m.id==='boss').special=
+  '仅风暴炮可击退0.2格，眩晕时长为普通怪的1/4，减速幅度为普通怪的1/2。可召唤援军，无尽阶段每8秒发射最多2枚火箭，每枚对建筑造成200点耐久伤害，可被防空炮拦截';
 const initialMonsterTypes = JSON.parse(JSON.stringify(gameData.monsterTypes));
 
 // 拐点展开成单格路径，移动、禁建、战场和选图预览共用同一份坐标。
@@ -580,8 +582,29 @@ function mapCores(map = mapConfigs[gameData.selectedMap]) {
 
 // 平衡参数以建造时的数据为基准，技能加成和升级互不覆盖。
 const baseTowerHealth = 2000;
-function levelStats(base, level) {
-  const n = level - 1;
+if (!isMobileVersion) {
+  const info={
+    storm:'沿路径击退0.5格，对Boss击退0.2格',
+    ice:'命中减速25%，持续5秒',laser:'直线最多额外命中2个目标，各受25%伤害',
+    pierce:'直线穿透4个目标，后续伤害逐个衰减35%',
+    rocket:'半径0.65格，最多溅射2个目标，各受25%伤害。对重甲、机械和Boss仅造成55%伤害',
+    'anti-air':'仅对空，半径0.85格，最多2个邻近无人机各受35%伤害。每4秒拦截1枚Boss火箭',
+    howitzer:'手动打击半径1.65格内最近的10个目标，造成真实伤害',
+    magnetic:'每次脉冲影响最近4个地面目标，牵引最多0.8格，减速22.5%持续1.6秒。Boss免疫牵引，机械士兵免疫控制',
+    prism:'最多折射2次，每次伤害降低40%，折射距离最多2格',
+    shockwave:'半径0.8格内最多眩晕3个目标0.75秒，Boss时间为1/4，机械士兵免疫'
+  };
+  const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮依次发射5枚火箭弹',
+    magnetic:'10秒内减速提升至45%，牵引距离提升至1.6格',prism:'10秒内最多折射4次，伤害提升50%',
+    poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标',flame:'10秒内灼烧0.75格内最多3个目标'};
+  for (const t of gameData.towerTypes) if (info[t.id]) t.special=info[t.id];
+  for (const s of gameData.skills) if (skills[s.id]) s.description=skills[s.id];
+}
+const initialTowerTypes = JSON.parse(JSON.stringify(gameData.towerTypes));
+const MAX_TOWER_LEVEL = isMobileVersion ? 60 : 50;
+const playerLevelCap = isMobileVersion ? Infinity : 20;
+function levelStats(base, level, cap=MAX_TOWER_LEVEL) {
+  const n = (level - 1)*59/(cap-1);
   const fixedRange = ['sniper','repair','howitzer'].includes(base.id);
   const growth = 1 + 0.32 * n + 0.012 * n * n / (1 + n / 50);
   const haste = 1 + 0.65 * n / (n + 10);
@@ -593,7 +616,7 @@ function levelStats(base, level) {
   };
 }
 
-const MAX_TOWER_LEVEL = 60;
+
 function upgradeBy(tower, levels) {
   levels = Math.min(levels, MAX_TOWER_LEVEL - tower.level);
   if (levels <= 0) return;
@@ -663,7 +686,8 @@ function earnGold(amount) {
   if (gameData.endlessMode.active) gameData.endlessMode.totalMoneyEarned += amount;
 }
 
-function awardKill(monster) {
+function awardKill(monster,player=false) {
+  if (!isMobileVersion && (player || monster.playerKill)) return 0;
   const base = monster.reward ?? gameData.monsterTypes.find(m => m.id === monster.type)?.reward ?? 14;
   const multiplier = gameData.difficultySettings[gameData.difficulty].rewardMultiplier;
   const wave = monster.spawnWave ?? gameData.currentWave;

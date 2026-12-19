@@ -4,6 +4,7 @@ const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 
 (async () => {
+  const lineup=process.argv[4] || 'mixed';
   const goal = Number(process.argv[2] || 300);
   const seed = Number(process.argv[3] || 962);
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
@@ -11,7 +12,7 @@ const assert = require('node:assert/strict');
     const page = await browser.newPage({offline:true});
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
     await page.goto(pathToFileURL('dist/launch.html').href);
-    const result = await page.evaluate(({goal,seed}) => {
+    const result = await page.evaluate(({goal,seed,lineup}) => {
       // 跳过画面和等待时间，保留出怪、伤害、事件、经济与冷却的实际计算。
       let now = 10000000, id = 0;
       const tasks = new Map();
@@ -30,7 +31,7 @@ const assert = require('node:assert/strict');
       }
       const score = ([x,y]) => g.path.filter(p=>Math.hypot(p.x-x,p.y-y)<=5).length + (x<6?5:0);
       slots.sort((a,b)=>score(b)-score(a));
-      const order = ['energy','rapid','pierce','flame','anti-air','laser','titan','sniper','rocket','titan','repair','laser'];
+      const order = lineup==='splash' ? ['rocket','prism'] : lineup==='rocket' ? ['rocket'] : ['energy','rapid','pierce','flame','anti-air','laser','titan','sniper','rocket','titan','repair','laser'];
       let built = 0;
       function buy() {
         while (built < 24) {
@@ -69,9 +70,10 @@ const assert = require('node:assert/strict');
         }
       }
       throw Error('Wave stalled: '+g.currentWave);
-    }, {goal,seed});
+    }, {goal,seed,lineup});
+    console.log(lineup,result.at(-1));
     console.table(result);
-    if (goal===300 && seed===962) {
+    if (lineup==='mixed' && goal===300 && seed===962) {
       assert.equal(result.at(-1).wave,300);
       assert.ok(result.at(-1).health>0);
     }

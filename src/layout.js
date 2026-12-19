@@ -99,7 +99,7 @@ const gameControls = isMobileVersion ? String.raw`
       <div class="game-content" style="position: absolute; top: 60px; left: 0; width: 100%; height: calc(100% - 60px); display: flex;">
         <div class="skill-selection-container" id="skill-selection-container" style="width: 220px; transition: all 0.3s ease;">
           <div class="skill-selection-toggle" id="skill-selection-toggle">
-            <i class="fa fa-chevron-right" id="skill-toggle-icon"></i>
+            <i class="fa fa-chevron-left" id="skill-toggle-icon"></i>
           </div>
           <div class="skill-selection" id="skill-selection" style="width: 100%; padding: 10px; background-color: rgba(15, 23, 42, 0.8); overflow-y: auto; z-index: 20;"></div>
         </div>
@@ -110,7 +110,7 @@ const gameControls = isMobileVersion ? String.raw`
 
         <div class="tower-selection-container" id="tower-selection-container" style="width: 220px; transition: all 0.3s ease;">
           <div class="tower-selection-toggle" id="tower-selection-toggle">
-            <i class="fa fa-chevron-left" id="toggle-icon"></i>
+            <i class="fa fa-chevron-right" id="toggle-icon"></i>
           </div>
           <div class="tower-selection" id="tower-selection" style="width: 100%; padding: 10px; background-color: rgba(15, 23, 42, 0.8); overflow-y: auto; z-index: 20;"></div>
         </div>

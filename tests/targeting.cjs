@@ -32,7 +32,7 @@ const assert = require('node:assert/strict');
       const press=selector=>mobile?page.tap(selector):page.click(selector);
       const target=()=>page.evaluate(()=>findTarget(gameData.towers[0])?.health);
       assert.equal(await target(),50);
-      for(const [mode,hp] of [['farthest',200],['highest',500],['lowest',10],['nearest',50]]) {
+      for(const [mode,hp] of [['farthest',mobile?200:500],['highest',500],['lowest',10],['nearest',50]]) {
         await press('[data-aim="'+mode+'"]');
         assert.equal(await target(),hp);
       }
@@ -91,7 +91,7 @@ const assert = require('node:assert/strict');
         gameData.monsters=[drone,near,ground];
         createAAProjectile(aa,drone);
         updateProjectiles();
-        check(drone.health===120 && near.health===160 && ground.health===200,'air splash');
+        check(drone.health===120 && near.health===(isMobileVersion?160:200) && ground.health===200,'air splash');
         const rocket={isBossRocket:true,type:'rocket',position:{x:5,y:1},target:{x:5,y:3},damage:200,speed:3};
         gameData.projectiles=[rocket];
         updateProjectiles();

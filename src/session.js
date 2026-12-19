@@ -22,22 +22,59 @@ function remainingDistance(m) {
 }
 
 function normalSpeed() {
+  forcedSpeedUntil=0;
   gameData.gameSpeed = 1;
   speedBtn.textContent = '1×';
   document.getElementById('speed-slider').value = 1;
 }
 
+let forcedSpeedUntil=0;
+function coreThreat() {
+  if (!alertRanges.ground && !alertRanges.airEnabled) return;
+  return gameData.monsters.find(m=>{
+    const range=m.isFlying ? (alertRanges.airEnabled ? alertRanges.air : 0) : alertRanges.ground;
+    return range && m.health>0 && remainingDistance(m)<=range;
+  });
+}
 function checkCoreAlert() {
-  if (gameData.gameSpeed <= 1) return;
-  for (const m of gameData.monsters) {
-    if (m.isFlying && !alertRanges.airEnabled) continue;
-    const range = m.isFlying ? alertRanges.air : alertRanges.ground;
-    if (range && m.health > 0 && remainingDistance(m) <= range) {
-      normalSpeed();
-      sessionNotice((m.isFlying ? '无人机' : '地面怪')+'接近核心 · 已降至 1 倍速');
-      return;
+  if (gameData.gameSpeed<=1 || performance.now()<forcedSpeedUntil) return;
+  const m=coreThreat();
+  if (!m) return;
+  normalSpeed();
+  sessionNotice((m.isFlying ? '无人机' : '地面怪')+'接近核心 · 已降至 1 倍速');
+}
+
+function bindSpeedSlider(slider) {
+  const setSpeed=value=>{
+    gameData.gameSpeed=value;
+    slider.value=value;
+    speedBtn.textContent=value+'×';
+  };
+  let pending=0;
+  slider.addEventListener('input',()=>{
+    const speed=Math.min(maxGameSpeed,slider.valueAsNumber);
+    pending=0;
+    if (!isMobileVersion && speed>1 && performance.now()>=forcedSpeedUntil && coreThreat()) {
+      pending=speed;
+      gameData.gameSpeed=1;
+      speedBtn.textContent='1×';
+    } else setSpeed(speed);
+  });
+  // 松手再询问，拖动经过多个刻度只弹一次。
+  slider.addEventListener('change',()=>{
+    if (!pending) return;
+    const requested=pending;
+    pending=0;
+    normalSpeed();
+    if (!coreThreat()) return setSpeed(requested);
+    const confirmed=window.confirm('核心预警中，是否强制加速至 '+requested+' 倍？\n确认后 3 秒内可自由调速，危险未解除将恢复 1 倍。');
+    gameData.lastTime=0;
+    if (confirmed) {
+      forcedSpeedUntil=performance.now()+3000;
+      setSpeed(requested);
+      sessionNotice('强制加速 · 3 秒后重新检查预警');
     }
-  }
+  });
 }
 
 function advanceActions(ms) {
@@ -52,6 +89,7 @@ function advanceActions(ms) {
       if (target) createRocketProjectile(tower,target);
     } else if (monster && monster.health > 0 && gameData.monsters.includes(monster)) {
       damageMonster(monster,damage,true);
+      if (!isMobileVersion && monster.health<=0) monster.playerKill=true;
       createLightBeamEffect(monster.position.x,monster.position.y);
     }
     return false;
@@ -104,6 +142,7 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
+if (!isMobileVersion) savedFields.push('desktopRules');
 function showResume(wave) {
   const button = document.getElementById('resume-game');
   button.classList.toggle('hidden', !wave);
@@ -156,6 +195,28 @@ function resumeSession() {
     }
     for (const tower of state.towers) {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
+    }
+    if (!isMobileVersion) {
+      state.playerSkillCooldowns={};
+      for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
+      if (!state.desktopRules) {
+        // 把旧等级按升级进度折算，保留损伤比例和正在生效的技能。
+        for (const t of state.towers) {
+          const base=t.baseStats || state.towerTypes.find(b=>b.id===t.type);
+          const ratio=t.health/t.maxHealth;
+          t.level=Math.min(50,1+Math.round((t.level-1)*49/59));
+          const stats=levelStats(base,t.level);
+          for (const key of ['damage','range','fireRate']) {
+            const original='original'+key[0].toUpperCase()+key.slice(1);
+            const buff=t[original] ? t[key]/t[original] : 1;
+            if (t[original]!==undefined) t[original]=stats[key];
+            t[key]=stats[key]*buff;
+          }
+          t.maxHealth=stats.maxHealth;
+          t.health=Math.ceil(stats.maxHealth*ratio);
+        }
+        state.desktopRules=1;
+      }
     }
     state.skillPoints ??= skillCapacity;
     state.regenLevel ??= 0;

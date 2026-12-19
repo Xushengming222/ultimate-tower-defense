@@ -62,7 +62,7 @@ const assert=require('node:assert/strict');
         activateSkillEffect('electro'); shoot(boss);
         check(boss.health===1728 && !boss.isStunned && mech.health===2000,'single target');
         handleProjectileHit({type:'normal',towerType:'shockwave',tower:shock,damage:72,position:boss.position},boss);
-        check(boss.stunDuration===.75 && armor.stunDuration===1.5 && !mech.isStunned,'stun');
+        check(boss.stunDuration===(isMobileVersion?.75:.1875) && armor.stunDuration===(isMobileVersion?1.5:.75) && !mech.isStunned,'stun');
         g.gameSpeed=16;
         g.monsters=[target('normal')];
         executeIceSkill(4,4);

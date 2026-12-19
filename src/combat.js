@@ -58,7 +58,7 @@ function updateStep() {
   remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
   gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
 
-  gameData.skillClock += 1000 * (gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime);
+  gameData.skillClock += 1000 * (!isMobileVersion || gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime);
   recoverPoints(gameData.effectiveDeltaTime);
   advanceEndlessSpawns(gameData.effectiveDeltaTime);
   gameData.lastSpatialUpdate += gameData.effectiveDeltaTime;
@@ -140,6 +140,7 @@ function updateStep() {
     }
   });
 
+  if (!isMobileVersion) autoCastSkills();
   if (gameData.coreHealth>0 && gameData.isWaveActive && gameData.monsters.length === 0 && gameData.monstersSpawned >= gameData.totalMonstersInWave) {
     gameData.isWaveActive = false;
     gameData.waveStartTime = Date.now(); // 开始5秒倒计时
@@ -443,8 +444,46 @@ function handleFlameTowerProtection() {
 
 // 寻找目标
 // 普通攻击和主动齐射共用优先级。血量相同时选近处目标，完全相同时按出场顺序。
+const airTowers=new Set(['prism','rocket','howitzer','sniper','anti-air']);
+function validLayer(type,m) {
+  const air=m.isFlying || m.type==='drone';
+  return type==='anti-air' ? m.type==='drone' : isMobileVersion || !air || airTowers.has(type);
+}
+
+// 先选直接命中的目标，再按距离选有限个邻居。挤在同一点也不能绕过数量上限。
+function nearbyHits(type,center,radius,count,primary) {
+  if (isMobileVersion) return gameData.monsters;
+  const hits=[];
+  for (const m of gameData.monsters) {
+    if (m.health<=0 || !validLayer(type,m)) continue;
+    const d=(m.position.x-center.x)**2+(m.position.y-center.y)**2;
+    if (d>radius*radius) continue;
+    const score=m===primary?-1:d;
+    if (hits.length===count && hits[count-1].score<=score) continue;
+    let i=hits.length;
+    while(i && hits[i-1].score>score) i--;
+    hits.splice(i,0,{score,m});
+    if (hits.length>count) hits.pop();
+  }
+  return hits.map(h=>h.m);
+}
+
+function desktopBlast(p) {
+  const nuke=p.type==='howitzer', radius=nuke?1.65:.65;
+  const hits=nearbyHits(p.type,p.position,radius,nuke?10:3,p.lock);
+  createExplosion(p.position.x,p.position.y,radius);
+  const stats=gameData.gameStats.towerDamage;
+  hits.forEach((m,i)=>{
+    const armored=['heavy','mech',gameData.waveSettings.bossMonster].includes(m.type);
+    const damage=nuke ? p.damage : p.damage*(i ? .25 : 1)*(armored ? .55 : 1);
+    damageMonster(m,damage,nuke,p.type);
+    stats[p.type]=(stats[p.type]||0)+damage;
+  });
+  if (nuke) showFloatingText(p.position.x,p.position.y,'核弹打击!','#F59E0B',2);
+}
+
 function canAimAt(tower, m) {
-  return m.health > 0 && !m.isGhostInvisible && (tower.type !== 'anti-air' || m.type === 'drone');
+  return m.health > 0 && !m.isGhostInvisible && validLayer(tower.type,m);
 }
 
 function findTarget(tower, range = attackRange(tower)) {
@@ -657,9 +696,10 @@ function createLaserEffect(tower, target) {
   const distance = Math.sqrt(dx * dx + dy * dy);
   const direction = { x: dx / distance, y: dy / distance };
 
+  let extraHits=0;
   // 检查路径上的其他怪物
   gameData.monsters.forEach(monster => {
-    if (monster === target) return;
+    if (monster === target || !isMobileVersion && (!canAimAt(tower,monster) || extraHits>=2)) return;
 
     // 计算怪物到激光起点的向量
     const mx = monster.position.x - tower.position.x;
@@ -683,8 +723,9 @@ function createLaserEffect(tower, target) {
 
     // 如果距离小于0.5格，怪物在激光线上
     // 根据游戏速度调整命中阈值，避免高倍速下激光跳过目标
-    if (distanceToLine < 0.5) {
-      const damage = shotDamage(tower) * 0.4;
+    if (distanceToLine < (isMobileVersion ? .5 : .28)) {
+      extraHits++;
+      const damage = shotDamage(tower) * (isMobileVersion ? .4 : .25);
       damageMonster(monster, damage, false, tower.type);
 
       // 更新炮塔伤害统计
@@ -701,8 +742,8 @@ function createPrismLaserEffect(tower, firstTarget) {
   let currentTarget = firstTarget;
   let damage = shotDamage(tower);
   let reflectedTargets = [firstTarget];
-  const maxReflections = (tower.skillActive && tower.reflectionCount) ? tower.reflectionCount : 5;
-  const damageReduction = 0.2;
+  const maxReflections = !isMobileVersion ? (tower.skillActive?4:2) : (tower.skillActive && tower.reflectionCount) ? tower.reflectionCount : 5;
+  const damageReduction = isMobileVersion ? .2 : .4;
 
   // 对第一个目标造成伤害
   damageMonster(firstTarget, damage, false, tower.type);
@@ -756,7 +797,7 @@ function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
 
   gameData.monsters.forEach(monster => {
     // 排除已反射的目标
-    if (reflectedTargets.includes(monster)) return;
+    if (reflectedTargets.includes(monster) || !isMobileVersion && !canAimAt(tower,monster)) return;
 
     // 计算距离
     const dx = monster.position.x - currentTarget.position.x;
@@ -768,7 +809,7 @@ function findNextPrismTarget(tower, currentTarget, reflectedTargets) {
     const towerDy = monster.position.y - tower.position.y;
     const towerDistance = Math.sqrt(towerDx * towerDx + towerDy * towerDy);
 
-    if (towerDistance <= attackRange(tower) && distance < closestDistance) {
+    if ((isMobileVersion || distance<=2) && towerDistance <= attackRange(tower) && distance < closestDistance) {
       closestDistance = distance;
       closestTarget = monster;
     }
@@ -910,7 +951,7 @@ function createMagneticEffect(tower) {
   const range=attackRange(tower), damage=shotDamage(tower);
   const {x,y}=tower.position;
   let nearest=Infinity, angle=0;
-  for (const m of monstersInRange(tower,range)) {
+  for (const m of isMobileVersion ? monstersInRange(tower,range) : nearbyHits('magnetic',tower.position,range,4)) {
     if (m.health<=0) continue;
     const hp=m.health, shield=m.shieldHealth, speed=m.speed, before=m.position;
     if (damage>0) damageMonster(m,damage,false,tower.type);
@@ -918,7 +959,7 @@ function createMagneticEffect(tower) {
       pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
       m.originalSpeed ??= m.speed;
       m.isSlowed=true;
-      m.speed=Math.min(m.speed,m.originalSpeed*(tower.skillActive ? .1 : .55));
+      m.speed=Math.min(m.speed,m.originalSpeed*slowedSpeed(m,tower.skillActive ? .9 : .45));
       m.slowDuration=Math.max(m.slowDuration || 0,1.6);
     }
     // 只刷新已有减速的时长时不闪光。一次范围攻击只指向最近的实际受影响目标。
@@ -1053,7 +1094,7 @@ function updateProjectiles() {
         const {x, y} = projectile.direction;
         const hits = [];
         for (const monster of gameData.monsters) {
-          if (monster.health <= 0 || projectile.hitTargets.has(monster)) continue;
+          if (!validLayer('pierce',monster) || monster.health <= 0 || projectile.hitTargets.has(monster)) continue;
           const dx = monster.position.x - projectile.position.x;
           const dy = monster.position.y - projectile.position.y;
           const along = Math.max(0, Math.min(step, dx*x + dy*y));
@@ -1064,9 +1105,10 @@ function updateProjectiles() {
         for (const {monster} of hits) {
           if (projectile.hitTargets.size >= projectile.penetration) break;
           projectile.hitTargets.add(monster);
-          damageMonster(monster, projectile.damage, false, projectile.towerType);
+          const dealt=projectile.damage*(isMobileVersion?1:.65**(projectile.hitTargets.size-1));
+          damageMonster(monster,dealt,false,projectile.towerType);
           const stats = gameData.gameStats.towerDamage;
-          stats.pierce = (stats.pierce || 0) + projectile.damage;
+          stats.pierce = (stats.pierce || 0) + dealt;
         }
         projectile.position.x += x * step;
         projectile.position.y += y * step;
@@ -1101,9 +1143,32 @@ function vulnerability(monster) {
 }
 
 // 处理 projectile 命中
+function slowedSpeed(m,reduction) {
+  const resistance=m.type===gameData.waveSettings.bossMonster ? .5 : 1;
+  return 1-reduction*(isMobileVersion ? 1 : .5*resistance);
+}
+
 function applyStun(monster,seconds) {
   monster.isStunned = true;
-  monster.stunDuration = seconds * (monster.type === gameData.waveSettings.bossMonster ? .5 : 1);
+  monster.stunDuration = seconds * (isMobileVersion ? 1 : .5) * (monster.type === gameData.waveSettings.bossMonster ? (isMobileVersion ? .5 : .25) : 1);
+}
+
+// 按实际路段长度退回，保留小数进度，拐角处也不吸附到格点。
+function stormPush(m) {
+  const path=monsterRoute(m);
+  if (!path?.length || !Number.isInteger(m.pathIndex)) return;
+  let i=Math.min(m.pathIndex,path.length-1);
+  let offset=(i===path.length-1?0:m.progress||0)-(m.type===gameData.waveSettings.bossMonster ? .2 : .5);
+  while (offset<0 && i>0) {
+    i--;
+    offset+=Math.hypot(path[i+1].x-path[i].x,path[i+1].y-path[i].y);
+  }
+  const a=path[i],b=path[i+1]||a;
+  const dx=b.x-a.x,dy=b.y-a.y;
+  m.pathIndex=i;
+  m.progress=Math.max(0,offset);
+  const fraction=m.progress/(Math.hypot(dx,dy)||1);
+  m.position={x:a.x+dx*fraction,y:a.y+dy*fraction};
 }
 
 function handleProjectileHit(projectile, targetMonster = null) {
@@ -1118,6 +1183,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
     return;
   }
 
+  if (!isMobileVersion && ['rocket','howitzer'].includes(projectile.type)) return desktopBlast(projectile);
   switch (projectile.type) {
     case 'normal':
     case 'sniper':
@@ -1125,8 +1191,8 @@ function handleProjectileHit(projectile, targetMonster = null) {
       const aimed = projectile.aimedAt;
       const hitAim = aimed && aimed.health > 0 && gameData.monsters.includes(aimed) &&
         Math.hypot(aimed.position.x-projectile.position.x,aimed.position.y-projectile.position.y) <= .5;
-      const monsterToDamage = targetMonster || (hitAim ? aimed : findClosestMonster(projectile.position.x, projectile.position.y, 0.5));
-      if (monsterToDamage) {
+      const monsterToDamage = targetMonster || (hitAim ? aimed : findClosestMonster(projectile.position.x, projectile.position.y, 0.5, projectile.towerType));
+      if (monsterToDamage && validLayer(projectile.towerType,monsterToDamage)) {
         // 造成伤害
         damageMonster(monsterToDamage, projectile.damage, false, projectile.towerType);
 
@@ -1146,7 +1212,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             const freezeRange = 1.5;
 
             // 对范围内的所有敌人造成冻结效果
-            gameData.monsters.forEach(monster => {
+            nearbyHits(projectile.towerType,projectile.position,0.8,3,monsterToDamage).forEach(monster => {
               const dx = monster.position.x - projectile.position.x;
               const dy = monster.position.y - projectile.position.y;
               const distance = Math.sqrt(dx * dx + dy * dy);
@@ -1168,13 +1234,13 @@ function handleProjectileHit(projectile, targetMonster = null) {
             if (!monsterToDamage.isSlowed && monsterToDamage.type !== 'mech') {
               monsterToDamage.isSlowed = true;
               monsterToDamage.originalSpeed = monsterToDamage.speed;
-              monsterToDamage.speed *= 0.5;
+              monsterToDamage.speed *= slowedSpeed(monsterToDamage,.5);
               monsterToDamage.slowDuration = 5;
               createFreezeEffect(monsterToDamage.position.x, monsterToDamage.position.y);
             } else if (monsterToDamage.isSlowed && monsterToDamage.type !== 'mech') {
               // 如果已经被减速，取更强的减速效果
               const currentSlowFactor = monsterToDamage.speed / monsterToDamage.originalSpeed;
-              const newSlowFactor = Math.min(currentSlowFactor, 0.5);
+              const newSlowFactor = Math.min(currentSlowFactor, slowedSpeed(monsterToDamage,.5));
               monsterToDamage.speed = monsterToDamage.originalSpeed * newSlowFactor;
               // 延长持续时间
               monsterToDamage.slowDuration = Math.max(monsterToDamage.slowDuration, 5);
@@ -1189,7 +1255,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             const burnDuration = projectile.tower.burnDuration || 3;
 
             // 对范围内的所有敌人造成灼烧伤害
-            gameData.monsters.forEach(monster => {
+            nearbyHits(projectile.towerType,projectile.position,0.75,3,monsterToDamage).forEach(monster => {
               const dx = monster.position.x - projectile.position.x;
               const dy = monster.position.y - projectile.position.y;
               const distance = Math.sqrt(dx * dx + dy * dy);
@@ -1238,6 +1304,8 @@ function handleProjectileHit(projectile, targetMonster = null) {
             createCritEffect(monsterToDamage.position.x, monsterToDamage.position.y);
             gameData.gameStats.towerDamage.sniper += projectile.damage;
           }
+        } else if (!isMobileVersion && projectile.towerType==='storm') {
+          stormPush(monsterToDamage);
         } else if (projectile.towerType === 'storm' && monsterToDamage.type !== gameData.waveSettings.bossMonster) {
           // 风暴炮：击退敌人1格距离
           const dx = monsterToDamage.position.x - projectile.tower.position.x;
@@ -1287,7 +1355,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
           const spread = tower.skillActive && tower.poisonMultiplier;
           const dose = poisonDose(tower) * (spread || 1);
           applyPoison(monsterToDamage, dose);
-          if (spread) for (const other of gameData.monsters) {
+          if (spread) for (const other of nearbyHits('poison',projectile.position,.75,3,monsterToDamage)) {
             if (other !== monsterToDamage && Math.hypot(other.position.x-projectile.position.x,
               other.position.y-projectile.position.y) <= 1.5) applyPoison(other, dose);
           }
@@ -1297,7 +1365,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             1.5 * projectile.tower.stunRangeMultiplier : 1.5;
 
           // 对范围内的所有怪物造成眩晕效果
-          gameData.monsters.forEach(monster => {
+          nearbyHits(projectile.towerType,projectile.position,stunRange*.8/1.5,3,monsterToDamage).forEach(monster => {
             const dx = monster.position.x - projectile.position.x;
             const dy = monster.position.y - projectile.position.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
@@ -1338,7 +1406,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
 
     case 'electro': {
       const target = projectile.lock || targetMonster;
-      if (!target || target.health <= 0 || target.isInvulnerable) break;
+      if (!target || !validLayer('electro',target) || target.health <= 0 || target.isInvulnerable) break;
       if (target.type === 'shielder' && target.shieldHealth > 0) {
         target.shieldHealth = 0;
         target.shieldRegenTimer = 5;
@@ -1361,10 +1429,10 @@ function handleProjectileHit(projectile, targetMonster = null) {
       if (!primary || primary.type !== 'drone') break;
       const {x,y} = primary.position;
       let total = 0;
-      for (const m of gameData.monsters) {
+      for (const m of nearbyHits('anti-air',primary.position,.85,3,primary)) {
         if (m.type !== 'drone' || m.health <= 0) continue;
         if ((m.position.x-x)**2 + (m.position.y-y)**2 > 1.5**2) continue;
-        const damage = projectile.damage * (m === primary ? 1 : 0.5);
+        const damage = projectile.damage * (m === primary ? 1 : isMobileVersion ? .5 : .35);
         damageMonster(m,damage,false,'anti-air');
         total += damage;
       }
@@ -1406,7 +1474,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
 }
 
 // 寻找最近的怪物
-function findClosestMonster(x, y, radius) {
+function findClosestMonster(x, y, radius, type) {
   let closestMonster = null;
   let closestDistance = Infinity;
 
@@ -1415,7 +1483,7 @@ function findClosestMonster(x, y, radius) {
     const dy = monster.position.y - y;
     const distance = Math.sqrt(dx * dx + dy * dy);
 
-    if (monster.health > 0 && !monster.isGhostInvisible && distance < closestDistance && distance <= radius) {
+    if (validLayer(type,monster) && monster.health > 0 && !monster.isGhostInvisible && distance < closestDistance && distance <= radius) {
       closestDistance = distance;
       closestMonster = monster;
     }
@@ -1522,7 +1590,7 @@ function updateMonsters() {
       handleKillStreak();
 
       // 显示浮动文本
-      showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
+      if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
 
       // 播放敌人死亡音效
       soundManager.playSound('enemyDieSound');
@@ -2019,10 +2087,11 @@ function updateMonsters() {
 
 // 伤害怪物
 function damageMonster(monster, damage, isTrueDamage = false, towerType = null) {
+  if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
   damage *= vulnerability(monster);
 
-  const showHit = towerType !== 'magnetic' && remainingHitVisuals > 0;
+  const showHit = towerType !== 'magnetic' && (isMobileVersion || towerType!=='rocket') && remainingHitVisuals > 0;
   if (showHit) remainingHitVisuals--;
 
   // 真实伤害：无视护甲和技能
@@ -2269,11 +2338,11 @@ function updateEffects() {
 
                 gameData.monsters.splice(i, 1);
 
-                const money = awardKill(monster);
+                const money = awardKill(monster,true);
                 handleKillStreak();
                 updateGameInfo();
 
-                showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
+                if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
                 soundManager.playSound('enemyDieSound');
 
                 refreshBossAfterRemoval(monster);

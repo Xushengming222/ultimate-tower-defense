@@ -37,6 +37,7 @@ async function build() {
   fs.mkdirSync('dist', {recursive:true});
   const themes = {};
   for (const name of ['launch', 'phone']) {
+    if (process.argv.includes('--desktop') && name.includes('phone')) continue;
     const entry = read(name + '.html');
     const device = entry.match(/data-device="(\w+)"/)[1];
     themes[device] ??= await compileTheme(device);

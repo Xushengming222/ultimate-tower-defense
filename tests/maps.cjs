@@ -162,7 +162,7 @@ const assert = require('node:assert/strict');
         gameData.isPaused=false;
         for(let i=0;i<41;i++) updateGame();
         check(!energy.skillActive && energy.damage===16,'speed and skill duration');
-        check(gameData.monstersSpawned>70 && gameData.monstersSpawned<=120,'speed and spawns');
+        check((isMobileVersion ? gameData.monstersSpawned>70 && gameData.monstersSpawned<=120 : gameData.monstersSpawned===33),'speed and spawns');
         check(addCoreShield(180)===180 && addCoreShield(80)===20,'shield limit');
         startNextWave();
         check(gameData.currentBoss?.spawnWave===300 && !gameData.endlessMode.event,'boss 300');

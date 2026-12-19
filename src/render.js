@@ -363,7 +363,7 @@ function renderTowers() {
     const progress = shot ? (now - shot.time) / shot.duration : 1;
     const active = progress >= 0 && progress < 1;
     const recoil = active && heavyGuns.has(tower.type) ? .09*size*Math.sin(Math.PI*Math.sqrt(progress)) : 0;
-    unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil);
+    unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level);
     if (tower.guardTime > 0 || tower.isFrozen || tower.isPoisoned || tower.skillActive) {
       const color = tower.guardTime > 0 ? '#60eaff' : tower.isFrozen ? '#83eaff' : tower.isPoisoned ? '#a8ee45' : '#ffda58';
       ctx.beginPath();
@@ -404,7 +404,48 @@ function renderTowers() {
 }
 
 // 绘制塔的攻击范围预览
+let readout, readoutTower, nextReadout=0;
+function updateTowerReadout() {
+  const g=gameData,t=g.hoverTower;
+  if (!t || g.gameState!=='game' || g.selectedTowerForInfo || Date.now()-g.hoverStartTime<2000 || !g.towers.includes(t)) {
+    if (readout && !readout.hidden) readout.hidden=true;
+    return;
+  }
+  if (readoutTower===t && !readout.hidden && performance.now()<nextReadout) return;
+  readoutTower=t;
+  nextReadout=performance.now()+120;
+  if (!readout) {
+    readout=document.createElement('aside');
+    readout.id='tower-readout';
+    document.body.append(readout);
+  }
+  const buffs=[],event=g.endlessMode.event;
+  if (t.skillActive) buffs.push(g.skills.find(s=>s.id===t.type).name+' '+Math.ceil((t.skillEndTime-g.skillClock)/1000)+'秒');
+  if (g.forceUntil>g.skillClock) buffs.push('力之涌现 ×'+g.forceMultiplier);
+  if (t.guardTime>0) buffs.push('濒危保护');
+  if (t.isPoisoned) buffs.push('中毒 · 伤害减半');
+  if (t.isFrozen) buffs.push('冻结');
+  const eventName={towerCooldown:'射速提升',towerBonus:'炮塔强化',towerRange:'射程提升',damageBoost:'伤害提升',criticalBoost:'暴击提升'}[event];
+  if (eventName) buffs.push(eventName);
+  const haste=event==='towerCooldown'?1.2:event==='towerBonus'?1.1:1;
+  const hit=t.type==='repair'?'维修 '+repairAmount(t.level)*(t.repairMultiplier||1):'伤害 '+(+shotDamage(t).toFixed(1));
+  const lines=[t.name+'  Lv.'+t.level+'  ·  '+layerLabel(t.type),
+    '耐久 '+Math.ceil(t.health)+' / '+t.maxHealth,
+    hit+'    射程 '+attackRange(t)+' 格',
+    '攻速 '+(haste/t.fireRate).toFixed(2)+' 次/秒',
+    '状态  '+(buffs.join(' · ')||'正常')];
+  readout.textContent=lines.join('\n');
+  readout.hidden=false;
+  const rect=gameCanvas.getBoundingClientRect(),size=g.cellSize;
+  const x=rect.left+(g.gridOffset.x+(t.position.x+.5)*size)*rect.width*(g.pixelRatio||1)/gameCanvas.width;
+  const y=rect.top+(g.gridOffset.y+(t.position.y+.5)*size)*rect.height*(g.pixelRatio||1)/gameCanvas.height;
+  const gap=size*.8+6;
+  readout.style.left=Math.max(6,x+gap+readout.offsetWidth<innerWidth?x+gap:x-gap-readout.offsetWidth)+'px';
+  readout.style.top=Math.max(6,Math.min(innerHeight-readout.offsetHeight-6,y-readout.offsetHeight/2))+'px';
+}
+
 function renderTowerRangePreview() {
+  if (!isMobileVersion) updateTowerReadout();
   let tower, x, y;
 
   if (gameData.hoverTower && gameData.hoverStartTime !== 0) {
@@ -548,8 +589,60 @@ function renderMonsters() {
 
 // 弹体和尾焰分开缓存，飞行中只改变方向和尾焰长度。
 const ammoSprites = new Map();
-function ammoSprite(kind, paint) {
-  const key = kind + paint;
+// 每套弹药的上翼、尾迹和高光。镜像下翼，保留炮种原有的弹芯。
+const ammoStyles = {
+  gold:['#ffbd28','#fff5ac','M-25 -7L-36 -25L-17 -18L-11 -28L-4 -16L15 -19L6 -9Z','M48 -8L10 -12L-10 -6L13 -6ZM-12 -7l-7 -6l-7 6l7 5Z'],
+  neon:['#14f1ff','#ff61da','M-32 -9H8L23 -21H-16L-24 -16H8L3 -13H-32Z','M48 -6H10L-1 -14H-40V-10H-3L8 -2H48Z'],
+  crystal:['#8cdaff','#efffff','M-30 -9L-37 -24L-17 -21L-8 -10ZM-11 -12L0 -27L26 -8Z','M48 -4L14 -18L3 -7L19 -3ZM-4 -8L-19 -14L-38 -5Z'],
+  shadow:['#9954eb','#301754','M14 -9Q-15 -41 -43 -17Q-21 -19 -25 -5L-9 -12Z','M48 -4Q20 -24 -8 -12T-48 -12Q-32 0 -8 -6T48 -4Z'],
+  rainbow:['#ff6f96','#ffdc56','M-23 -8Q-18 -35 14 -17Q-7 -18 -5 -8Z','M48 -6H-44V-1H48Z'],
+  cyber:['#45ef65','#caffb6','M-31 -9V-19H-14V-26H0V-18H17V-9Z','M48 -14h-20v10h20ZM21 -14H9V-4H21ZM0 -14h-9v10H0ZM-19 -14h-6v10h6Z'],
+  dragon:['#f73e59','#ffb27f','M21 -8L-23 -32L-17 -21L-41 -26L-21 -7L-11 -15L-6 -9Z','M48 -4L23 -19L27 -10L0 -16L9 -7L-38 -11L8 -1Z'],
+  phoenix:['#ff7619','#ffe781','M15 -7Q-10 -9 -36 -34Q-34 -21 -23 -17L-42 -19Q-24 -2 15 -7Z','M48 -2Q23 -24 -6 -18Q18 -16 22 -8Q-8 -14 -45 -3Q-10 -9 48 -2Z'],
+  galaxy:['#b18aff','#ffedff','M-29 -18L-21 -22L-18 -31L-15 -22L-6 -18L-15 -15L-18 -8L-21 -15Z','M48 -6Q18 -27 -16 -9T-46 -8Q-36 4 -14 -5T48 -6Z'],
+  mech:['#91a8c2','#fff0bd','M-30 -10V-22H8L17 -13L8 -9Z','M48 -13H30L23 -4H41ZM20 -13H2L-5 -4H13ZM-8 -13H-26L-33 -4H-15Z'],
+  elemental:['#ff8840','#41f4db','M14 -8Q-8 -39 -32 -14Q-17 -17 -12 -6Z','M48 -6Q18 -25 -11 -9Q19 -14 48 -2ZM-20 -8Q-27 -18 -42 -8Q-28 0 -20 -8Z']
+};
+
+function decorateAmmo(c,f,style,skin,paint) {
+  const [accent,light,wing,jet]=style;
+  const main=paint && (skin==='dragon'||skin==='cyber') ? paint : accent;
+  const fin=new Path2D(wing), wake=new Path2D(jet);
+  f.clearRect(-48,-24,96,48);
+  for(const side of [1,-1]) {
+    c.save(); f.save();
+    c.scale(1,side); f.scale(1,side);
+    const ink=skin==='elemental' && side<0 ? light : main;
+    c.strokeStyle='#09152b'; c.lineWidth=4; c.stroke(fin);
+    c.fillStyle=ink; c.fill(fin);
+    c.strokeStyle=light; c.lineWidth=1.8; c.stroke(fin);
+    if(skin==='mech'||skin==='cyber') {
+      c.fillStyle='#172b3d';
+      for(let x=-26;x<0;x+=9)c.fillRect(x,-18,5,7);
+    }
+    if(skin==='galaxy') {
+      c.beginPath();c.ellipse(0,0,33,11,-.44,Math.PI,2*Math.PI);
+      c.strokeStyle=main;c.lineWidth=3;c.stroke();
+    }
+    f.fillStyle=ink;f.fill(wake);
+    if(skin==='rainbow') {
+      for(const [i,col] of ['#5eead4','#facc15','#fb7185','#a78bfa'].entries()){
+        f.fillStyle=col; f.fillRect(-45+i*6,-5*i-5,93-i*6,5);
+        c.strokeStyle=col;c.lineWidth=4;c.beginPath();c.arc(-5,0,20,i*.64+Math.PI,(i+1)*.64+Math.PI);c.stroke();
+      }
+    }
+    c.restore();f.restore();
+  }
+  const fade=f.createLinearGradient(-48,0,48,0);
+  fade.addColorStop(0,'transparent');fade.addColorStop(.7,'white');
+  f.globalCompositeOperation='destination-in'; f.fillStyle=fade; f.fillRect(-48,-24,96,48);
+  f.globalCompositeOperation='source-over';f.fillStyle='#ffffffdf';
+  f.fill(new Path2D('M48 -4L-20 0L48 4Z'));
+}
+
+function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
+  if (isMobileVersion || kind==='hostile') skin='default';
+  const key = skin+'/'+kind+'/'+paint;
   if (ammoSprites.has(key)) return ammoSprites.get(key);
   const hostile = kind === 'hostile';
   const nuke = kind === 'howitzer';
@@ -603,8 +696,9 @@ function ammoSprite(kind, paint) {
     c.fillStyle=color;c.fillRect(-22,-h,2,2*h);
     c.fillStyle='#fff';c.fillRect(-33,-6,3,12);
     if(nuke) {
-      c.translate(-5,0);disc(0,0,11,'#ffdb3b');disc(0,0,3,dark);
+      c.save();c.translate(-5,0);disc(0,0,11,'#ffdb3b');disc(0,0,3,dark);
       for(let i=0;i<3;i++){ring(7,dark,4,0,.82);c.rotate(tau/3)}
+      c.restore();
     } else if(hostile) {
       poly('#fff3cd',[-13,-8,3,0,-13,8,-7,0]);
       c.fillStyle='#ff577b';c.fillRect(-16,-h,22,3);
@@ -665,6 +759,7 @@ function ammoSprite(kind, paint) {
   f.fillStyle=trail;f.beginPath();f.moveTo(48,-10);
   f.bezierCurveTo(25,-18,4,-3,-48,0);f.bezierCurveTo(-6,4,27,17,48,10);f.fill();
   f.fillStyle='#fffde4';f.beginPath();f.moveTo(48,-5);f.lineTo(3,0);f.lineTo(48,5);f.fill();
+  if (ammoStyles[skin]) decorateAmmo(c,f,ammoStyles[skin],skin,paint);
   const sprite={body:c.canvas,trail:f.canvas,missile};
   ammoSprites.set(key,sprite);
   return sprite;
@@ -704,6 +799,25 @@ function renderProjectiles() {
 // 绘制爆炸效果
 function renderExplosions() {
   gameData.explosions.forEach(explosion => {
+    if (!isMobileVersion) {
+      const t=Math.min(1,explosion.time*4);
+      if (t===1) return;
+      ctx.save();
+      ctx.translate(explosion.x,explosion.y);
+      ctx.strokeStyle='#ffb352';
+      ctx.lineWidth=1.8;
+      ctx.globalAlpha=.8*(1-t);
+      ctx.beginPath();
+      ctx.arc(0,0,explosion.radius*(.3+.7*t),0,Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle='#ffdb89';
+      for (let i=0;i<6;i++) {
+        ctx.rotate(Math.PI/3);
+        ctx.fillRect(explosion.radius*(.2+t*.5),-1,explosion.radius*.24,2);
+      }
+      ctx.restore();
+      return;
+    }
     const alpha = 1 - explosion.time * 2; // 0.5秒内从1到0
 
     ctx.fillStyle = `rgba(245, 158, 11, ${alpha})`;
@@ -951,6 +1065,13 @@ function renderEffects() {
         ctx.moveTo(effect.x, effect.y);
         ctx.lineTo(endX, endY);
         ctx.stroke();
+        if (!isMobileVersion && ammoStyles[gameData.towerSkins.currentSkin] && effect.length>0) {
+          const beam=ammoSprite(effect.towerType,towerColor);
+          ctx.translate(effect.x,effect.y);
+          ctx.rotate(effect.angle);
+          ctx.globalAlpha=laserAlpha*.85;
+          ctx.drawImage(beam.trail,0,-6,effect.length,12);
+        }
 
         ctx.restore();
         break;

@@ -135,6 +135,7 @@ function initEventListeners() {
   console.log('初始化事件监听器');
 
   if (isMobileVersion) bindMobilePanels();
+  else new ResizeObserver(()=>{if(gameData.gameState==='game')resizeCanvas()}).observe(gameCanvas.parentElement);
   // 炮塔选择界面收缩/展开按钮
   const towerSelectionToggle = document.getElementById('tower-selection-toggle');
   if (towerSelectionToggle) {
@@ -309,13 +310,7 @@ function initEventListeners() {
 
   // 速度滑块 - 拖动调整游戏速度
   const speedSlider = document.getElementById('speed-slider');
-  if (speedSlider) {
-    speedSlider.addEventListener('input', (e) => {
-      const newSpeed = Math.min(maxGameSpeed, e.target.valueAsNumber);
-      gameData.gameSpeed = newSpeed;
-      speedBtn.textContent = `${gameData.gameSpeed}×`;
-    });
-  }
+  if (speedSlider) bindSpeedSlider(speedSlider);
 
   // 设置按钮
   // 设置界面事件
@@ -534,12 +529,12 @@ function toggleTowerSelection() {
     // 展开
     container.classList.remove('tower-selection-collapsed');
     container.style.width = '220px';
-    toggleIcon.className = 'fa fa-chevron-left';
+    toggleIcon.className = 'fa fa-chevron-right';
   } else {
     // 收缩
     container.classList.add('tower-selection-collapsed');
-    container.style.width = '30px';
-    toggleIcon.className = 'fa fa-chevron-right';
+    container.style.width = '0px';
+    toggleIcon.className = 'fa fa-chevron-left';
   }
 }
 
@@ -554,12 +549,12 @@ function toggleSkillSelection() {
     // 展开
     container.classList.remove('skill-selection-collapsed');
     container.style.width = '220px';
-    toggleIcon.className = 'fa fa-chevron-right';
+    toggleIcon.className = 'fa fa-chevron-left';
   } else {
     // 收缩
     container.classList.add('skill-selection-collapsed');
-    container.style.width = '30px';
-    toggleIcon.className = 'fa fa-chevron-left';
+    container.style.width = '0px';
+    toggleIcon.className = 'fa fa-chevron-right';
   }
 }
 
@@ -646,6 +641,7 @@ function showBattleReport(won) {
 }
 
 function changeGameState(state) {
+  if (!isMobileVersion && state!=='game') {clearCanvasHover();updateTowerReadout()}
   hideAbilityTip();
   console.log('改变游戏状态到:', state);
   try {
@@ -831,7 +827,7 @@ function updateEncyclopedia() {
         <h3>${skill.name}</h3>
         <p><strong>描述:</strong> ${playerDescription(skill)}</p>
         <p><strong>花费:</strong> ${skill.cost} 技能点</p>
-        <p><strong>冷却时间:</strong> ${skill.cooldown} 秒</p>
+        <p><strong>${isMobileVersion?"冷却时间":"释放条件"}:</strong> ${isMobileVersion ? skill.cooldown+" 秒" : "无冷却 · 最高20级"}</p>
         <p><strong>升级起价:</strong> ${playerUpgradeCost(skill,1)} 金币</p>
       `;
       playerSkillsEncyclopedia.appendChild(item);
@@ -1013,7 +1009,7 @@ function showAbilityTip(card,skill,player) {
   card.setAttribute('aria-describedby',tip.id);
   tip.hidden=false;
   tip.textContent=player ? playerDescription(skill) : skill.description;
-  if (player && playerDamageTable[skill.id]) {
+  if (player && playerDamageTable[skill.id] && skill.level<playerLevelCap) {
     const line=document.createElement('small');
     line.textContent='下一级伤害 '+playerDamage({...skill,level:skill.level+1}).toLocaleString()+' · 无尽随波次成长';
     tip.append(line);
@@ -1030,7 +1026,7 @@ function skillCard(el,skill,cooldown,upgradeCost,key) {
   const player = !key;
   const icons = {force:'bolt',sky:'star',earth:'globe',water:'tint',wind:'bullseye',ice:'snowflake-o',life:'heartbeat',ultimate:'sun-o'};
   const remaining = Math.ceil((player ? gameData.playerSkillCooldowns : gameData.skillCooldowns)[skill.id] || 0);
-  const max = !player && skill.level >= 5;
+  const max = skill.level >= (player ? playerLevelCap : 5);
   el.classList.add('ability');
   el.innerHTML = `
     <header><h3>${skill.name}</h3>${!player && !isMobileVersion ? '<kbd>'+key.toUpperCase()+'</kbd>' : ''}
@@ -1039,6 +1035,7 @@ function skillCard(el,skill,cooldown,upgradeCost,key) {
     <footer><p class="skill-upgrade-cost">${max?'已满级':'升级 '+upgradeCost+' 金币'}</p>
     <button class="skill-upgrade-button" data-skill-id="${skill.id}" aria-label="升级${skill.name}" ${max?'disabled':''}>${max?'✓':'+'}</button></footer>
     <button class="${player?'skill-use-button':'skill-activate-button'}" data-skill-id="${skill.id}" ${remaining>0?'disabled':''}>${remaining>0?'冷却中 ('+remaining+'s)':player?'使用技能':'激活技能'}</button>`;
+  if (player && !isMobileVersion) el.querySelector('.skill-cooldown-info').textContent=skill.cost+' 技能点';
   const header = el.querySelector('header');
   if (player) header.insertAdjacentHTML('afterbegin','<i class="fa fa-'+icons[skill.id]+'"></i>');
   else header.prepend(unitArt.icon('tower',skill.id));
@@ -1056,9 +1053,11 @@ function skillCard(el,skill,cooldown,upgradeCost,key) {
 }
 
 // 技能点按游戏时间回复，使用整数显示，保留不足一点的进度。
-const regenPrices = [300,600,1200,2200,3800,6000];
+const regenPrices = isMobileVersion ? [300,600,1200,2200,3800,6000] : [1200,3000,6000,10000,16000,24000];
 const skillCapacity = 100;
-function recoveryRate() { return .5 + .25*gameData.regenLevel; }
+function recoveryRate(level=gameData.regenLevel) {
+  return isMobileVersion ? .5+.25*level : (10+15*level)/100;
+}
 function availablePoints() { return Math.floor(gameData.skillPoints+1e-8); }
 
 function recoverPoints(dt) {
@@ -1091,7 +1090,7 @@ function refreshEnergy() {
   const upgrade = panel.querySelector('button');
   const cost = regenPrices[gameData.regenLevel];
   upgrade.disabled = !cost;
-  upgrade.textContent = cost ? '回能升至 '+(recoveryRate()+.25)+'/秒 · '+cost+' 金币' : '回能已满级';
+  upgrade.textContent = cost ? '回能升至 '+recoveryRate(gameData.regenLevel+1)+'/秒 · '+cost+' 金币' : '回能已满级';
   updateSkillCooldownDisplay();
 }
 
@@ -1190,6 +1189,10 @@ function usePlayerSkill(skillId) {
     return;
   }
 
+  if (!isMobileVersion && ['sky','earth','ice','wind'].includes(skillId) && selectingTarget()) {
+    sessionNotice('请先完成本次选点或右键取消');
+    return;
+  }
   if (availablePoints() < skill.cost) {
     sessionNotice('还差 '+(skill.cost-availablePoints())+' 点技能点');
     return;
@@ -1197,7 +1200,7 @@ function usePlayerSkill(skillId) {
   gameData.skillPoints = Math.max(0,gameData.skillPoints-skill.cost);
 
   const currentCooldownTime = skill.cooldown * Math.max(0.5, 1 - (skill.level - 1) * 0.125);
-  gameData.playerSkillCooldowns[skillId] = currentCooldownTime;
+  if (isMobileVersion) gameData.playerSkillCooldowns[skillId] = currentCooldownTime;
 
   executePlayerSkill(skill);
   refreshEnergy();
@@ -1210,7 +1213,7 @@ function usePlayerSkill(skillId) {
 // 升级玩家技能
 function upgradePlayerSkill(skillId) {
   const skill = gameData.playerSkills.find(s => s.id === skillId);
-  if (!skill) return;
+  if (!skill || skill.level>=playerLevelCap) return;
 
   const upgradeCost = playerUpgradeCost(skill);
   if (gameData.money < upgradeCost) {
@@ -1298,6 +1301,14 @@ function updateSkillUpgradeCostDisplay() {
         paragraphs[1].textContent = `升级: ${upgradeCost} 金币`;
       }
 
+      if (!isMobileVersion) {
+        paragraphs[0].textContent=skill.cost+' 技能点';
+        const full=skill.level>=playerLevelCap;
+        paragraphs[1].textContent=full?'已满级':'升级 '+upgradeCost+' 金币';
+        const button=skillDiv.querySelector('.skill-upgrade-button');
+        button.disabled=full;
+        button.textContent=full?'✓':'+';
+      }
       if (activeAbility===skillDiv) showAbilityTip(skillDiv,skill,true);
     }
   });
@@ -1344,6 +1355,10 @@ function resetGame() {
   gameData.pendingActions = [];
   gameData.shieldMonsters = [];
   gameData.playerSkillCooldowns = {};
+  if (!isMobileVersion) {
+    gameData.desktopRules=1;
+    for (const skill of gameData.skills) skill.auto=false;
+  }
   for (const skill of [...gameData.skills,...gameData.playerSkills]) skill.level=1;
   gameData.isHowitzerTargeting=gameData.isSkySkillActive=gameData.isIceSkillActive=false;
   gameData.isWindSkillActive=gameData.isEarthSkillActive=false;
@@ -1759,6 +1774,7 @@ function renderSkinSelection() {
       });
     }
 
+    if (!isMobileVersion) skinOption.prepend(unitArt.icon('tower','energy',1,skin.id));
     skinSelection.appendChild(skinOption);
   });
 
@@ -1811,6 +1827,9 @@ function generatePath() {
 }
 
 // 生成炮塔选择界面
+function layerLabel(type) {
+  return type==='anti-air'?'仅对空':type==='repair'?'支援':airTowers.has(type)?'空地':'仅对地';
+}
 function generateTowerSelection() {
   // 清空炮塔选择界面
   towerSelection.innerHTML = '';
@@ -1828,6 +1847,7 @@ function generateTowerSelection() {
       <p>射程: ${tower.range} 格</p>
     `;
 
+    if (!isMobileVersion) towerOption.querySelector('p:last-child').textContent+=' · '+layerLabel(tower.id);
     towerOption.prepend(unitArt.icon('tower',tower.id));
     towerOption.addEventListener('click', () => {
       // 取消之前的选择
@@ -1891,6 +1911,20 @@ function generateSkillSelection() {
     const upgradeCost = Math.floor(skill.upgradeCostBase * Math.pow(1.5, skill.level - 1));
 
     skillCard(skillOption,skill,actualCooldown,upgradeCost,skillOption.dataset.key);
+    if (!isMobileVersion) {
+      const actions=document.createElement('div'),toggle=document.createElement('button');
+      actions.className='skill-actions';
+      toggle.className='skill-auto';
+      toggle.setAttribute('aria-label',skill.name+'自动释放');
+      const sync=()=>{
+        toggle.setAttribute('aria-pressed',String(!!skill.auto));
+        toggle.textContent=skill.auto?'自动 开':'自动 关';
+      };
+      toggle.onclick=()=>{skill.auto=!skill.auto; sync()};
+      sync();
+      actions.append(skillOption.querySelector('.skill-activate-button'),toggle);
+      skillOption.append(actions);
+    }
     skillOption.querySelector('.skill-activate-button').addEventListener('click', () => {
       activateSkill(skill.id);
     });
@@ -1940,6 +1974,14 @@ function upgradeTowerSkill(skillId) {
 }
 
 // 激活技能
+function autoCastSkills() {
+  for (const s of gameData.skills) {
+    if (!s.auto || gameData.skillCooldowns[s.id]>0) continue;
+    if (!gameData.towers.some(t=>t.type===s.id && (t.type!=='howitzer' || t.cooldown>0))) continue;
+    if (gameData.towers.some(t=>t.type===s.id && t.skillActive)) continue;
+    activateSkill(s.id);
+  }
+}
 function activateSkill(skillId) {
   // 检查技能是否在冷却中
   if (gameData.skillCooldowns[skillId] && gameData.skillCooldowns[skillId] > 0) {
@@ -2018,7 +2060,7 @@ function activateSkillEffect(skillId) {
       break;
     case 'rocket':
       towers.forEach(tower => {
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < (isMobileVersion?9:5); i++) {
           gameData.pendingActions.push({tower,delay:i * 150});
         }
       });
@@ -2082,7 +2124,11 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.knockbackDistance = 3;
+        if (isMobileVersion) tower.knockbackDistance=3;
+        else {
+          tower.originalDamage=tower.damage;
+          tower.damage*=2;
+        }
       });
       break;
     case 'magnetic':
@@ -2190,8 +2236,9 @@ const endlessQueues = new Set();
 function advanceEndlessSpawns(dt) {
   for (const queue of endlessQueues) {
     queue.time += dt;
-    while (queue.time >= 0.1) {
-      queue.time -= 0.1;
+    const spacing=isMobileVersion ? .1 : .32;
+    while (queue.time >= spacing) {
+      queue.time -= spacing;
       if (!spawnBatch(queue)) {
         endlessQueues.delete(queue);
         break;
@@ -2258,6 +2305,109 @@ function startWave() {
 
   // 生成怪物
   generateMonsters();
+}
+
+// 赠塔优先补齐缺少的塔型，同等条件下固定按图鉴顺序。每放一座就重新评估空位。
+function giftLevel(wave) {
+  return Math.min(30, Math.max(1, Math.floor(wave/10)));
+}
+
+function placeFreeTowers(freeTowerCount) {
+  let towersPlaced = 0;
+
+  for (let i = 0; i < 100 && towersPlaced < freeTowerCount; i++) {
+    const gift=isMobileVersion?null:chooseGiftTower();
+    if (!isMobileVersion && !gift) break;
+    const x=gift?.x ?? Math.floor(Math.random()*gameData.gridSize.width);
+    const y=gift?.y ?? Math.floor(Math.random()*gameData.gridSize.height);
+
+    if (!gameData.blockedCells.has(`${x},${y}`) && !gameData.path.some(p => p.x === x && p.y === y)) {
+      const giftType = gift?.tower ?? gameData.towerTypes[Math.floor(Math.random() * gameData.towerTypes.length)];
+      const tower = {
+        ...giftType,
+        baseStats: {...giftType},
+        cooldown: 0,
+        id: 'bonus-' + gameData.currentWave + '-' + towersPlaced,
+        position: { x, y },
+        fireTimer: 0,
+        invested: 0,
+        health: baseTowerHealth, maxHealth: baseTowerHealth,
+        type: giftType.id,
+        level: 1,
+        damage: giftType.damage,
+        range: giftType.range,
+        fireRate: giftType.fireRate,
+        lastFire: 0,
+        angle: 0,
+        skillActive: false,
+        skillDuration: 0
+      };
+      if (gift) upgradeBy(tower,gift.level-1);
+      gameData.towers.push(tower);
+      gameData.blockedCells.add(`${x},${y}`);
+      towersPlaced++;
+    }
+  }
+  return towersPlaced;
+}
+
+function chooseGiftTower() {
+  const level=giftLevel(gameData.currentWave);
+  const g=gameData, {width,height}=g.gridSize, routes=mapConfigs[g.selectedMap].routes;
+  const lanes=routes.map(route=>{
+    const a=route[0],b=route.at(-1);
+    const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)));
+    return Array.from({length:steps+1},(_,i)=>({x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps}));
+  });
+  const counts=new Map(), occupied=new Set(g.blockedCells);
+  for (const t of g.towers) {
+    counts.set(t.type,(counts.get(t.type)||0)+1);
+    occupied.add(t.position.x+','+t.position.y);
+  }
+  for (const route of routes) for (const p of route) occupied.add(p.x+','+p.y);
+  const cells=[];
+  for (let y=0;y<height;y++) for(let x=0;x<width;x++)
+    if (!occupied.has(x+','+y)) cells.push({x,y});
+  if (!cells.length) return null;
+  const types=[...g.towerTypes].sort((a,b)=>(counts.get(a.id)||0)-(counts.get(b.id)||0));
+  for (const tower of types) {
+    const r=levelStats(tower,level).range, r2=r*r, anti=tower.id==='anti-air', repair=tower.id==='repair';
+    const lines=anti?lanes:routes;
+    // 用射程圆在每行覆盖的格数计算有效面积，全图塔以整张地图为上限。
+    const spans=[];
+    let area=0;
+    for (let dy=-Math.min(Math.floor(r),height);dy<=Math.min(r,height);dy++) {
+      const half=Math.floor(Math.sqrt(r2-dy*dy));
+      spans.push({dy,half});
+      area+=2*half+1;
+    }
+    let best=null, high=-Infinity;
+    for (const {x,y} of cells) {
+      let inside=0;
+      for (const {dy,half} of spans) if(y+dy>=0 && y+dy<height)
+        inside+=1+Math.min(x,half)+Math.min(width-1-x,half);
+      const coverage=inside/Math.min(area,width*height);
+      if (coverage<.75) continue;
+      let hits=0, lanesHit=0, fraction=0;
+      for (const line of lines) {
+        let n=0;
+        for (const p of line) if ((p.x-x)**2+(p.y-y)**2<=r2) n++;
+        if (n) lanesHit++;
+        hits+=n;
+        fraction+=n/line.length;
+      }
+      if (!hits) continue;
+      const coreDistance=Math.min(...mapCores().map(c=>Math.hypot(c.x-x,c.y-y)));
+      const score=repair ? coverage*8-coreDistance :
+        2*coverage+(fraction+lanesHit)/lines.length-.001*coreDistance;
+      if (score>high) {
+        high=score;
+        best={x,y,tower,level,coverage,hits};
+      }
+    }
+    if (best) return best;
+  }
+  return null;
 }
 
 // 触发无尽模式特殊事件
@@ -2380,45 +2530,13 @@ function triggerEndlessEvent() {
 
       case 'freeTowers': {
         const freeTowerCount = Math.min(3, Math.floor(2 + waveSinceEndless * 0.3));
-        let towersPlaced = 0;
-
-        for (let i = 0; i < 100 && towersPlaced < freeTowerCount; i++) {
-          const x = Math.floor(Math.random() * gameData.gridSize.width);
-          const y = Math.floor(Math.random() * gameData.gridSize.height);
-
-          if (!gameData.blockedCells.has(`${x},${y}`) && !gameData.path.some(p => p.x === x && p.y === y)) {
-            const randomTowerType = gameData.towerTypes[Math.floor(Math.random() * gameData.towerTypes.length)];
-            const tower = {
-              ...randomTowerType,
-              baseStats: {...randomTowerType},
-              cooldown: 0,
-              id: 'bonus-' + gameData.currentWave + '-' + towersPlaced,
-              position: { x, y },
-              fireTimer: 0,
-              invested: 0,
-              health: baseTowerHealth, maxHealth: baseTowerHealth,
-              type: randomTowerType.id,
-              level: 1,
-              damage: randomTowerType.damage,
-              range: randomTowerType.range,
-              fireRate: randomTowerType.fireRate,
-              lastFire: 0,
-              angle: 0,
-              skillActive: false,
-              skillDuration: 0
-            };
-            gameData.towers.push(tower);
-            gameData.blockedCells.add(`${x},${y}`);
-            towersPlaced++;
-          }
-        }
-
-        showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: 获得${towersPlaced}个免费炮塔！`, event.color, 3);
+        const towersPlaced = placeFreeTowers(freeTowerCount);
+        showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: 获得${towersPlaced}座${isMobileVersion ? "" : " Lv."+giftLevel(gameData.currentWave)+" "}免费炮塔！`, event.color, 3);
         break;
       }
 
       case 'monsterSlow': {
-        showFloatingText(9, 6, event.name + ' · 本波移速 −20%', event.color, 3);
+        showFloatingText(9, 6, event.name + (isMobileVersion?' · 本波移速 −20%':' · 本波移速 −10%'), event.color, 3);
         break;
       }
 
@@ -2457,7 +2575,7 @@ function triggerEndlessEvent() {
       }
 
       case 'monsterConfusion': {
-        showFloatingText(9, 6, event.name + ' · 本波怪物入场眩晕 2 秒', event.color, 3);
+        showFloatingText(9, 6, event.name + (isMobileVersion?' · 本波怪物入场眩晕 2 秒':' · 本波怪物入场眩晕 1 秒'), event.color, 3);
         break;
       }
 
@@ -2686,7 +2804,7 @@ function generateMonsters() {
         monster.speed *= 1.15;
         monster.health = monster.maxHealth = Math.round(monster.health * 0.9);
         break;
-      case 'monsterSlow': monster.speed *= 0.8; break;
+      case 'monsterSlow': monster.speed *= isMobileVersion ? .8 : .9; break;
       case 'monsterConfusion':
         applyStun(monster,2);
         break;
@@ -2717,6 +2835,20 @@ function generateMonsters() {
 
 // 普通波按现实时间出怪，无尽波按游戏时间。队列只保留可存档的数据。
 function spawnBatch(batch) {
+  if (!isMobileVersion) {
+    // 按类型轮转。单条队列每个时隙只生成一只怪，保留多路线和提前开波。
+    const groups=batch.groups;
+    for (let i=0;i<groups.length;i++) {
+      const group=groups[batch.tick++ % groups.length];
+      if (!group.queue.length) continue;
+      const monster=group.queue.shift();
+      Object.assign(monster,spawnPosition());
+      gameData.monsters.push(monster);
+      gameData.monstersSpawned++;
+      return groups.some(g=>g.queue.length);
+    }
+    return false;
+  }
   let pending = false;
   for (const group of batch.groups) {
     if (group.queue.length && batch.tick % Math.round(group.interval/100) === 0) {
@@ -2735,7 +2867,7 @@ function scheduleBatch(batch) {
   const timer = setTimeout(() => {
     spawnTimers.delete(timer);
     if (gameData.gameState === 'game' && (gameData.isPaused || spawnBatch(batch))) scheduleBatch(batch);
-  }, 100);
+  }, isMobileVersion?100:340);
   spawnTimers.set(timer, batch);
 }
 
@@ -2924,12 +3056,12 @@ function executeSkySkill(gridX, gridY) {
 
         gameData.monsters.splice(i, 1);
 
-        const money = awardKill(monster);
+        const money = awardKill(monster,true);
         updateGameInfo();
 
         handleKillStreak();
 
-        showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
+        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
         soundManager.playSound('enemyDieSound');
 
         refreshBossAfterRemoval(monster);
@@ -2993,12 +3125,12 @@ function executeWindSkill(gridX, gridY) {
 
         gameData.monsters.splice(i, 1);
 
-        const money = awardKill(monster);
+        const money = awardKill(monster,true);
         updateGameInfo();
 
         handleKillStreak();
 
-        showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
+        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
         soundManager.playSound('enemyDieSound');
 
         refreshBossAfterRemoval(monster);
@@ -3130,11 +3262,11 @@ function executeEarthSkill(gridX, gridY) {
 
         gameData.monsters.splice(i, 1);
 
-        const money = awardKill(monster);
+        const money = awardKill(monster,true);
         handleKillStreak();
         updateGameInfo();
 
-        showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
+        if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
         soundManager.playSound('enemyDieSound');
 
         refreshBossAfterRemoval(monster);
@@ -3317,6 +3449,7 @@ function clearCanvasHover() {
   gameData.selectedCell = null;
   gameData.hoverTower = null;
   gameData.hoverStartTime = 0;
+  if (!isMobileVersion) updateTowerReadout();
   gameData.hoverMonster = null;
   gameData.hoverMonsterStartTime = 0;
   gameData.buildHoverStartTime = 0;
@@ -3472,11 +3605,17 @@ function setAim(event) {
 
 // 显示炮塔信息
 function showTowerInfo(tower) {
+  const header=document.querySelector('.tower-info-header');
+  const model=tower.type+'-'+Math.floor(tower.level/10)+'-'+gameData.towerSkins.currentSkin;
+  if (header.dataset.model!==model) {
+    header.dataset.model=model;
+    header.querySelector('.unit-icon')?.remove();
+    header.prepend(unitArt.icon('tower',tower.type,tower.level));
+  }
   // 存储当前选中的炮塔（用于查看信息）
   if (gameData.selectedTowerForInfo !== tower) {
     document.getElementById('aim-status').textContent = '选择后立即生效';
-    document.querySelector('.tower-info-header .unit-icon')?.remove();
-    document.querySelector('.tower-info-header').prepend(unitArt.icon('tower',tower.type));
+
     document.querySelector('.tower-info').scrollTop=0;
   }
   gameData.selectedTowerForInfo = tower;

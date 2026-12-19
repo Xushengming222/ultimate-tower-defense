@@ -90,7 +90,8 @@ const soundManager = {
 };
 
 // 游戏数据
-const CORE_SHIELD_CAP = isMobileVersion ? 200 : 100;
+const CORE_SHIELD_CAP = 100;
+const BOSS_CORE_DAMAGE = 200;
 const gameData = {
   // 游戏状态
   gameState: 'menu', // menu, difficulty, encyclopedia, game, game-over, victory, achievements, stats
@@ -413,7 +414,7 @@ const gameData = {
     { id: 'berserker', name: '狂暴者', health: 240, speed: 3, coreDamage: 12, reward: 22, special: '狂暴之力，血量越低攻击力越高，每损失10%血量，核心伤害增加2' },
     { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射、狙击和电磁破甲' },
     { id: 'sprinter', name: '疾行者', health: 105, speed: 3.6, coreDamage: 6, reward: 18, special: '生命低于40%时加速65%，减速和冻结可阻止冲刺' },
-    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: 100, reward: 350, special: '免疫击退，眩晕时间减半。登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
+    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: BOSS_CORE_DAMAGE, reward: 350, special: '免疫击退，眩晕时间减半。登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
   ],
 
   // 难度设置
@@ -449,6 +450,7 @@ const gameData = {
 
 if (!isMobileVersion) gameData.monsterTypes.find(m=>m.id==='boss').special=
   '仅风暴炮可击退0.2格，眩晕时长为普通怪的1/4，减速幅度为普通怪的1/2。可召唤援军，无尽阶段每8秒发射最多2枚火箭，每枚对建筑造成200点耐久伤害，可被防空炮拦截';
+gameData.monsterTypes.find(m=>m.id==='boss').special += '。抵达任意核心造成200点伤害，立即战败。';
 const initialMonsterTypes = JSON.parse(JSON.stringify(gameData.monsterTypes));
 
 // 拐点展开成单格路径，移动、禁建、战场和选图预览共用同一份坐标。
@@ -659,7 +661,7 @@ function monsterStats(base, wave, difficulty) {
   return {
     health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth),
     speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1 + 0.55 * n / (n + 55)),
-    coreDamage: Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * (1 + 0.6 * n / (n + 45)))
+    coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * (1 + 0.6 * n / (n + 45)))
   };
 }
 

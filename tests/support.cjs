@@ -44,7 +44,7 @@ const assert=require('node:assert/strict');
         for(const t of g.towers.slice(0,6)){t.isFrozen=true;t.frozenTimer=5}
         for(let i=0;i<20;i++)updateTowers();
         check(g.coreShield===7,'frozen');
-        const cap=isMobileVersion ? 200 : 100;
+        const cap=100;
         check(addCoreShield(300)===cap-7 && g.coreShield===cap,'normal cap');
         g.endlessMode.active=true;
         check(addCoreShield(20)===0 && g.coreShield===cap,'endless cap');

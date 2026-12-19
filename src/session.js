@@ -220,6 +220,10 @@ function resumeSession() {
     }
     state.skillPoints ??= skillCapacity;
     state.regenLevel ??= 0;
+    for (const monster of state.monsters) {
+      if (monster.type==='boss') monster.coreDamage=BOSS_CORE_DAMAGE;
+    }
+    state.monsterTypes.find(m=>m.id==='boss').coreDamage=BOSS_CORE_DAMAGE;
     state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];

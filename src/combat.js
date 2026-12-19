@@ -185,6 +185,11 @@ function updateStep() {
 
   // 更新怪物
   updateMonsters();
+  if (gameData.coreHealth <= 0) {
+    gameData.isGameOver = true;
+    changeGameState('game-over');
+    return;
+  }
   checkCoreAlert();
 
   // 更新 projectile
@@ -199,12 +204,6 @@ function updateStep() {
   // 更新浮动文本
   updateFloatingTexts();
 
-  // 检查游戏结束
-  if (gameData.coreHealth <= 0) {
-    gameData.isGameOver = true;
-
-    changeGameState('game-over');
-  }
 }
 
 // 更新波次状态显示
@@ -2034,9 +2033,8 @@ function updateMonsters() {
 
         if (distance < 0.3) {
           // 到达终点
-          damageCore(monster.coreDamage, route.at(-1));
-          gameData.monsters.splice(i, 1);
-          refreshBossAfterRemoval(monster);
+          resolveBreach(i,route.at(-1));
+          if (gameData.coreHealth<=0) return;
         } else {
           // 移动怪物 - 调整速度
           const speed = Math.min(distance, monster.speed * gameData.effectiveDeltaTime * 0.15);
@@ -2068,6 +2066,11 @@ function updateMonsters() {
             monster.pathIndex++;
             monster.progress = gameData.endlessMode.active ? monster.progress - distance : 0;
             monster.position = { ...nextPoint };
+            // Boss 踏入终点当帧结算，避免下一帧被击退或补刀。
+            if (monster.type==='boss' && monster.pathIndex===route.length-1) {
+              resolveBreach(i,nextPoint);
+              return;
+            }
           } else {
             // 计算当前位置
             const progressRatio = monster.progress / distance;
@@ -2076,9 +2079,8 @@ function updateMonsters() {
           }
         } else {
           // 到达终点
-          damageCore(monster.coreDamage, route.at(-1));
-          gameData.monsters.splice(i, 1);
-          refreshBossAfterRemoval(monster);
+          resolveBreach(i,route.at(-1));
+          if (gameData.coreHealth<=0) return;
         }
       }
     }
@@ -2184,6 +2186,13 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
 }
 
 // 伤害核心
+function resolveBreach(index, endPoint) {
+  const monster=gameData.monsters[index];
+  damageCore(monster.type==='boss' ? BOSS_CORE_DAMAGE : monster.coreDamage, endPoint);
+  gameData.monsters.splice(index,1);
+  refreshBossAfterRemoval(monster);
+}
+
 function damageCore(amount, endPoint = mapCores()[0]) {
   const cell = gameData.effectiveCellSize || gameData.cellSize;
 

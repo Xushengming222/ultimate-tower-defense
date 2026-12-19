@@ -40,13 +40,11 @@ const assert=require('node:assert/strict');
               unitArt.drawTower(art,id,32,32,55,0,0,level,skin);
               return tile.toDataURL();
             };
-            for(const level of [1,10,20,30,40,50]) {
+            for(let level=1;level<=50;level++) {
               const pixels=draw(level);
               check(!seen.has(pixels),'duplicate '+id+' '+skin+' '+level);
               seen.add(pixels);
-              if(level<50 && skin==='default') {
-                check(draw(level===1?9:level+9)===pixels,'tier boundary '+id);
-              }
+
             }
           }
         }
@@ -122,7 +120,11 @@ const assert=require('node:assert/strict');
         g.selectedTower='energy';placeTower(2,3);
         const t=g.towers[0];
         document.querySelector('[data-id="energy"] .skill-auto').click();
-        autoCastSkills();
+        g.monsters=[enemy('normal',30,30)];t.fireTimer=t.fireRate;g.effectiveDeltaTime=.01;updateTowers();
+        check(!t.skillActive && !g.skillCooldowns.energy,'idle auto');
+        g.monsters=[enemy('normal',3,3)];t.isFrozen=true;t.frozenTimer=2;updateTowers();
+        check(!t.skillActive,'frozen auto');
+        t.isFrozen=false;updateTowers();
         check(t.skillActive && t.damage===32 && g.skillCooldowns.energy===30,'auto');
         g.hoverTower=t;g.hoverStartTime=Date.now()-2100;
         renderGame();

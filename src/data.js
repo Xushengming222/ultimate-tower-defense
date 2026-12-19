@@ -92,6 +92,7 @@ const soundManager = {
 // 游戏数据
 const CORE_SHIELD_CAP = 100;
 const BOSS_CORE_DAMAGE = 200;
+const CAMPAIGN_WAVES=50;
 const gameData = {
   // 游戏状态
   gameState: 'menu', // menu, difficulty, encyclopedia, game, game-over, victory, achievements, stats
@@ -261,7 +262,7 @@ const gameData = {
     { id: 'energy', name: '能量炮', range: 5, damage: 16, fireRate: 1, price: 100, special: '最基础的炮台，也是最便宜的' },
     { id: 'rapid', name: '速射炮', range: 5, damage: 9, fireRate: 0.2, price: 300, special: '每次命中可击碎甲壳卫士两层护甲' },
     { id: 'ice', name: '冰锥炮', range: 5, damage: 14, fireRate: 1.25, price: 200, special: '减速减速，射中后怪物速度减慢50%，持续五秒' },
-    { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '沿直线依次命中最多4个目标，每个目标只受伤一次' },
+    { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '沿直线最多命中5个目标，每穿过一个目标伤害减半' },
     { id: 'laser', name: '激光炮', range: 6, damage: 8, fireRate: 0.16, price: 500, special: '发射激光，用穿透性激光击中怪物' },
     { id: 'rocket', name: '火箭炮', range: 6, damage: 86, fireRate: 1.55, price: 600, special: '爆炸半径 1.2 格，可同时命中多个敌人' },
     { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '单体追踪，先击碎护盾者的护盾或甲壳卫士的全部甲片，再造成伤害。对重甲士兵、机械士兵和 Boss 伤害翻倍' },
@@ -271,7 +272,7 @@ const gameData = {
     { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
     { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限' + CORE_SHIELD_CAP },
-    { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
+    { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退，改为减速20%持续0.1秒' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
@@ -283,7 +284,7 @@ const gameData = {
     { id: 'energy', name: '能量爆发', description: '所有能量炮在10秒内伤害翻倍，射速提升300%', cooldown: 30, level: 1, upgradeCostBase: 500 },
     { id: 'rapid', name: '极速射击', description: '所有速射炮在8秒内攻速提升100%', cooldown: 25, level: 1, upgradeCostBase: 400 },
     { id: 'ice', name: '冰霜风暴', description: '所有冰锥炮在10秒内攻击会对小范围（1.5格）内的敌人造成冻结2秒', cooldown: 35, level: 1, upgradeCostBase: 500 },
-    { id: 'pierce', name: '穿透强化', description: '10秒内穿深翻倍，每发最多命中8个目标，射程不变', cooldown: 30, level: 1, upgradeCostBase: 600 },
+    { id: 'pierce', name: '穿透强化', description: '10秒内首击伤害翻倍，每发最多命中10个目标，后续逐个减半', cooldown: 30, level: 1, upgradeCostBase: 600 },
     { id: 'laser', name: '激光聚焦', description: '所有激光炮在8秒内伤害提升200%且可以折射两次', cooldown: 40, level: 1, upgradeCostBase: 750 },
     { id: 'rocket', name: '火箭齐射', description: '所有火箭炮立即依次发射9枚火箭弹', cooldown: 20, level: 1, upgradeCostBase: 1000 },
     { id: 'electro', name: '电磁过载', description: '10秒内电磁炮发射的炮弹伤害翻倍，可与重型目标加成叠加', cooldown: 35, level: 1, upgradeCostBase: 700 },
@@ -414,7 +415,7 @@ const gameData = {
     { id: 'berserker', name: '狂暴者', health: 240, speed: 3, coreDamage: 12, reward: 22, special: '狂暴之力，血量越低攻击力越高，每损失10%血量，核心伤害增加2' },
     { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射、狙击和电磁破甲' },
     { id: 'sprinter', name: '疾行者', health: 105, speed: 3.6, coreDamage: 6, reward: 18, special: '生命低于40%时加速65%，减速和冻结可阻止冲刺' },
-    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: BOSS_CORE_DAMAGE, reward: 350, special: '免疫击退，眩晕时间减半。登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
+    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: BOSS_CORE_DAMAGE, reward: 350, special: '免疫击退，眩晕时间减半。在场时按波次独立显示血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
   ],
 
   // 难度设置
@@ -449,8 +450,16 @@ const gameData = {
 // 保存初始数据（用于重置）
 
 if (!isMobileVersion) gameData.monsterTypes.find(m=>m.id==='boss').special=
-  '仅风暴炮可击退0.2格，眩晕时长为普通怪的1/4，减速幅度为普通怪的1/2。可召唤援军，无尽阶段每8秒发射最多2枚火箭，每枚对建筑造成200点耐久伤害，可被防空炮拦截';
+  '免疫击退，风暴炮命中减速20%持续0.1秒，眩晕时长为普通怪的1/4，减速幅度为普通怪的1/2。可召唤援军，无尽阶段每8秒发射最多2枚火箭，每枚对建筑造成200点耐久伤害，可被防空炮拦截';
 gameData.monsterTypes.find(m=>m.id==='boss').special += '。抵达任意核心造成200点伤害，立即战败。';
+const reinforcements = isMobileVersion ? [] : [
+  {id:'bulwark',name:'盾壳卫士',from:6,health:165,speed:2.5,coreDamage:6,reward:20,special:'前两次非真实伤害降低 75%，适合用速射炮先破防。'},
+  {id:'mender',name:'再生体',from:9,health:145,speed:2.8,coreDamage:7,reward:21,special:'连续 2 秒未受伤后每秒恢复 5% 生命，持续伤害可中断再生。'},
+  {id:'phase',name:'相位行者',from:12,health:135,speed:3.1,coreDamage:8,reward:23,special:'每隔 4 秒进入 1 秒相位状态，非真实伤害降低 65%。紫环亮起时可用真实伤害穿透。'},
+  {id:'absorber',name:'脉冲吞噬者',from:15,health:185,speed:2.3,coreDamage:9,reward:26,special:'单次非真实伤害最多扣除 30% 最大生命，速射炮和持续伤害更有效。'},
+  {id:'breaker',name:'破盾先锋',from:18,health:210,speed:2.6,coreDamage:12,reward:30,special:'触及核心时先额外摧毁最多 25 点护盾，额外损失不会扣除生命。'}
+];
+gameData.monsterTypes.push(...reinforcements);
 const initialMonsterTypes = JSON.parse(JSON.stringify(gameData.monsterTypes));
 
 // 拐点展开成单格路径，移动、禁建、战场和选图预览共用同一份坐标。
@@ -530,6 +539,18 @@ const extraMaps = isMobileVersion ? {} : {
     [[17,10],[10,10],[10,8],[14,8],[14,6],[8,6],[8,5]],
     [[16,0],[16,4],[12,4],[12,1],[9,1],[9,5],[8,5]],
     [[1,11],[1,7],[5,7],[5,10],[7,10],[7,5],[8,5]]],
+  basin: ['沉降盆地','#95cf98','双环回折，中央高地覆盖内外两圈',
+    [[0,6],[2,6],[2,1],[15,1],[15,10],[4,10],[4,3],[13,3],[13,8],[6,8],[6,5],[11,5],[11,6]]],
+  relay: ['折光棱镜','#e2a0ff','对角双线穿过同一交叉口，随后分流',
+    [[0,1],[6,1],[6,5],[12,5],[12,9],[17,9]],
+    [[16,0],[9,0],[9,8],[3,8],[3,11]]],
+  lock: ['双闸水道','#6fc5ee','两侧闸门汇入中线，再向上下游分流',
+    [[0,1],[4,1],[4,5],[11,5],[11,2],[17,2]],
+    [[1,11],[1,8],[4,8],[4,5],[11,5],[11,9],[17,9]]],
+  spire: ['烽火哨站','#efa973','三条短路分别突袭，分配远程火力',
+    [[0,1],[6,1],[6,3],[13,3],[13,0]],
+    [[17,5],[9,5],[9,7],[4,7],[4,5],[0,5]],
+    [[2,11],[2,9],[11,9],[11,11],[17,11]]],
   delta: ['星河三角洲','#64dfec','一条长干道，五处分流出口',
     ...[1,3,5,7,9].map(y=>[[0,6],[2,6],[2,1],[6,1],[6,10],[9,10],[9,5],[12,5],[12,y],[17,y]])]
 };
@@ -537,14 +558,39 @@ for (const [id,[name,color,description,...lanes]] of Object.entries(extraMaps)) 
   mapConfigs[id]={...makeMap(name,color,...lanes),description};
 }
 
-// 从核心向入口反向铺路。两端各自分叉，分支长度互补，怪物不会穿过其他虫洞。
-function branchedMap(length,count) {
+// 按顺序配对两端，较少的一侧轮流复用，避免改变每波出怪总数。
+function branchedMap(length,entries,cores) {
   const choose=list=>list[Math.floor(Math.random()*list.length)];
-  const offsets=[null,null,[-4,2],[-4,0,4],[-4,-2,2,4],[-4,-2,0,2,4]][count];
+  const offsets=[[],[0],[-4,2],[-4,0,4],[-4,-2,2,4],[-4,-2,0,2,4]];
   const center=choose([4,5,6,7]);
   const flipX=Math.random()<.5, flipY=Math.random()<.5;
   const point=(x,y)=>[flipX?17-x:x,flipY?11-y:y];
-  // 水平步数 + 纵向步数 + 两端分支的额外步数 = 长度 - 1。
+  const count=Math.max(entries,cores);
+  const pairs=Array.from({length:count},(_,i)=>[
+    offsets[entries][Math.floor((i+.5)*entries/count)],
+    offsets[cores][Math.floor((i+.5)*cores/count)]
+  ]);
+  // 短图空间紧凑，单独连接各对端点，禁止穿过其他出入口。
+  if(length<=12) {
+    const start=u=>[5+(length-10)+(entries===3 && !u?2:Math.abs(u)%4),center+u];
+    const blocked=new Set(pairs.flatMap(([u,v])=>[start(u).join(),[0,center+v].join()]));
+    const lanes=pairs.map(([u,v])=>{
+      const path=[],target=center+v,used=new Set();
+      function walk(x,y,left){
+        const key=x+','+y;
+        if(!left)return x===0 && y===target && !!path.push(point(x,y));
+        if(x<1||x>17||y<0||y>11||x+Math.abs(y-target)>left||
+          used.has(key)||(path.length && blocked.has(key)))return false;
+        path.push(point(x,y));used.add(key);
+        const dy=y<target?1:-1;
+        if(walk(x-1,y,left-1)||walk(x,y+dy,left-1)||walk(x,y-dy,left-1)||walk(x+1,y,left-1))return true;
+        path.pop();used.delete(key);return false;
+      }
+      if(!walk(...start(u),length-1))throw Error('无法连接短路线');
+      return path;
+    });
+    return makeMap('随机地图','#ff995f',...lanes);
+  }
   // 每列只走一个方向。最短走法直达终点行，最长走法交替触及上下边界。
   function possible(cols,row,end,left) {
     if(!cols)return row===end && left===0;
@@ -553,18 +599,18 @@ function branchedMap(length,count) {
     return left>=direct && left<=max && (left-direct)%2===0;
   }
   const options=[];
-  for(let extra=5;extra<=8;extra++) {
+  for(let extra=4;extra<=8;extra++) {
     for(let join=4;join<=17-extra;join++){
-      const vertical=length-1-join-extra;
+      const vertical=length-1-join-extra-4;
       for(let end=4;end<=7;end++){
-        if(possible(join-2,center,end,vertical))options.push({extra,join,vertical,end});
+        if(possible(join-3,center,end,vertical))options.push({extra,join,vertical,end});
       }
     }
   }
   const {extra,join,vertical,end}=choose(options);
   const trunk=[];
   let row=center,left=vertical;
-  for(let x=2;x<join;x++){
+  for(let x=3;x<join;x++){
     trunk.push(point(x,row));
     const choices=[];
     for(let next=0;next<12;next++){
@@ -576,25 +622,25 @@ function branchedMap(length,count) {
     trunk.push(point(x,row));
   }
   trunk.push(point(join,end));
-  const lanes=offsets.map(offset=>{
-    const y=center+offset;
-    const lead=extra-Math.abs(offset);
-    const route=[point(0,y),point(1,y),point(1,center),...trunk];
-    if(!offset) route.push(point(join+lead,end));
-    else {
-      const side=Math.abs(offset)>=3 ? 0 : choose([2,3,4].filter(dx=>dx<lead && lead-dx<=4));
-      route.push(point(join+side,end),point(join+side,end+Math.sign(offset)*(lead-side)));
-    }
-    return route.reverse();
+  trunk.reverse();
+  const lanes=pairs.map(([u,v])=>{
+    const turn=join+extra-Math.abs(u);
+    const route=[point(turn,end+u),point(turn,end),...trunk,point(2,center)];
+    // 任意出口距汇合点均为六步，核心位于地图边界。
+    if(!v)route.push(point(2,center+2),point(1,center+2),point(1,center));
+    else if(Math.abs(v)===2)route.push(point(2,center+v*1.5),point(1,center+v*1.5),point(1,center+v));
+    else route.push(point(2,center+v));
+    route.push(point(0,center+v));
+    return route;
   });
   return makeMap('随机地图','#ff995f',...lanes);
 }
 
-// 从外围向内反向构造公共干道。每条支路分别截取等长路线，经过的格子只禁建一次。
-function generateRandomMap(length, count = 1) {
+// 单入口地图保留横向和纵向两类折返。
+function generateRandomMap(length, entries = 1, cores = 1) {
   if (!Number.isInteger(length) || length < 10 || length > 114) throw RangeError('路径长度须为 10–114 格');
-  if (!Number.isInteger(count) || count < 1 || count > 5) throw RangeError('核心数量须为 1–5');
-  if (!isMobileVersion && count>1) return branchedMap(length,count);
+  for(const n of [entries,cores])if(!Number.isInteger(n)||n<1||n>5)throw RangeError('入口和核心数量须为 1–5');
+  if (entries>1 || cores>1) return branchedMap(length,entries,cores);
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const vertical = Math.random() < 0.5;
   const width = vertical ? 12 : 18;
@@ -607,16 +653,8 @@ function generateRandomMap(length, count = 1) {
     return vertical ? [y,x] : [x,y];
   }
 
-  // 预留一列分流通道。短图将核心限制在入口可达范围，长图尽量铺开。
   const center = Math.floor(height / 2) - pick([0,1]);
-  const reach = Math.min(length - 4, Math.floor(height / 2) - 1);
-  const targets = [];
-  for (let i = 0; i < count; i++) {
-    const step = 2 * reach / Math.max(1, count - 1);
-    const base = count === 1 ? center : Math.round(center - reach + step * i);
-    const jitter = count === 1 ? pick([-1,0,1]) : pick([0, Math.floor((step - 2) / 2)]);
-    targets.push(base + Math.sign(center - base) * jitter);
-  }
+  const target = center + pick([-1,0,1]);
 
   // 按剩余长度筛选可行拐点。长图可以增加折返，短图优先留出建塔空间。
   const span = Math.min(width - 3, Math.floor(length * (0.4 + Math.random() * 0.25)));
@@ -656,12 +694,35 @@ function generateRandomMap(length, count = 1) {
   }
   points.push(transform(2 + span,y));
   const trunk = expandRoute(points);
-  const lanes = targets.map(row => {
-    const end = (row === 0 || row === height - 1) ? [1,row] : [0,row];
-    const branch = expandRoute([transform(1,center),transform(1,row),transform(...end)]);
-    return trunk.slice(0,length - branch.length).reverse().concat(branch).map(p=>[p.x,p.y]);
-  });
-  return makeMap('随机地图', '#ff995f', ...lanes);
+  const branch = expandRoute([transform(1,center),transform(1,target),transform(0,target)]);
+  const lane = trunk.slice(0,length - branch.length).reverse().concat(branch);
+  return makeMap('随机地图', '#ff995f', lane.map(p=>[p.x,p.y]));
+}
+
+// 在满足相同端点数和长度的候选中，按最佳塔位能覆盖的行程占比选图。
+function chooseRouteLayout(length,entries,cores,style,previous) {
+  let best,merit=-Infinity;
+  const signature=previous && JSON.stringify(previous.routes);
+  for(let i=0;i<(style==='any'?5:14);i++) {
+    const map=generateRandomMap(length,entries,cores);
+    if(signature===JSON.stringify(map.routes) && (best || i<4))continue;
+    if(style==='any')return map;
+    const traffic=new Uint8Array(216);
+    for(const route of map.routes)for(const p of route)traffic[p.y*18+p.x]++;
+    let coverage=0;
+    for(let k=0;k<216;k++)if(!traffic[k]) {
+      const x=k%18,y=Math.floor(k/18);
+      let score=0;
+      for(let j=Math.max(0,y-4);j<=Math.min(11,y+4);j++){
+        const span=Math.floor(Math.sqrt(16-(j-y)**2));
+        for(let a=Math.max(0,x-span);a<=Math.min(17,x+span);a++)score+=traffic[18*j+a];
+      }
+      coverage=Math.max(coverage,score);
+    }
+    const score=style==='cluster'?coverage:-coverage;
+    if(score>merit){best=map;merit=score}
+  }
+  return best;
 }
 
 function mapCores(map = mapConfigs[gameData.selectedMap]) {
@@ -671,10 +732,14 @@ function mapCores(map = mapConfigs[gameData.selectedMap]) {
 // 平衡参数以建造时的数据为基准，技能加成和升级互不覆盖。
 const baseTowerHealth = 2000;
 if (!isMobileVersion) {
+  gameData.towerTypes.push({id:'hunter',name:'追猎炮',range:6,damage:46,fireRate:.52,
+    price:900,special:'只对地。连续射击同一目标，每发增加20%基础伤害，最多5层。更换目标后重新积累。'});
+  gameData.skills.push({id:'hunter',name:'猎手直觉',description:'8秒内追猎炮直接以满层伤害射击，切换目标时也生效。',cooldown:30,level:1,upgradeCostBase:800});
+  for(const skin of Object.values(gameData.towerSkins.availableSkins))skin.colors.hunter=skin.colors.sniper||'#d99c67';
   const info={
-    storm:'沿路径击退0.5格，对Boss击退0.2格',
+    storm:'沿路径击退0.5格，Boss免疫击退，改为减速20%持续0.1秒',
     ice:'命中减速25%，持续5秒',laser:'直线最多额外命中2个目标，各受25%伤害',
-    pierce:'直线穿透4个目标，后续伤害逐个衰减35%',
+    pierce:'直线最多命中5个目标，后续伤害逐个减半',
     rocket:'半径0.65格，最多溅射2个目标，各受25%伤害。对重甲、机械和Boss仅造成55%伤害',
     'anti-air':'仅对空，半径0.85格，最多2个邻近无人机各受35%伤害。每4秒拦截1枚Boss火箭',
     howitzer:'手动打击半径1.65格内最近的10个目标，造成真实伤害',
@@ -730,6 +795,12 @@ function repairAmount(level) {
   return 1 + Math.floor(6 * (level - 1) / (level + 9));
 }
 
+const endlessTuning={
+  easy:{horizon:500,pressure:.88,stipend:3},
+  normal:{horizon:300,pressure:1.55,stipend:3},
+  hard:{horizon:150,pressure:1.38,stipend:1.5},
+  hell:{horizon:115,pressure:1.8,stipend:0}
+};
 function monsterStats(base, wave, difficulty) {
   const n = Math.max(0, wave - 1);
   const late = Math.max(0, wave - 20);
@@ -737,6 +808,9 @@ function monsterStats(base, wave, difficulty) {
   // 普通波同时增加人数与单体血量；20 波后改为较缓的独立曲线。
   const early = Math.min(n, 19);
   const pressure = Math.max(0, wave - 70);
+  // 只在桌面无尽模式逐渐拉开难度，标准战役沿用原曲线。
+  const tuning = !isMobileVersion && gameData.waveSettings.endlessMode && endlessTuning[gameData.difficulty];
+  const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2 : 1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :
     1 + 0.10 * early + 0.009 * early * early + late * (0.23 + 0.00065 * late)
     + 0.0009 * pressure * pressure;
@@ -744,8 +818,8 @@ function monsterStats(base, wave, difficulty) {
   const spread = 1 - 0.78 * late / (late + 45);
   const adjust = multiplier => multiplier > 1 ? 1 + (multiplier - 1) * spread : multiplier;
   return {
-    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth),
-    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1 + 0.55 * n / (n + 55)),
+    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * (1+.14*contractRank("overdrive"))),
+    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1+.1*contractRank("rush")) * (1 + 0.55 * n / (n + 55)),
     coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * (1 + 0.6 * n / (n + 45)))
   };
 }
@@ -770,6 +844,10 @@ function towerRefund(tower) {
 
 function earnGold(amount) {
   gameData.money += amount;
+  const p=progress(),a=gameData.achievements;
+  p.income+=amount;
+  a.bestIncome=Math.max(a.bestIncome||0,p.income);
+  a.maxMoney=Math.max(a.maxMoney,gameData.money);
   if (gameData.endlessMode.active) gameData.endlessMode.totalMoneyEarned += amount;
 }
 
@@ -782,7 +860,7 @@ function awardKill(monster,player=false) {
   // 同波怪物使用出生时的赏金。召唤、分裂不能反复赚取完整奖励。
   const bounty = monster.type === 'boss' ? base + Math.min(3000, late * 12)
     : base * (1 + 0.45 * late / (late + 120));
-  const amount = Math.round(bounty * multiplier * (monster.isInitialMonster === false ? 0.2 : 1));
+  const amount = Math.round(bounty * multiplier * (1+.15*contractRank("bounty")+.35*contractRank("rush")) * (monster.isInitialMonster === false ? 0.2 : 1));
   earnGold(amount);
   return amount;
 }
@@ -790,6 +868,10 @@ function awardKill(monster,player=false) {
 function waveBonus(wave) {
   const base = Math.min(300, 50 + 7 * wave);
   // 仅普通无尽模式提供稳定的后期补给，不依赖击杀数或随机事件。
+  if(!isMobileVersion && gameData.waveSettings.endlessMode) {
+    const rate=endlessTuning[gameData.difficulty].stipend;
+    return base + Math.floor(Math.min(750,Math.max(0,wave-50)*rate));
+  }
   if (gameData.difficulty !== 'normal' || !gameData.waveSettings.endlessMode) return base;
   return base + Math.min(1000, Math.max(0, wave - 50) * 4);
 }

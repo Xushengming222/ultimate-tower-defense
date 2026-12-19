@@ -142,7 +142,7 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
-if (!isMobileVersion) savedFields.push('desktopRules');
+if (!isMobileVersion) savedFields.push('desktopRules','rogue');
 function showResume(wave) {
   const button = document.getElementById('resume-game');
   button.classList.toggle('hidden', !wave);
@@ -153,6 +153,7 @@ function showResume(wave) {
 function saveSession(manual=false) {
   const g = gameData;
   if (g.gameState !== 'game' || g.isGameOver || g.isVictory || g.coreHealth <= 0) return;
+  saveAchievements();
   lastSaved = performance.now();
   try {
     const state = Object.fromEntries(savedFields.map(k=>[k,g[k]]));
@@ -184,6 +185,9 @@ function resumeSession() {
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
     // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
     for (const key of ['skills','playerSkills','towerTypes','monsterTypes']) {
+      for(const fresh of gameData[key]) {
+        if(!state[key].some(item=>item.id===fresh.id))state[key].push({...fresh,level:fresh.level?1:undefined,auto:false});
+      }
       for (const saved of state[key]) {
         const fresh = gameData[key].find(item=>item.id===saved.id);
         if (!fresh) continue;
@@ -225,6 +229,8 @@ function resumeSession() {
     }
     state.monsterTypes.find(m=>m.id==='boss').coreDamage=BOSS_CORE_DAMAGE;
     state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
+    // 老存档不补记此前的完美波次。
+    if(!state.gameStats.progress)state.gameStats.progress={income:0,kills:{},damaged:{},lost:0,cleared:state.currentWave};
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];
     mapConfigs[state.selectedMap] = map;
@@ -251,6 +257,12 @@ function resumeSession() {
     mode.textContent = gameData.waveSettings.endlessMode ? '已启用':'已禁用';
     pauseBtn.textContent = '继续';
     syncPauseTools();
+    if(!isMobileVersion){
+      const toggle=document.getElementById('rogue-toggle');
+      toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
+      toggle.textContent=gameData.rogue?'已启用':'已禁用';
+      showContracts();
+    }
     for (const batch of normal) scheduleBatch(batch);
     lastSaved = performance.now();
   } catch (err) {

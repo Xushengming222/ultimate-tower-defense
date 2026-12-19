@@ -16,18 +16,21 @@ const assert = require('node:assert/strict');
       await page.goto(pathToFileURL('dist/'+file+'.html').href);
       await page.click('#select-map');
       if(!mobile) {
-        assert.equal(await page.locator('.map-card').count(),16);
+        assert.equal(await page.locator('.map-card').count(),20);
         assert.equal(await page.locator('.map-card:visible').count(),8);
         await page.click('.map-pages button:nth-child(2)');
         assert.equal(await page.locator('.map-card:visible').count(),8);
+        await page.click('.map-pages button:nth-child(3)');
+        assert.equal(await page.locator('.map-card:visible').count(),4);
         assert.ok(await page.isVisible('[data-map="delta"]'));
-        assert.equal(await page.locator('.map-card canvas').count(),16);
+        assert.equal(await page.locator('.map-card canvas').count(),20);
       }
       await page.click(mobile?'#random-map':'.random-shortcut');
+      if(!mobile)for(const style of ['cluster','spread','any'])await page.click('[data-style="'+style+'"]');
       await page.fill('#random-map-length', '10.5');
       assert.ok(await page.isDisabled('#generate-random-map'));
       await page.fill('#random-map-length', '114');
-      await page.click('[data-cores="5"]');
+      await page.click('[data-entries="5"]');
       const image = () => page.locator('#random-preview').evaluate(c => c.toDataURL());
       const before = await image();
       await page.click('#reroll-map');
@@ -47,9 +50,9 @@ const assert = require('node:assert/strict');
           });
         }
         verify(gameData.path,114);
-        check(mapCores().length === 5, 'core selection');
+        check(mapCores().length === 1 && mapConfigs.random.routes.length===5, 'five entries one core');
         gameData.coreShield=2;
-        for (const core of mapCores()) damageCore(1,core);
+        for (const route of mapConfigs.random.routes) damageCore(1,route.at(-1));
         check(gameData.coreHealth===97 && gameData.coreShield===0,'shared health');
         for (const base of gameData.towerTypes) {
           const single = {...base, type:base.id,level:1}, bulk={...single};
@@ -65,16 +68,16 @@ const assert = require('node:assert/strict');
         const actual = document.createElement('canvas');
         drawPreview(actual, mapConfigs.random);
         check(actual.toDataURL() === document.getElementById('random-preview').toDataURL(), 'preview mismatch');
-        for(let n=10;n<=114;n++) for(let k=1;k<=5;k++) {
-          const map=generateRandomMap(n,k);
-          check(map.cores.length===k && map.routes.length===k,'count');
+        for(let n=10;n<=114;n++) for(let k=1;k<=5;k++) for(let h=1;h<=5;h++) {
+          const map=generateRandomMap(n,k,h);
+          check(map.cores.length===h && map.routes.length===Math.max(k,h),'count');
           for(const {x,y} of map.cores) check(!x || !y || x===17 || y===11,'boundary');
           for(const route of map.routes) verify(route,n);
-          if(isMobileVersion)continue;
-          const starts=map.routes.map(r=>r[0]);
+          const starts=[...new Map(map.routes.map(r=>[r[0].x+','+r[0].y,r[0]])).values()];
+          check(starts.length===k,'entry count');
           for(const [i,p] of starts.entries()) {
             check(starts.every((q,j)=>j===i || Math.hypot(p.x-q.x,p.y-q.y)>=2),'entry spacing');
-            check(!map.routes.some((r,j)=>j!==i && r.some(q=>p.x===q.x && p.y===q.y)),'shared entry');
+            check(!map.routes.some(r=>r.slice(1).some(q=>p.x===q.x && p.y===q.y)),'shared entry');
           }
           if(k>1)check(new Set(starts.map(p=>p.x)).size>1 && new Set(starts.map(p=>p.y)).size>1,'aligned entries');
           const [a,b]=starts;

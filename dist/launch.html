@@ -750,9 +750,6 @@ video {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
 }
-.ease-in-out {
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
   .text-shadow {
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
   }
@@ -1649,37 +1646,36 @@ canvas {
   transition: width 0.3s ease;
 }
 
-.boss-health-bar {
-  position: absolute;
-  bottom: 50px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 80%;
-  height: 20px;
-  background-color: rgba(0, 0, 0, 0.5);
-  border-radius: 10px;
-  overflow: hidden;
-  z-index: 15;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
-}
 
-.boss-health-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #EF4444, #F59E0B);
-  transition: width 0.3s ease;
+#boss-health-bar:not(.hidden) {
+  position:absolute;top:5px;bottom:auto;left:50%;transform:translateX(-50%);z-index:15;
+  display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:4px;
+  width:min(96%,calc(var(--columns) * 284px));height:auto;max-height:106px;
+  padding:0;background:none;box-shadow:none;border-radius:7px;pointer-events:none;
 }
-
-.boss-health-text {
-  position: absolute;
-  bottom: 75px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 1.2rem;
-  font-weight: bold;
-  color: #EF4444;
-  text-shadow: 0 0 5px rgba(239, 68, 68, 0.8);
-  z-index: 15;
-}
+#boss-health-bar.crowded {overflow-y:auto;pointer-events:auto;scrollbar-width:thin}
+.boss-row {position:relative;display:flex;align-items:center;justify-content:space-between;
+  background:#0c1424ee;border:1px solid #72404d;border-radius:7px;overflow:hidden;
+  padding:4px 9px 7px;gap:3px;line-height:1.2;font-size:12px;color:#f5f8ff;font-variant-numeric:tabular-nums}
+.boss-row b {color:#ffc9c2;white-space:nowrap}
+.boss-row span {text-align:right}
+.boss-row i {position:absolute;bottom:0;left:0;width:100%;height:4px;transform-origin:left;
+  background:linear-gradient(90deg,#d54d62,#ff9b75);transition:transform .1s linear}
+@media(max-width:940px){.boss-row{font-size:10px;flex-wrap:wrap;padding:3px 6px 6px}}
+#award-toast {position:fixed;right:16px;bottom:76px;z-index:1300;pointer-events:none;
+  background:#101f32f5;border:1px solid #40516a;border-left:3px solid #e3b562;border-radius:10px;
+  padding:10px 15px;max-width:min(300px,85vw);box-shadow:0 4px 18px #0003;text-align:left}
+#award-toast b {display:block;color:#ffe1a6;font-size:14px}
+#award-toast span {color:#bdcce1;font-size:12px}
+#skin-viewer {display:flex;align-items:center;gap:12px;padding:10px;background:#0c192a;border:1px solid #2b445e;
+  border-radius:10px;font-size:13px;color:#bed1e7;flex-wrap:wrap}
+#skin-viewer select {padding:5px;border-radius:6px;background:#182e44;color:#f1f6ff}
+#skin-viewer input {accent-color:#6dd3bc;flex:1;min-width:96px}
+#skin-viewer output {min-width:44px;color:#9ae9d3;font-weight:700}
+#skin-viewer+.skin-grid .skin-option {background:#122136;border:1px solid #2d425e;border-radius:12px;padding:12px}
+#skin-viewer+.skin-grid .skin-option.selected {border-color:#6dd3bc;box-shadow:inset 0 0 0 1px #6dd3bc}
+#skin-viewer+.skin-grid .locked {opacity:1}
+#skin-viewer+.skin-grid .locked .skin-price {color:#b3bfd2}
 
 .wave-notification {
   pointer-events: none;
@@ -2629,6 +2625,7 @@ body input, body textarea, body [contenteditable="true"] {
   border:1px solid #455879; width:36px; height:36px; border-radius:10px;
   background:#182640; color:#cad7ee; font-weight:700;
 }
+.core-options.route-style button {width:auto;padding:0 12px;font-size:13px;height:32px}
 .core-options button[aria-pressed="true"] {
   background:#77382f; color:#fff3d8; border-color:#ff987a; box-shadow:0 0 12px #f966452b;
 }
@@ -3041,6 +3038,31 @@ html[data-device="desktop"] .game-content {overflow:hidden}
   .map-pages button,.map-pages .random-shortcut {padding:7px;font-size:12px}
   #map-screen .map-card h3 span {display:block;margin:2px 0 0}
 }
+.rogue-row {margin-top:12px;border-top:1px solid #304665;padding-top:12px}
+#rogue-toggle {border-radius:20px;background:#213651;color:#c5d4ea;border:1px solid #476182;font-size:14px;padding:7px 20px}
+#rogue-toggle[aria-pressed=true] {background:#37295d;color:#d8bdff;border-color:#a67bf8}
+#rogue-draft {margin:auto;width:min(92vw,840px);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#182b49,#0b1426);color:#edf5ff;border-radius:24px;border:1px solid #526d9e;padding:28px;box-shadow:0 28px 110px #0009}
+#rogue-draft::backdrop {background:#030919c9;backdrop-filter:blur(5px)}
+.draft-kicker {color:#72e9cd;font-size:14px;letter-spacing:.1em}
+#rogue-draft h2 {font-size:29px;font-weight:800;margin:6px 0}
+#rogue-draft p,#rogue-draft footer {font-size:14px;color:#adc4e1}
+.draft-cards {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0}
+.draft-cards button {--accent:#64e5cc;display:flex;flex-direction:column;gap:10px;text-align:left;border:1px solid #395377;border-radius:16px;background:#122038;padding:18px;min-height:226px;transition:transform .15s}
+.draft-cards button.hazard {--accent:#ffc478;background:#292237}
+.draft-cards button.supply {--accent:#91bcff}
+.draft-cards button:hover,.draft-cards button:focus-visible {transform:translateY(-3px);border-color:var(--accent);outline:none}
+.draft-cards span,.draft-cards small {color:var(--accent);font-size:13px}
+.draft-cards i {font-size:22px;vertical-align:middle;margin-right:10px}
+.draft-cards strong {font-size:21px;margin-top:6px}
+.draft-cards b,.draft-cards em {font-size:15px;font-weight:500;font-style:normal}
+.draft-cards em {color:#ffa89b}
+.draft-cards small {margin-top:auto}
+@media(max-width:680px){.draft-cards{grid-template-columns:1fr}.draft-cards button{min-height:0;gap:4px}}
+#random-map-input-screen {gap:8px}
+#random-map-input-screen>* {flex-shrink:0}
+#random-map-input-screen #random-preview {width:min(82vw,450px,max(200px,calc(150vh - 560px)))}
+#aim-panel [data-aim="core"] {flex:1.4}
+@media(max-width:550px){.aim-options{display:grid;grid-template-columns:repeat(3,1fr)}#aim-panel [data-aim="core"]{grid-column:span 2}}
 </style>
   <style>
 /* 响应式设计 */
@@ -3171,10 +3193,7 @@ const gameControls = isMobileVersion ? String.raw`
       <div class="wave-notification" id="wave-notification">第1波</div>
 
       <!-- Boss血条 -->
-      <div class="boss-health-bar hidden" id="boss-health-bar">
-        <div class="boss-health-fill" id="boss-health-fill" style="width: 100%;"></div>
-      </div>
-      <div class="boss-health-text hidden" id="boss-health-text">BOSS: 100000/100000</div>
+      <div class="boss-health-bar hidden" id="boss-health-bar" aria-label="在场首领"></div>
 ` : String.raw`
         <div class="flex items-center gap-4">
           <button id="pause-btn" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
@@ -3219,10 +3238,7 @@ const gameControls = isMobileVersion ? String.raw`
       <div class="wave-notification" id="wave-notification">第1波</div>
 
       <!-- Boss血条 -->
-      <div class="boss-health-bar hidden" id="boss-health-bar">
-        <div class="boss-health-fill" id="boss-health-fill" style="width: 100%;"></div>
-      </div>
-      <div class="boss-health-text hidden" id="boss-health-text">BOSS: 100000/100000</div>
+      <div class="boss-health-bar hidden" id="boss-health-bar" aria-label="在场首领"></div>
 
       <!-- 玩家技能栏 -->
       <div class="player-skills-container" id="player-skills-container" style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000;">
@@ -3410,6 +3426,14 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
       <canvas id="random-preview" aria-label="随机路线预览"></canvas>
       <div id="route-summary" role="status"></div>
       <label>路径长度 <input type="number" id="random-map-length" min="10" max="114" step="1" value="50"> 格</label>
+      <div class="core-options" role="group" aria-label="出生点数">
+        <span>出生点数</span>
+        <button type="button" data-entries="1" aria-pressed="true">1</button>
+        <button type="button" data-entries="2" aria-pressed="false">2</button>
+        <button type="button" data-entries="3" aria-pressed="false">3</button>
+        <button type="button" data-entries="4" aria-pressed="false">4</button>
+        <button type="button" data-entries="5" aria-pressed="false">5</button>
+      </div>
       <div class="core-options" role="group" aria-label="核心数量">
         <span>核心数量</span>
         <button type="button" data-cores="1" aria-pressed="true">1</button>
@@ -3418,7 +3442,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
         <button type="button" data-cores="4" aria-pressed="false">4</button>
         <button type="button" data-cores="5" aria-pressed="false">5</button>
       </div>
-      <small>外围核心共享生命和护盾，每波怪物按路线分流</small>
+      <small>出生点和核心可分别设置，外围核心共享生命与护盾</small>
       <div class="route-actions">
         <button id="back-from-random-map">返回</button>
         <button id="reroll-map">换一张</button>
@@ -3436,7 +3460,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             <canvas id="mission-preview" width="360" height="240"></canvas>
             <div class="mode-row"><strong>无尽模式</strong>
               <button id="endless-mode-toggle" class="endless-mode-toggle" aria-label="无尽模式">已启用</button></div>
-            <small>开启后，击败第 20 波 Boss 即可继续挑战。</small>
+            <small>关闭时守住 50 波即可通关，之后可继续无尽。</small>
           </div>
           <div id="mission-levels">
             <div class="level-labels"><span>难度</span><span>开局金币</span><span>初始血量</span><span>初始移速</span></div>
@@ -3673,6 +3697,7 @@ ${gameControls}
             <button data-aim="farthest">最远</button>
             <button data-aim="highest">血量最高</button>
             <button data-aim="lowest">血量最低</button>
+            <button data-aim="core" title="按各自路线到目标核心的剩余距离排序">离核心最近</button>
           </div>
           <div class="aim-actions">
             <button data-apply="same">应用到同类</button>
@@ -3790,6 +3815,7 @@ const soundManager = {
 // 游戏数据
 const CORE_SHIELD_CAP = 100;
 const BOSS_CORE_DAMAGE = 200;
+const CAMPAIGN_WAVES=50;
 const gameData = {
   // 游戏状态
   gameState: 'menu', // menu, difficulty, encyclopedia, game, game-over, victory, achievements, stats
@@ -3959,7 +3985,7 @@ const gameData = {
     { id: 'energy', name: '能量炮', range: 5, damage: 16, fireRate: 1, price: 100, special: '最基础的炮台，也是最便宜的' },
     { id: 'rapid', name: '速射炮', range: 5, damage: 9, fireRate: 0.2, price: 300, special: '每次命中可击碎甲壳卫士两层护甲' },
     { id: 'ice', name: '冰锥炮', range: 5, damage: 14, fireRate: 1.25, price: 200, special: '减速减速，射中后怪物速度减慢50%，持续五秒' },
-    { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '沿直线依次命中最多4个目标，每个目标只受伤一次' },
+    { id: 'pierce', name: '穿刺炮', range: 7, damage: 32, fireRate: 0.95, price: 400, special: '沿直线最多命中5个目标，每穿过一个目标伤害减半' },
     { id: 'laser', name: '激光炮', range: 6, damage: 8, fireRate: 0.16, price: 500, special: '发射激光，用穿透性激光击中怪物' },
     { id: 'rocket', name: '火箭炮', range: 6, damage: 86, fireRate: 1.55, price: 600, special: '爆炸半径 1.2 格，可同时命中多个敌人' },
     { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '单体追踪，先击碎护盾者的护盾或甲壳卫士的全部甲片，再造成伤害。对重甲士兵、机械士兵和 Boss 伤害翻倍' },
@@ -3969,7 +3995,7 @@ const gameData = {
     { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
     { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限' + CORE_SHIELD_CAP },
-    { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
+    { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退，改为减速20%持续0.1秒' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
@@ -3981,7 +4007,7 @@ const gameData = {
     { id: 'energy', name: '能量爆发', description: '所有能量炮在10秒内伤害翻倍，射速提升300%', cooldown: 30, level: 1, upgradeCostBase: 500 },
     { id: 'rapid', name: '极速射击', description: '所有速射炮在8秒内攻速提升100%', cooldown: 25, level: 1, upgradeCostBase: 400 },
     { id: 'ice', name: '冰霜风暴', description: '所有冰锥炮在10秒内攻击会对小范围（1.5格）内的敌人造成冻结2秒', cooldown: 35, level: 1, upgradeCostBase: 500 },
-    { id: 'pierce', name: '穿透强化', description: '10秒内穿深翻倍，每发最多命中8个目标，射程不变', cooldown: 30, level: 1, upgradeCostBase: 600 },
+    { id: 'pierce', name: '穿透强化', description: '10秒内首击伤害翻倍，每发最多命中10个目标，后续逐个减半', cooldown: 30, level: 1, upgradeCostBase: 600 },
     { id: 'laser', name: '激光聚焦', description: '所有激光炮在8秒内伤害提升200%且可以折射两次', cooldown: 40, level: 1, upgradeCostBase: 750 },
     { id: 'rocket', name: '火箭齐射', description: '所有火箭炮立即依次发射9枚火箭弹', cooldown: 20, level: 1, upgradeCostBase: 1000 },
     { id: 'electro', name: '电磁过载', description: '10秒内电磁炮发射的炮弹伤害翻倍，可与重型目标加成叠加', cooldown: 35, level: 1, upgradeCostBase: 700 },
@@ -4112,7 +4138,7 @@ const gameData = {
     { id: 'berserker', name: '狂暴者', health: 240, speed: 3, coreDamage: 12, reward: 22, special: '狂暴之力，血量越低攻击力越高，每损失10%血量，核心伤害增加2' },
     { id: 'carapace', name: '甲壳卫士', health: 185, speed: 2, coreDamage: 8, reward: 22, special: '三层甲壳，每层抵挡一次攻击的60%伤害，怕速射、狙击和电磁破甲' },
     { id: 'sprinter', name: '疾行者', health: 105, speed: 3.6, coreDamage: 6, reward: 18, special: '生命低于40%时加速65%，减速和冻结可阻止冲刺' },
-    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: BOSS_CORE_DAMAGE, reward: 350, special: '免疫击退，眩晕时间减半。登场后最底下出现血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
+    { id: 'boss', name: '最终boss', health: 30000, speed: 1.7, coreDamage: BOSS_CORE_DAMAGE, reward: 350, special: '免疫击退，眩晕时间减半。在场时按波次独立显示血条，并在自身位置召唤以上的各种怪物，无尽阶段每8秒向至多两座炮塔发射火箭弹，每枚造成200点耐久伤害，可被防空炮拦截' }
   ],
 
   // 难度设置
@@ -4147,8 +4173,16 @@ const gameData = {
 // 保存初始数据（用于重置）
 
 if (!isMobileVersion) gameData.monsterTypes.find(m=>m.id==='boss').special=
-  '仅风暴炮可击退0.2格，眩晕时长为普通怪的1/4，减速幅度为普通怪的1/2。可召唤援军，无尽阶段每8秒发射最多2枚火箭，每枚对建筑造成200点耐久伤害，可被防空炮拦截';
+  '免疫击退，风暴炮命中减速20%持续0.1秒，眩晕时长为普通怪的1/4，减速幅度为普通怪的1/2。可召唤援军，无尽阶段每8秒发射最多2枚火箭，每枚对建筑造成200点耐久伤害，可被防空炮拦截';
 gameData.monsterTypes.find(m=>m.id==='boss').special += '。抵达任意核心造成200点伤害，立即战败。';
+const reinforcements = isMobileVersion ? [] : [
+  {id:'bulwark',name:'盾壳卫士',from:6,health:165,speed:2.5,coreDamage:6,reward:20,special:'前两次非真实伤害降低 75%，适合用速射炮先破防。'},
+  {id:'mender',name:'再生体',from:9,health:145,speed:2.8,coreDamage:7,reward:21,special:'连续 2 秒未受伤后每秒恢复 5% 生命，持续伤害可中断再生。'},
+  {id:'phase',name:'相位行者',from:12,health:135,speed:3.1,coreDamage:8,reward:23,special:'每隔 4 秒进入 1 秒相位状态，非真实伤害降低 65%。紫环亮起时可用真实伤害穿透。'},
+  {id:'absorber',name:'脉冲吞噬者',from:15,health:185,speed:2.3,coreDamage:9,reward:26,special:'单次非真实伤害最多扣除 30% 最大生命，速射炮和持续伤害更有效。'},
+  {id:'breaker',name:'破盾先锋',from:18,health:210,speed:2.6,coreDamage:12,reward:30,special:'触及核心时先额外摧毁最多 25 点护盾，额外损失不会扣除生命。'}
+];
+gameData.monsterTypes.push(...reinforcements);
 const initialMonsterTypes = JSON.parse(JSON.stringify(gameData.monsterTypes));
 
 // 拐点展开成单格路径，移动、禁建、战场和选图预览共用同一份坐标。
@@ -4228,6 +4262,18 @@ const extraMaps = isMobileVersion ? {} : {
     [[17,10],[10,10],[10,8],[14,8],[14,6],[8,6],[8,5]],
     [[16,0],[16,4],[12,4],[12,1],[9,1],[9,5],[8,5]],
     [[1,11],[1,7],[5,7],[5,10],[7,10],[7,5],[8,5]]],
+  basin: ['沉降盆地','#95cf98','双环回折，中央高地覆盖内外两圈',
+    [[0,6],[2,6],[2,1],[15,1],[15,10],[4,10],[4,3],[13,3],[13,8],[6,8],[6,5],[11,5],[11,6]]],
+  relay: ['折光棱镜','#e2a0ff','对角双线穿过同一交叉口，随后分流',
+    [[0,1],[6,1],[6,5],[12,5],[12,9],[17,9]],
+    [[16,0],[9,0],[9,8],[3,8],[3,11]]],
+  lock: ['双闸水道','#6fc5ee','两侧闸门汇入中线，再向上下游分流',
+    [[0,1],[4,1],[4,5],[11,5],[11,2],[17,2]],
+    [[1,11],[1,8],[4,8],[4,5],[11,5],[11,9],[17,9]]],
+  spire: ['烽火哨站','#efa973','三条短路分别突袭，分配远程火力',
+    [[0,1],[6,1],[6,3],[13,3],[13,0]],
+    [[17,5],[9,5],[9,7],[4,7],[4,5],[0,5]],
+    [[2,11],[2,9],[11,9],[11,11],[17,11]]],
   delta: ['星河三角洲','#64dfec','一条长干道，五处分流出口',
     ...[1,3,5,7,9].map(y=>[[0,6],[2,6],[2,1],[6,1],[6,10],[9,10],[9,5],[12,5],[12,y],[17,y]])]
 };
@@ -4235,14 +4281,39 @@ for (const [id,[name,color,description,...lanes]] of Object.entries(extraMaps)) 
   mapConfigs[id]={...makeMap(name,color,...lanes),description};
 }
 
-// 从核心向入口反向铺路。两端各自分叉，分支长度互补，怪物不会穿过其他虫洞。
-function branchedMap(length,count) {
+// 按顺序配对两端，较少的一侧轮流复用，避免改变每波出怪总数。
+function branchedMap(length,entries,cores) {
   const choose=list=>list[Math.floor(Math.random()*list.length)];
-  const offsets=[null,null,[-4,2],[-4,0,4],[-4,-2,2,4],[-4,-2,0,2,4]][count];
+  const offsets=[[],[0],[-4,2],[-4,0,4],[-4,-2,2,4],[-4,-2,0,2,4]];
   const center=choose([4,5,6,7]);
   const flipX=Math.random()<.5, flipY=Math.random()<.5;
   const point=(x,y)=>[flipX?17-x:x,flipY?11-y:y];
-  // 水平步数 + 纵向步数 + 两端分支的额外步数 = 长度 - 1。
+  const count=Math.max(entries,cores);
+  const pairs=Array.from({length:count},(_,i)=>[
+    offsets[entries][Math.floor((i+.5)*entries/count)],
+    offsets[cores][Math.floor((i+.5)*cores/count)]
+  ]);
+  // 短图空间紧凑，单独连接各对端点，禁止穿过其他出入口。
+  if(length<=12) {
+    const start=u=>[5+(length-10)+(entries===3 && !u?2:Math.abs(u)%4),center+u];
+    const blocked=new Set(pairs.flatMap(([u,v])=>[start(u).join(),[0,center+v].join()]));
+    const lanes=pairs.map(([u,v])=>{
+      const path=[],target=center+v,used=new Set();
+      function walk(x,y,left){
+        const key=x+','+y;
+        if(!left)return x===0 && y===target && !!path.push(point(x,y));
+        if(x<1||x>17||y<0||y>11||x+Math.abs(y-target)>left||
+          used.has(key)||(path.length && blocked.has(key)))return false;
+        path.push(point(x,y));used.add(key);
+        const dy=y<target?1:-1;
+        if(walk(x-1,y,left-1)||walk(x,y+dy,left-1)||walk(x,y-dy,left-1)||walk(x+1,y,left-1))return true;
+        path.pop();used.delete(key);return false;
+      }
+      if(!walk(...start(u),length-1))throw Error('无法连接短路线');
+      return path;
+    });
+    return makeMap('随机地图','#ff995f',...lanes);
+  }
   // 每列只走一个方向。最短走法直达终点行，最长走法交替触及上下边界。
   function possible(cols,row,end,left) {
     if(!cols)return row===end && left===0;
@@ -4251,18 +4322,18 @@ function branchedMap(length,count) {
     return left>=direct && left<=max && (left-direct)%2===0;
   }
   const options=[];
-  for(let extra=5;extra<=8;extra++) {
+  for(let extra=4;extra<=8;extra++) {
     for(let join=4;join<=17-extra;join++){
-      const vertical=length-1-join-extra;
+      const vertical=length-1-join-extra-4;
       for(let end=4;end<=7;end++){
-        if(possible(join-2,center,end,vertical))options.push({extra,join,vertical,end});
+        if(possible(join-3,center,end,vertical))options.push({extra,join,vertical,end});
       }
     }
   }
   const {extra,join,vertical,end}=choose(options);
   const trunk=[];
   let row=center,left=vertical;
-  for(let x=2;x<join;x++){
+  for(let x=3;x<join;x++){
     trunk.push(point(x,row));
     const choices=[];
     for(let next=0;next<12;next++){
@@ -4274,25 +4345,25 @@ function branchedMap(length,count) {
     trunk.push(point(x,row));
   }
   trunk.push(point(join,end));
-  const lanes=offsets.map(offset=>{
-    const y=center+offset;
-    const lead=extra-Math.abs(offset);
-    const route=[point(0,y),point(1,y),point(1,center),...trunk];
-    if(!offset) route.push(point(join+lead,end));
-    else {
-      const side=Math.abs(offset)>=3 ? 0 : choose([2,3,4].filter(dx=>dx<lead && lead-dx<=4));
-      route.push(point(join+side,end),point(join+side,end+Math.sign(offset)*(lead-side)));
-    }
-    return route.reverse();
+  trunk.reverse();
+  const lanes=pairs.map(([u,v])=>{
+    const turn=join+extra-Math.abs(u);
+    const route=[point(turn,end+u),point(turn,end),...trunk,point(2,center)];
+    // 任意出口距汇合点均为六步，核心位于地图边界。
+    if(!v)route.push(point(2,center+2),point(1,center+2),point(1,center));
+    else if(Math.abs(v)===2)route.push(point(2,center+v*1.5),point(1,center+v*1.5),point(1,center+v));
+    else route.push(point(2,center+v));
+    route.push(point(0,center+v));
+    return route;
   });
   return makeMap('随机地图','#ff995f',...lanes);
 }
 
-// 从外围向内反向构造公共干道。每条支路分别截取等长路线，经过的格子只禁建一次。
-function generateRandomMap(length, count = 1) {
+// 单入口地图保留横向和纵向两类折返。
+function generateRandomMap(length, entries = 1, cores = 1) {
   if (!Number.isInteger(length) || length < 10 || length > 114) throw RangeError('路径长度须为 10–114 格');
-  if (!Number.isInteger(count) || count < 1 || count > 5) throw RangeError('核心数量须为 1–5');
-  if (!isMobileVersion && count>1) return branchedMap(length,count);
+  for(const n of [entries,cores])if(!Number.isInteger(n)||n<1||n>5)throw RangeError('入口和核心数量须为 1–5');
+  if (entries>1 || cores>1) return branchedMap(length,entries,cores);
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const vertical = Math.random() < 0.5;
   const width = vertical ? 12 : 18;
@@ -4305,16 +4376,8 @@ function generateRandomMap(length, count = 1) {
     return vertical ? [y,x] : [x,y];
   }
 
-  // 预留一列分流通道。短图将核心限制在入口可达范围，长图尽量铺开。
   const center = Math.floor(height / 2) - pick([0,1]);
-  const reach = Math.min(length - 4, Math.floor(height / 2) - 1);
-  const targets = [];
-  for (let i = 0; i < count; i++) {
-    const step = 2 * reach / Math.max(1, count - 1);
-    const base = count === 1 ? center : Math.round(center - reach + step * i);
-    const jitter = count === 1 ? pick([-1,0,1]) : pick([0, Math.floor((step - 2) / 2)]);
-    targets.push(base + Math.sign(center - base) * jitter);
-  }
+  const target = center + pick([-1,0,1]);
 
   // 按剩余长度筛选可行拐点。长图可以增加折返，短图优先留出建塔空间。
   const span = Math.min(width - 3, Math.floor(length * (0.4 + Math.random() * 0.25)));
@@ -4354,12 +4417,35 @@ function generateRandomMap(length, count = 1) {
   }
   points.push(transform(2 + span,y));
   const trunk = expandRoute(points);
-  const lanes = targets.map(row => {
-    const end = (row === 0 || row === height - 1) ? [1,row] : [0,row];
-    const branch = expandRoute([transform(1,center),transform(1,row),transform(...end)]);
-    return trunk.slice(0,length - branch.length).reverse().concat(branch).map(p=>[p.x,p.y]);
-  });
-  return makeMap('随机地图', '#ff995f', ...lanes);
+  const branch = expandRoute([transform(1,center),transform(1,target),transform(0,target)]);
+  const lane = trunk.slice(0,length - branch.length).reverse().concat(branch);
+  return makeMap('随机地图', '#ff995f', lane.map(p=>[p.x,p.y]));
+}
+
+// 在满足相同端点数和长度的候选中，按最佳塔位能覆盖的行程占比选图。
+function chooseRouteLayout(length,entries,cores,style,previous) {
+  let best,merit=-Infinity;
+  const signature=previous && JSON.stringify(previous.routes);
+  for(let i=0;i<(style==='any'?5:14);i++) {
+    const map=generateRandomMap(length,entries,cores);
+    if(signature===JSON.stringify(map.routes) && (best || i<4))continue;
+    if(style==='any')return map;
+    const traffic=new Uint8Array(216);
+    for(const route of map.routes)for(const p of route)traffic[p.y*18+p.x]++;
+    let coverage=0;
+    for(let k=0;k<216;k++)if(!traffic[k]) {
+      const x=k%18,y=Math.floor(k/18);
+      let score=0;
+      for(let j=Math.max(0,y-4);j<=Math.min(11,y+4);j++){
+        const span=Math.floor(Math.sqrt(16-(j-y)**2));
+        for(let a=Math.max(0,x-span);a<=Math.min(17,x+span);a++)score+=traffic[18*j+a];
+      }
+      coverage=Math.max(coverage,score);
+    }
+    const score=style==='cluster'?coverage:-coverage;
+    if(score>merit){best=map;merit=score}
+  }
+  return best;
 }
 
 function mapCores(map = mapConfigs[gameData.selectedMap]) {
@@ -4369,10 +4455,14 @@ function mapCores(map = mapConfigs[gameData.selectedMap]) {
 // 平衡参数以建造时的数据为基准，技能加成和升级互不覆盖。
 const baseTowerHealth = 2000;
 if (!isMobileVersion) {
+  gameData.towerTypes.push({id:'hunter',name:'追猎炮',range:6,damage:46,fireRate:.52,
+    price:900,special:'只对地。连续射击同一目标，每发增加20%基础伤害，最多5层。更换目标后重新积累。'});
+  gameData.skills.push({id:'hunter',name:'猎手直觉',description:'8秒内追猎炮直接以满层伤害射击，切换目标时也生效。',cooldown:30,level:1,upgradeCostBase:800});
+  for(const skin of Object.values(gameData.towerSkins.availableSkins))skin.colors.hunter=skin.colors.sniper||'#d99c67';
   const info={
-    storm:'沿路径击退0.5格，对Boss击退0.2格',
+    storm:'沿路径击退0.5格，Boss免疫击退，改为减速20%持续0.1秒',
     ice:'命中减速25%，持续5秒',laser:'直线最多额外命中2个目标，各受25%伤害',
-    pierce:'直线穿透4个目标，后续伤害逐个衰减35%',
+    pierce:'直线最多命中5个目标，后续伤害逐个减半',
     rocket:'半径0.65格，最多溅射2个目标，各受25%伤害。对重甲、机械和Boss仅造成55%伤害',
     'anti-air':'仅对空，半径0.85格，最多2个邻近无人机各受35%伤害。每4秒拦截1枚Boss火箭',
     howitzer:'手动打击半径1.65格内最近的10个目标，造成真实伤害',
@@ -4428,6 +4518,12 @@ function repairAmount(level) {
   return 1 + Math.floor(6 * (level - 1) / (level + 9));
 }
 
+const endlessTuning={
+  easy:{horizon:500,pressure:.88,stipend:3},
+  normal:{horizon:300,pressure:1.55,stipend:3},
+  hard:{horizon:150,pressure:1.38,stipend:1.5},
+  hell:{horizon:115,pressure:1.8,stipend:0}
+};
 function monsterStats(base, wave, difficulty) {
   const n = Math.max(0, wave - 1);
   const late = Math.max(0, wave - 20);
@@ -4435,6 +4531,9 @@ function monsterStats(base, wave, difficulty) {
   // 普通波同时增加人数与单体血量；20 波后改为较缓的独立曲线。
   const early = Math.min(n, 19);
   const pressure = Math.max(0, wave - 70);
+  // 只在桌面无尽模式逐渐拉开难度，标准战役沿用原曲线。
+  const tuning = !isMobileVersion && gameData.waveSettings.endlessMode && endlessTuning[gameData.difficulty];
+  const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2 : 1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :
     1 + 0.10 * early + 0.009 * early * early + late * (0.23 + 0.00065 * late)
     + 0.0009 * pressure * pressure;
@@ -4442,8 +4541,8 @@ function monsterStats(base, wave, difficulty) {
   const spread = 1 - 0.78 * late / (late + 45);
   const adjust = multiplier => multiplier > 1 ? 1 + (multiplier - 1) * spread : multiplier;
   return {
-    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth),
-    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1 + 0.55 * n / (n + 55)),
+    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * (1+.14*contractRank("overdrive"))),
+    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1+.1*contractRank("rush")) * (1 + 0.55 * n / (n + 55)),
     coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * (1 + 0.6 * n / (n + 45)))
   };
 }
@@ -4468,6 +4567,10 @@ function towerRefund(tower) {
 
 function earnGold(amount) {
   gameData.money += amount;
+  const p=progress(),a=gameData.achievements;
+  p.income+=amount;
+  a.bestIncome=Math.max(a.bestIncome||0,p.income);
+  a.maxMoney=Math.max(a.maxMoney,gameData.money);
   if (gameData.endlessMode.active) gameData.endlessMode.totalMoneyEarned += amount;
 }
 
@@ -4480,7 +4583,7 @@ function awardKill(monster,player=false) {
   // 同波怪物使用出生时的赏金。召唤、分裂不能反复赚取完整奖励。
   const bounty = monster.type === 'boss' ? base + Math.min(3000, late * 12)
     : base * (1 + 0.45 * late / (late + 120));
-  const amount = Math.round(bounty * multiplier * (monster.isInitialMonster === false ? 0.2 : 1));
+  const amount = Math.round(bounty * multiplier * (1+.15*contractRank("bounty")+.35*contractRank("rush")) * (monster.isInitialMonster === false ? 0.2 : 1));
   earnGold(amount);
   return amount;
 }
@@ -4488,6 +4591,10 @@ function awardKill(monster,player=false) {
 function waveBonus(wave) {
   const base = Math.min(300, 50 + 7 * wave);
   // 仅普通无尽模式提供稳定的后期补给，不依赖击杀数或随机事件。
+  if(!isMobileVersion && gameData.waveSettings.endlessMode) {
+    const rate=endlessTuning[gameData.difficulty].stipend;
+    return base + Math.floor(Math.min(750,Math.max(0,wave-50)*rate));
+  }
   if (gameData.difficulty !== 'normal' || !gameData.waveSettings.endlessMode) return base;
   return base + Math.min(1000, Math.max(0, wave - 50) * 4);
 }
@@ -4574,7 +4681,7 @@ function handleCanvasTouchEnd(event) {
 // 获取DOM元素
 let menuScreen, mapScreen, difficultyScreen, encyclopediaScreen, achievementScreen, gameScreen, gameOverScreen, victoryScreen, towerInfoScreen, settingsScreen;
 let towersEncyclopedia, monstersEncyclopedia, towerSelection;
-let difficultyDisplay, waveDisplay, moneyDisplay, coreHealthDisplay, waveNotification, bossHealthBar, bossHealthFill, bossHealthText, fpsDisplay;
+let difficultyDisplay, waveDisplay, moneyDisplay, coreHealthDisplay, waveNotification, bossHealthBar, fpsDisplay;
 let endlessKills, endlessMoney;
 let gameCanvas, ctx;
 let nextWaveBtn, backToMenuBtn, waveStatus, endlessStats, fpsStats, pauseBtn, speedBtn, settingsBtn;
@@ -4608,8 +4715,6 @@ function initDOMElements() {
   coreHealthDisplay = document.getElementById('core-health-display');
   waveNotification = document.getElementById('wave-notification');
   bossHealthBar = document.getElementById('boss-health-bar');
-  bossHealthFill = document.getElementById('boss-health-fill');
-  bossHealthText = document.getElementById('boss-health-text');
   fpsDisplay = document.getElementById('fps-display');
   nextWaveBtn = document.getElementById('next-wave-btn');
   backToMenuBtn = document.getElementById('back-to-menu-btn');
@@ -4940,9 +5045,7 @@ function initEventListeners() {
   if (resetAchievements) {
     resetAchievements.addEventListener('click', () => {
       if (confirm('确定要重置所有成就吗？此操作不可撤销。')) {
-        gameData.achievements.unlockedAchievements = [];
-        gameData.achievements.totalKills = 0;
-        gameData.achievements.completions = 0;
+        restoreAchievements();
         gameData.towerSkins.unlockedSkins = ['default'];
         gameData.towerSkins.currentSkin = 'default';
           updateEncyclopedia();
@@ -4971,7 +5074,7 @@ function initEventListeners() {
     });
   }
 
-  if (!isMobileVersion) setupMapPages();
+  if (!isMobileVersion) {setupMapPages();setupRogue()}
   document.querySelectorAll('.map-card').forEach(card => {
     card.addEventListener('click', () => {
       const mapId = card.dataset.map;
@@ -4991,14 +5094,28 @@ function initEventListeners() {
   const preview = document.getElementById('random-preview');
   const confirm = document.getElementById('generate-random-map');
   const summary = document.getElementById('route-summary');
-  const coreOptions = document.querySelectorAll('[data-cores]');
-  let coreCount = 1;
-  coreOptions.forEach(button => button.addEventListener('click', () => {
-    coreCount = Number(button.dataset.cores);
-    coreOptions.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    reroll();
-  }));
+  const counts={entries:1,cores:1};
+  for(const key of Object.keys(counts)) {
+    const options=document.querySelectorAll('[data-'+key+']');
+    for(const button of options)button.addEventListener('click',()=>{
+      counts[key]=Number(button.dataset[key]);
+      for(const option of options)option.setAttribute('aria-pressed',String(option===button));
+      reroll();
+    });
+  }
   let candidate;
+  let routeStyle='any';
+  if(!isMobileVersion){
+    const row=document.createElement('div');
+    row.className='core-options route-style';
+    row.innerHTML='<span>路线偏好</span><button data-style="any" aria-pressed="true">随机</button><button data-style="cluster" aria-pressed="false">集中火力</button><button data-style="spread" aria-pressed="false">分散防守</button>';
+    summary.after(row);
+    for(const btn of row.querySelectorAll('button'))btn.onclick=()=>{
+      routeStyle=btn.dataset.style;
+      for(const b of row.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===btn));
+      reroll();
+    };
+  }
   function reroll() {
     const length = lengthInput.valueAsNumber;
     const valid = Number.isInteger(length) && length >= 10 && length <= 114;
@@ -5009,14 +5126,10 @@ function initEventListeners() {
       summary.textContent = '请输入 10 到 114 之间的整数';
       return;
     }
-    const previous = candidate;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      candidate = generateRandomMap(length, coreCount);
-      if (!previous || JSON.stringify(previous.routes) !== JSON.stringify(candidate.routes)) break;
-    }
+    candidate=chooseRouteLayout(length,counts.entries,counts.cores,routeStyle,candidate);
     drawPreview(preview, candidate);
     const occupied = new Set(candidate.routes.flat().map(p => p.x + ',' + p.y));
-    summary.textContent = coreCount + ' 核心 · 每路 ' + length + ' 格 · 可建造 ' + (216 - occupied.size) + ' 格';
+    summary.textContent = counts.entries + ' 入口 · ' + counts.cores + ' 核心 · 每路 ' + length + ' 格 · 可建造 ' + (216 - occupied.size) + ' 格';
   }
   lengthInput.addEventListener('input', reroll);
   document.getElementById('reroll-map').addEventListener('click', reroll);
@@ -5162,7 +5275,8 @@ const buildingSkillKeyMap = {
   'v': 'magnetic',
   'b': 'prism',
   'n': 'poison',
-  'm': 'shockwave'
+  'm': 'shockwave',
+  'k': 'hunter'
 };
 
 // 键盘事件处理
@@ -5210,7 +5324,24 @@ function showBattleReport(won) {
     g.waveSettings.endlessMode?'无尽模式':'经典模式'].join('  ·  ');
   drawPreview(screen.querySelector('canvas'),map);
   screen.querySelector('.report-home').onclick=()=>changeGameState('menu');
-  screen.querySelector('button:last-child').onclick=()=>startGame(g.difficulty);
+  const action=screen.querySelector('button:last-child');
+  if(won && !g.waveSettings.endlessMode && g.currentWave>=CAMPAIGN_WAVES) {
+    action.textContent='继续无尽 · 第 51 波';
+    action.onclick=()=>{
+      if(g.gameState!=='victory')return;
+      g.isVictory=false;
+      g.waveSettings.endlessMode=true;
+      const toggle=document.getElementById('endless-mode-toggle');
+      toggle.setAttribute('aria-pressed','true');
+      toggle.textContent='已启用';
+      toggle.classList.remove('inactive');toggle.classList.add('active');
+      g.lastTime=0;
+      changeGameState('game');
+      normalSpeed();
+      startWave();
+      saveSession();
+    };
+  } else action.onclick=()=>startGame(g.difficulty);
   screen.classList.remove('hidden');
 }
 
@@ -5238,14 +5369,14 @@ function setupMapPages() {
   for(const card of cards) {
     const map=mapConfigs[card.dataset.map];
     const badge=document.createElement('span');
-    badge.textContent=card===random?'1–5 核':map.routes.length+' 路 · '+map.cores.length+' 核';
+    badge.textContent=card===random?'入口与核心可调':map.routes.length+' 路 · '+map.cores.length+' 核';
     card.querySelector('h3').append(badge);
     card.tabIndex=0;
     card.setAttribute('role','button');
   }
-  const buttons=['经典战区','进阶战区'].map((title,page)=>{
+  const buttons=['经典战区','进阶战区','战术战区'].map((title,page)=>{
     const button=document.createElement('button');
-    button.textContent=title+'  '+(page===0?'1–7':'8–15');
+    button.textContent=title+'  '+['1–7','8–15','16–19'][page];
     button.onclick=()=>{
       cards.forEach((card,i)=>card.hidden=Math.floor(i/8)!==page);
       buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
@@ -5294,7 +5425,6 @@ function changeGameState(state) {
     if (state !== 'game') {
       if (spawnTimers.size || endlessQueues.size) resetWaveQueues();
       bossHealthBar.classList.add('hidden');
-      bossHealthText.classList.add('hidden');
     }
 
     // 显示当前状态的界面
@@ -5359,6 +5489,8 @@ function changeGameState(state) {
         }
         break;
       case 'game-over':
+        checkAchievements();
+        saveAchievements();
         showBattleReport(false);
 
         // 暂停背景音乐
@@ -5577,7 +5709,7 @@ function playerDamage(skill) {
   const [base,ratio]=playerDamageTable[skill.id];
   const n=skill.level-1;
   let extra=0;
-  if (gameData.endlessMode.active && gameData.currentWave>20) {
+  if (gameData.currentWave>20) {
     const soldier=gameData.monsterTypes.find(m=>m.id==='normal');
     const difficulty=gameData.difficultySettings[gameData.difficulty];
     const hp=wave=>monsterStats(soldier,wave,difficulty).health;
@@ -5940,12 +6072,101 @@ function updateSkillUpgradeCostDisplay() {
 }
 
 // 开始游戏
+// 肉鸽强化只保留到本局结束。局内持续效果有上限，补给卡始终可用。
+const contracts=[
+  {id:'power',name:'增压弹仓',icon:'bolt',text:'炮塔攻击伤害 +12%',max:6},
+  {id:'scope',name:'前线雷达',icon:'crosshairs',text:'炮塔射程 +0.5 格',max:4},
+  {id:'armor',name:'复合装甲',icon:'shield',text:'建筑受到的伤害 −12%',max:4},
+  {id:'bounty',name:'悬赏令',icon:'money',text:'击杀赏金 +15%',max:5},
+  {id:'overdrive',name:'超载协议',icon:'fire',text:'炮塔攻击伤害 +28%',risk:'新怪物生命 +14%',max:5},
+  {id:'rush',name:'极速悬赏',icon:'forward',text:'击杀赏金 +35%',risk:'新怪物移速 +10%',max:4},
+  {id:'focus',name:'远距聚焦',icon:'bullseye',text:'炮塔射程 +1 格',risk:'建筑受到的伤害 +20%',max:3},
+  {id:'supply',name:'战地补给',icon:'medkit',text:'立即恢复 20 点生命和 40 点护盾'},
+  {id:'charge',name:'能量补给',icon:'battery-full',text:'立即补满技能点，获得 20 点护盾'},
+  {id:'credit',name:'紧急融资',icon:'bank',text:'立即获得金币'},
+  {id:'loan',name:'战争债券',icon:'balance-scale',text:'立即获得双倍补给金币',risk:'扣除 20 点生命，最低保留 1 点'}
+];
+function contractRank(id) { return gameData.rogue?.ranks[id] || 0 }
+function setupRogue() {
+  const row=document.querySelector('.brief-map');
+  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，可与无尽模式同时开启。</small>');
+  const toggle=document.getElementById('rogue-toggle');
+  toggle.onclick=()=>{
+    const enabled=toggle.getAttribute('aria-pressed')!=='true';
+    toggle.setAttribute('aria-pressed',String(enabled));
+    toggle.textContent=enabled?'已启用':'已禁用';
+  };
+  document.body.insertAdjacentHTML('beforeend','<dialog id="rogue-draft" aria-labelledby="draft-title"></dialog>');
+  const dialog=document.getElementById('rogue-draft');
+  dialog.oncancel=e=>e.preventDefault();
+  dialog.onkeydown=e=>e.stopPropagation();
+}
+function offerContracts() {
+  const g=gameData,run=g.rogue;
+  if(!run || !g.currentWave || g.currentWave%5 || run.last===g.currentWave)return false;
+  if(run.offer)return true;
+  const pool=contracts.filter(c=>!c.max||contractRank(c.id)<c.max);
+  const pick=list=>list[Math.floor(Math.random()*list.length)];
+  const upgrades=pool.filter(c=>!c.risk && c.max);
+  const safe=pick(upgrades.length?upgrades:pool.filter(c=>!c.risk));
+  const risk=pick(pool.filter(c=>c.risk));
+  const third=pick(pool.filter(c=>c!==safe&&c!==risk));
+  run.offer=[safe.id,risk.id,third.id];
+  run.wasPaused=g.isPaused;
+  if(!g.isPaused){g.isPaused=true;syncPauseTools()}
+  saveSession();
+  showContracts();
+  return true;
+}
+function showContracts() {
+  const g=gameData,run=g.rogue;
+  if(!run?.offer)return;
+  const dialog=document.getElementById('rogue-draft');
+  const cash=Math.min(5000,300+g.currentWave*25);
+  const owned=contracts.filter(c=>c.max && contractRank(c.id)).map(c=>c.name+' ×'+contractRank(c.id));
+  dialog.innerHTML='<div class="draft-kicker">肉鸽模式　 /　 第 '+(g.currentWave+1)+' 波前</div>'+
+    '<h2 id="draft-title">选择一项强化</h2><p>战斗已暂停，选择后进入下一波。持续强化在本局内叠加。</p>'+
+    '<div class="draft-cards"></div><footer>已有强化　'+(owned.join('　·　')||'暂无')+'</footer>';
+  const offer=run.offer;
+  for(const id of offer) {
+    const card=contracts.find(c=>c.id===id);
+    const button=document.createElement('button');
+    button.dataset.contract=id;
+    button.className=card.risk?'hazard':card.max?'boost':'supply';
+    const text=id==='credit' || id==='loan'?'立即获得 '+cash*(id==='loan'?2:1)+' 金币':card.text;
+    button.innerHTML='<span><i class="fa fa-'+card.icon+'"></i>'+(card.risk?'风险契约':card.max?'持续强化':'即时补给')+'</span>'+
+      '<strong>'+card.name+'</strong><b>'+text+'</b>'+(card.risk?'<em>'+card.risk+'</em>':'')+
+      '<small>'+(card.max?'选择后 '+(contractRank(id)+1)+' / '+card.max+' 层':'立即生效')+'　→</small>';
+    button.onclick=()=>{
+      if(run.offer!==offer || g.rogue!==run)return;
+      run.offer=null;
+      run.last=g.currentWave;
+      if(card.max)run.ranks[id]=contractRank(id)+1;
+      if(id==='credit')earnGold(cash);
+      if(id==='loan'){earnGold(2*cash);g.coreHealth=Math.max(1,g.coreHealth-20)}
+      if(id==='supply'){g.coreHealth=Math.min(100,g.coreHealth+20);addCoreShield(40)}
+      if(id==='charge'){g.skillPoints=skillCapacity;addCoreShield(20)}
+      dialog.close();
+      g.isPaused=run.wasPaused;
+      if(!g.isPaused)syncPauseTools();
+      pauseBtn.textContent=g.isPaused?'继续':'暂停';
+      g.lastTime=0;
+      startWave();
+      saveSession();
+    };
+    dialog.querySelector('.draft-cards').append(button);
+  }
+  if(!dialog.open)dialog.showModal();
+}
+
 function startGame(difficulty) {
   // 重置游戏数据
   hideAbilityTip();
   resetGame();
 
   // 设置难度
+  gameData.rogue=document.getElementById('rogue-toggle')?.getAttribute('aria-pressed')==='true'
+    ? {last:0,ranks:{},offer:null} : null;
   gameData.difficulty = difficulty;
 
   // 设置初始金钱
@@ -6034,10 +6255,10 @@ function resetGame() {
   gameData.gameStats.towersBuilt = 0;
   gameData.gameStats.skillsUsed = 0;
   gameData.gameStats.towerDamage = {};
+  delete gameData.gameStats.progress;
 
   // 隐藏BOSS血条
   bossHealthBar.classList.add('hidden');
-  bossHealthText.classList.add('hidden');
 
   // 重置无尽模式状态
   gameData.endlessMode.active = false;
@@ -6073,12 +6294,12 @@ function resetGame() {
 }
 
 // 连杀奖励系统（已取消）
-function handleKillStreak() {
+function handleKillStreak(monster) {
   gameData.killStreak++;
   gameData.killStreakTimer = 3; // 3秒内击杀下一个怪物算连杀
 
   gameData.currentGameKills++;
-  updateAchievementKills();
+  updateAchievementKills(monster);
 
   if (gameData.killStreak >= 3) {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${gameData.killStreak}连杀!`, '#F59E0B', 2);
@@ -6117,16 +6338,16 @@ const achievementDefinitions = {
   wave50: { id: 'wave50', name: '极限生存', description: '到达第50波', icon: '⭐', condition: (data) => data.maxWave >= 50 },
   wave100: { id: 'wave100', name: '超越极限', description: '到达第100波', icon: '💎', condition: (data) => data.maxWave >= 100 },
   wave200: { id: 'wave200', name: '无尽传说', description: '到达第200波', icon: '🌌', condition: (data) => data.maxWave >= 200 },
-  rich: { id: 'rich', name: '百万富翁', description: '单局游戏获得10000金币', icon: '💰', condition: (data) => data.maxMoney >= 10000 },
-  rich2: { id: 'rich2', name: '亿万富翁', description: '单局游戏获得50000金币', icon: '💎', condition: (data) => data.maxMoney >= 50000 },
-  speedRunner: { id: 'speedRunner', name: '速通大师', description: '在5分钟内完成游戏', icon: '⏱️', condition: (data) => data.fastestCompletion <= 300 },
-  speedRunner2: { id: 'speedRunner2', name: '极速传说', description: '在3分钟内完成游戏', icon: '⚡', condition: (data) => data.fastestCompletion <= 180 },
-  speedRunner3: { id: 'speedRunner3', name: '超越光速', description: '在2分钟内完成游戏', icon: '🚀', condition: (data) => data.fastestCompletion <= 120 },
+  rich: { id: 'rich', name: '百万富翁', description: '单局游戏获得10000金币', icon: '💰', condition: (data) => data.bestIncome >= 10000 },
+  rich2: { id: 'rich2', name: '亿万富翁', description: '单局游戏获得50000金币', icon: '💎', condition: (data) => data.bestIncome >= 50000 },
+  speedRunner: { id: 'speedRunner', name: '速通大师', description: '在5分钟内完成游戏', icon: '⏱️', condition: (data) => data.completions>0 && data.fastestCompletion <= 300 },
+  speedRunner2: { id: 'speedRunner2', name: '极速传说', description: '在3分钟内完成游戏', icon: '⚡', condition: (data) => data.completions>0 && data.fastestCompletion <= 180 },
+  speedRunner3: { id: 'speedRunner3', name: '超越光速', description: '在2分钟内完成游戏', icon: '🚀', condition: (data) => data.completions>0 && data.fastestCompletion <= 120 },
   combo10: { id: 'combo10', name: '连击新手', description: '达成10连击', icon: '🔥', condition: (data) => data.maxCombo >= 10 },
   combo25: { id: 'combo25', name: '连击专家', description: '达成25连击', icon: '💥', condition: (data) => data.maxCombo >= 25 },
   combo50: { id: 'combo50', name: '连击大师', description: '达成50连击', icon: '⚔️', condition: (data) => data.maxCombo >= 50 },
   combo100: { id: 'combo100', name: '连击之神', description: '达成100连击', icon: '👑', condition: (data) => data.maxCombo >= 100 },
-  towerCollector: { id: 'towerCollector', name: '塔的收藏家', description: '建造所有类型的塔', icon: '🏗️', condition: (data) => data.towerTypesBuilt >= 18 },
+  towerCollector: { id: 'towerCollector', name: '塔的收藏家', description: '建造所有类型的塔', icon: '🏗️', condition: (data) => gameData.towerTypes.every(t=>data.builtTypes?.includes(t.id)) },
   bossSlayer: { id: 'bossSlayer', name: 'BOSS杀手', description: '击败10个BOSS', icon: '👹', condition: (data) => data.bossKills >= 10 },
   bossSlayer50: { id: 'bossSlayer50', name: 'BOSS终结者', description: '击败50个BOSS', icon: '👿', condition: (data) => data.bossKills >= 50 },
   endlessSurvivor: { id: 'endlessSurvivor', name: '无尽生存者', description: '无尽模式到达第100波', icon: '∞', condition: (data) => data.endlessMaxWave >= 100 },
@@ -6134,18 +6355,18 @@ const achievementDefinitions = {
   highDPS: { id: 'highDPS', name: '输出之王', description: '单局DPS达到10000', icon: '⚡', condition: (data) => data.maxDPS >= 10000 },
   highDPS50: { id: 'highDPS50', name: '输出之神', description: '单局DPS达到50000', icon: '💫', condition: (data) => data.maxDPS >= 50000 },
   perfectionist: { id: 'perfectionist', name: '完美主义者', description: '无伤完成10次游戏', icon: '✨', condition: (data) => data.noDamageCompletions >= 10 },
-  moneySaver: { id: 'moneySaver', name: '省钱达人', description: '单局游戏花费不超过1000金币', icon: '💵', condition: (data) => data.minMoneySpent <= 1000 },
-  moneySaver2: { id: 'moneySaver2', name: '极简主义', description: '单局游戏花费不超过500金币', icon: '🪙', condition: (data) => data.minMoneySpent <= 500 },
-  skillMaster: { id: 'skillMaster', name: '技能大师', description: '使用所有技能各10次', icon: '🎮', condition: (data) => data.skillsUsed >= 180 },
-  skillMaster2: { id: 'skillMaster2', name: '技能之神', description: '使用所有技能各50次', icon: '🎯', condition: (data) => data.skillsUsed >= 900 },
-  mapExplorer: { id: 'mapExplorer', name: '地图探索者', description: '在所有地图上完成游戏', icon: '🗺️', condition: (data) => data.mapsCompleted >= 6 },
+  moneySaver: { id: 'moneySaver', name: '省钱达人', description: '单局游戏花费不超过1000金币', icon: '💵', condition: (data) => data.completions>0 && data.minMoneySpent <= 1000 },
+  moneySaver2: { id: 'moneySaver2', name: '极简主义', description: '单局游戏花费不超过500金币', icon: '🪙', condition: (data) => data.completions>0 && data.minMoneySpent <= 500 },
+  skillMaster: { id: 'skillMaster', name: '技能大师', description: '使用所有技能各10次', icon: '🎮', condition: (data) => allSkillsUsed(data,10) },
+  skillMaster2: { id: 'skillMaster2', name: '技能之神', description: '使用所有技能各50次', icon: '🎯', condition: (data) => allSkillsUsed(data,50) },
+  mapExplorer: { id: 'mapExplorer', name: '地图探索者', description: '在所有地图上完成游戏', icon: '🗺️', condition: (data) => Object.keys(mapConfigs).every(id=>data.clearedMaps?.includes(id)) },
   hardMode: { id: 'hardMode', name: '困难模式', description: '在困难难度下完成游戏', icon: '💪', condition: (data) => data.hardCompletions >= 1 },
   hardMode10: { id: 'hardMode10', name: '困难大师', description: '在困难难度下完成10次游戏', icon: '🏋️', condition: (data) => data.hardCompletions >= 10 },
   hellMode: { id: 'hellMode', name: '地狱模式', description: '在地狱难度下完成游戏', icon: '🔥', condition: (data) => data.hellCompletions >= 1 },
   hellMode10: { id: 'hellMode10', name: '地狱王者', description: '在地狱难度下完成10次游戏', icon: '👿', condition: (data) => data.hellCompletions >= 10 },
   waveClear: { id: 'waveClear', name: '完美波次', description: '在一波中无伤通关', icon: '🌟', condition: (data) => data.perfectWaves >= 1 },
   waveClear10: { id: 'waveClear10', name: '完美波次大师', description: '在10波中无伤通关', icon: '✨', condition: (data) => data.perfectWaves >= 10 },
-  towerMaxLevel: { id: 'towerMaxLevel', name: '满级大师', description: '将一个塔升级到最高等级', icon: '⬆️', condition: (data) => data.maxTowerLevel >= 10 },
+  towerMaxLevel: { id: 'towerMaxLevel', name: '满级大师', description: '将一个塔升级到最高等级', icon: '⬆️', condition: (data) => data.maxTowerLevel >= MAX_TOWER_LEVEL },
   towerMaxLevel5: { id: 'towerMaxLevel5', name: '满级收藏家', description: '将5个塔升级到最高等级', icon: '📈', condition: (data) => data.maxLevelTowers >= 5 },
   singleWaveKills: { id: 'singleWaveKills', name: '波次收割者', description: '在一波中击杀100个怪物', icon: '🔪', condition: (data) => data.maxWaveKills >= 100 },
   singleWaveKills200: { id: 'singleWaveKills200', name: '波次之神', description: '在一波中击杀200个怪物', icon: '💀', condition: (data) => data.maxWaveKills >= 200 },
@@ -6162,6 +6383,10 @@ const achievementDefinitions = {
 
 function checkAchievements() {
   const data = gameData.achievements;
+  const stats=gameData.gameStats; // 本局平均输出与统计页一致
+  const seconds=((pauseStarted || Date.now())-stats.startTime)/1000;
+  if(seconds>=1) data.maxDPS=Math.max(data.maxDPS,stats.totalDamage/seconds);
+  data.maxMoney=Math.max(data.maxMoney,gameData.money);
 
   for (const achievementId in achievementDefinitions) {
     const achievement = achievementDefinitions[achievementId];
@@ -6193,84 +6418,29 @@ function unlockAchievement(achievementId) {
   showAchievementNotification(achievement);
 }
 
+// 同时解锁多项时合并提示，避免遮挡血条与操作按钮。
+let toastTimer;
 function showAchievementNotification(achievement) {
-  const notification = document.createElement('div');
-  notification.className = 'achievement-notification';
-  notification.innerHTML = `
-    <div class="achievement-icon">${achievement.icon}</div>
-    <div class="achievement-info">
-      <div class="achievement-name">${achievement.name}</div>
-      <div class="achievement-desc">${achievement.description}</div>
-    </div>
-    <div class="sparkle-container"></div>
-  `;
-  notification.style.cssText = `
-    position: fixed;
-    top: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    background-size: 200% 200%;
-    color: white;
-    padding: 15px 20px;
-    border-radius: 10px;
-    box-shadow: 0 0 10px rgba(251, 191, 36, 0.5), 0 4px 15px rgba(0, 0, 0, 0.3);
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    animation: slideIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55), glow 1s ease-in-out infinite, shine 2s linear infinite;
-    min-width: 300px;
-    border: 2px solid rgba(251, 191, 36, 0.5);
-  `;
-
-  const icon = notification.querySelector('.achievement-icon');
-  icon.style.cssText = `
-    font-size: 2.5rem;
-    animation: iconPulse 1s ease-in-out infinite;
-  `;
-
-  const sparkleContainer = notification.querySelector('.sparkle-container');
-  sparkleContainer.style.cssText = `
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    overflow: hidden;
-    border-radius: 10px;
-  `;
-
-  for (let i = 0; i < 6; i++) {
-    const sparkle = document.createElement('div');
-    sparkle.style.cssText = `
-      position: absolute;
-      width: 10px;
-      height: 10px;
-      background: radial-gradient(circle, #fff 0%, transparent 70%);
-      border-radius: 50%;
-      top: ${Math.random() * 100}%;
-      left: ${Math.random() * 100}%;
-      animation: sparkle ${1 + Math.random()}s ease-in-out ${Math.random() * 0.5}s infinite;
-    `;
-    sparkleContainer.appendChild(sparkle);
+  let toast=document.getElementById('award-toast');
+  if(!toast){
+    toast=document.createElement('div');
+    toast.id='award-toast';
+    toast.setAttribute('role','status');
+    toast.innerHTML='<b></b><span></span>';
+    document.body.append(toast);
   }
-
-  document.body.appendChild(notification);
-
-  setTimeout(() => {
-    notification.style.animation = 'fadeOut 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards';
-    setTimeout(() => {
-      notification.remove();
-    }, 600);
-  }, 4000);
+  const count=1+Number(toast.dataset.count||0);
+  toast.dataset.count=count;
+  toast.firstChild.textContent=achievement.icon+'  '+achievement.name+(count>1?' · 共 '+count+' 项':'');
+  toast.lastChild.textContent=achievement.description;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toast.remove(),2400);
 }
 
 function saveAchievements() {
   const dataToSave = {
     achievements: gameData.achievements,
-    towerSkins: gameData.towerSkins
+    towerSkins: {currentSkin:gameData.towerSkins.currentSkin,unlockedSkins:gameData.towerSkins.unlockedSkins}
   };
   try {
     localStorage.setItem('towerDefenseAchievements', JSON.stringify(dataToSave));
@@ -6289,7 +6459,7 @@ function loadAchievements() {
   if (achievementsString) {
     try {
       const data = JSON.parse(achievementsString);
-      gameData.achievements = data.achievements || gameData.achievements;
+      restoreAchievements(data.achievements || {});
       if (data.towerSkins) {
         gameData.towerSkins.unlockedSkins = data.towerSkins.unlockedSkins || gameData.towerSkins.unlockedSkins;
         gameData.towerSkins.currentSkin = data.towerSkins.currentSkin || gameData.towerSkins.currentSkin;
@@ -6326,6 +6496,32 @@ function updateSkinUnlockStatus() {
   }
 
   saveAchievements();
+}
+
+function skinViewer(grid) {
+  let bar=document.getElementById('skin-viewer');
+  if(!bar) {
+    bar=document.createElement('div');
+    bar.id='skin-viewer';
+    bar.innerHTML='<label>外观预览 <select aria-label="预览建筑"></select></label><input aria-label="预览等级" type="range" min="1" max="50" value="30"><output></output>';
+    grid.before(bar);
+    for(const t of gameData.towerTypes)bar.querySelector('select').add(new Option(t.name,t.id));
+    bar.oninput=()=>{
+      const type=bar.querySelector('select').value;
+      const level=Number(bar.querySelector('input').value);
+      bar.querySelector('output').textContent='Lv. '+level;
+      for(const canvas of grid.querySelectorAll('canvas')) {
+        const skin=canvas.parentNode.dataset.skinId,c=canvas.getContext('2d');
+        c.clearRect(0,0,canvas.width,canvas.height);
+        markerArt(c,skin,false,56,56,94);
+        unitArt.drawTower(c,type,168,56,100,-Math.PI/6,0,level,skin);
+        markerArt(c,skin,true,280,56,94);
+        canvas.title='入口 · '+bar.querySelector('select').selectedOptions[0].text+' · 核心';
+        canvas.setAttribute('aria-label',gameData.towerSkins.availableSkins[skin].name+' '+canvas.title+' '+level+'级');
+      }
+    };
+  }
+  bar.oninput();
 }
 
 function renderSkinSelection() {
@@ -6403,40 +6599,91 @@ function renderSkinSelection() {
       const sample=document.createElement('canvas');
       sample.width=336;sample.height=112;
       sample.style.cssText='display:block;width:100%;max-width:168px;margin:0 auto 6px';
-      sample.title='入口 · 能量炮 · 核心';
-      sample.setAttribute('aria-label',skin.name+'入口、能量炮与核心');
-      const pen=sample.getContext('2d');
-      markerArt(pen,skin.id,false,56,56,104);
-      unitArt.drawTower(pen,'energy',168,56,94,-Math.PI/6,0,1,skin.id);
-      markerArt(pen,skin.id,true,280,56,104);
       skinOption.prepend(sample);
     }
     skinSelection.appendChild(skinOption);
   });
 
+  if(!isMobileVersion)skinViewer(skinSelection);
   console.log('实际渲染的皮肤数量:', renderedCount);
   console.log('DOM中皮肤选项数量:', skinSelection.children.length);
   console.log('=== 皮肤渲染调试信息结束 ===');
 }
 
-function updateAchievementKills() {
-  gameData.achievements.totalKills++;
+const achievementDefaults={...gameData.achievements,bestIncome:0};
+function restoreAchievements(saved={}) {
+  const a=gameData.achievements={...achievementDefaults,unlockedAchievements:[],builtTypes:[],clearedMaps:[],casts:{},...saved};
+  a.fastestCompletion ??= Infinity;
+  a.minMoneySpent ??= Infinity;
+}
+function progress() {
+  return gameData.gameStats.progress ??= {income:0,kills:{},damaged:{},lost:0,cleared:0};
+}
+function recordCast(kind,id) {
+  const a=gameData.achievements,key=kind+id;
+  a.casts ??= {};
+  a.casts[key]=(a.casts[key]||0)+1;
+  a.skillsUsed++;
   checkAchievements();
 }
-
-function updateAchievementCompletion(noDamage = false) {
-  gameData.achievements.completions++;
-  if (noDamage) {
-    gameData.achievements.noDamageCompletions++;
-  }
+function allSkillsUsed(a,n) {
+  return gameData.skills.every(s=>a.casts?.['tower-'+s.id]>=n) &&
+    gameData.playerSkills.every(s=>a.casts?.['player-'+s.id]>=n);
+}
+function recordUpgrade(tower) {
+  const a=gameData.achievements;
+  a.maxTowerLevel=Math.max(a.maxTowerLevel,tower.level);
+  if (tower.level===MAX_TOWER_LEVEL) a.maxLevelTowers++;
   checkAchievements();
+}
+function recordWaveClear() {
+  const p=progress(), a=gameData.achievements;
+  for(let w=p.cleared+1;w<=gameData.currentWave;w++) if(!p.damaged[w]) a.perfectWaves++;
+  p.cleared=gameData.currentWave;
+  p.kills={};
+  p.damaged={};
+  checkAchievements();
+  saveAchievements();
+}
+function reduceHealth(monster,amount) {
+  const actual=Math.min(Math.max(0,monster.health),Math.max(0,amount));
+  monster.health-=actual;
+  gameData.gameStats.totalDamage+=actual;
+  gameData.achievements.totalDamage+=actual;
+}
+function updateAchievementKills(monster) {
+  const a=gameData.achievements, p=progress(), wave=monster.spawnWave??gameData.currentWave;
+  a.totalKills++;
+  if(monster.type===gameData.waveSettings.bossMonster)a.bossKills++;
+  a.maxCombo=Math.max(a.maxCombo,gameData.killStreak);
+  p.kills[wave]=(p.kills[wave]||0)+1;
+  a.maxWaveKills=Math.max(a.maxWaveKills,p.kills[wave]);
+  if(batchingFrame)awardsDirty=true;else checkAchievements();
+}
+
+function updateAchievementCompletion(noDamage) {
+  const g=gameData,a=g.achievements,p=progress();
+  if(p.completed || g.waveSettings.endlessMode || g.currentWave!==CAMPAIGN_WAVES || !g.isVictory)return;
+  p.completed=true;
+  a.completions++;
+  if(noDamage)a.noDamageCompletions++;
+  if(!p.lost)a.noTowersLostGames++;
+  if(g.difficulty==='hard')a.hardCompletions++;
+  if(g.difficulty==='hell')a.hellCompletions++;
+  a.fastestCompletion=Math.min(a.fastestCompletion,(Date.now()-g.gameStats.startTime)/1000);
+  a.minMoneySpent=Math.min(a.minMoneySpent,g.gameStats.moneySpent);
+  a.clearedMaps ??= [];
+  if(!a.clearedMaps.includes(g.selectedMap))a.clearedMaps.push(g.selectedMap);
+  a.mapsCompleted=a.clearedMaps.length;
+  checkAchievements();
+  saveAchievements();
 }
 
 function updateAchievementMaxWave(wave) {
-  if (wave > gameData.achievements.maxWave) {
-    gameData.achievements.maxWave = wave;
-    checkAchievements();
-  }
+  const a=gameData.achievements;
+  a.maxWave=Math.max(a.maxWave,wave);
+  if(gameData.waveSettings.endlessMode)a.endlessMaxWave=Math.max(a.endlessMaxWave,wave);
+  checkAchievements();
 }
 
 // 生成路径
@@ -6528,7 +6775,8 @@ function generateSkillSelection() {
     'magnetic': 'v',
     'prism': 'b',
     'poison': 'n',
-    'shockwave': 'm'
+    'shockwave': 'm',
+    'hunter': 'k'
   };
 
   // 添加技能选项
@@ -6610,13 +6858,11 @@ function upgradeTowerSkill(skillId) {
 }
 
 // 激活技能
-function autoCastSkills() {
-  for (const s of gameData.skills) {
-    if (!s.auto || gameData.skillCooldowns[s.id]>0) continue;
-    if (!gameData.towers.some(t=>t.type===s.id && (t.type!=='howitzer' || t.cooldown>0))) continue;
-    if (gameData.towers.some(t=>t.type===s.id && t.skillActive)) continue;
-    activateSkill(s.id);
-  }
+function autoCastSkills(tower) {
+  if (isMobileVersion || !tower || tower.isFrozen || tower.health<=0 || gameData.skillCooldowns[tower.type]>0) return;
+  const s=gameData.skills.find(s=>s.id===tower.type);
+  if (!s?.auto || !gameData.towers.includes(tower)) return;
+  if (!gameData.towers.some(t=>t.type===s.id && t.skillActive)) activateSkill(s.id);
 }
 function activateSkill(skillId) {
   // 检查技能是否在冷却中
@@ -6633,6 +6879,7 @@ function activateSkill(skillId) {
     sessionNotice('没有正在冷却的核弹发射井');
     return;
   }
+  if(gameData.towers.some(t=>t.type===skillId)) recordCast('tower-',skillId);
   activateSkillEffect(skillId);
 
   // 设置冷却时间（根据等级减少冷却）
@@ -6653,6 +6900,9 @@ function activateSkillEffect(skillId) {
   const towers = gameData.towers.filter(tower => tower.type === skillId);
 
   switch (skillId) {
+    case 'hunter':
+      for(const t of towers){t.skillActive=true;t.skillEndTime=gameData.skillClock+8000}
+      break;
     case 'energy':
       towers.forEach(tower => {
         tower.skillActive = true;
@@ -6682,7 +6932,7 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.pierceCount = 8;
+        tower.pierceCount = 10;
       });
       break;
     case 'laser':
@@ -6802,6 +7052,7 @@ function activateSkillEffect(skillId) {
 
 // 更新技能选择界面
 function updateSkillSelection() {
+  if(batchingFrame){skillsDirty=true;return}
   const skillSelection = document.getElementById('skill-selection');
   if (!skillSelection) return;
 
@@ -6905,6 +7156,8 @@ function startWaveEarly() {
 }
 
 function startWave() {
+  if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
+  if (offerContracts()) return;
   const early = gameData.isWaveActive;
   if (!early) {
     gameData.repairUsed = 0;
@@ -6912,6 +7165,7 @@ function startWave() {
     gameData.totalMonstersInWave = 0;
   }
   gameData.currentWave++;
+  updateAchievementMaxWave(gameData.currentWave);
   gameData.pendingWaveGold += waveBonus(gameData.currentWave);
   updateGameInfo();
   waveNotification.textContent = '第' + gameData.currentWave + '波' + (early ? ' (提前)' : '');
@@ -7232,7 +7486,8 @@ function triggerEndlessEvent() {
 // 生成怪物
 function generateMonsters() {
   const isBossWave = gameData.currentWave === gameData.waveSettings.bossWave ||
-    (gameData.endlessMode.active && gameData.currentWave % 20 === 0);
+    (gameData.currentWave % 20 === 0) ||
+    (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
   if (isBossWave) {
     generateBoss();
@@ -7274,6 +7529,8 @@ function generateMonsters() {
   // 设置当前波次的总怪物数
   gameData.totalMonstersInWave += monsterCount;
 
+  const extra=reinforcements.filter(m=>gameData.currentWave>=m.from);
+  if(extra.length)availableMonsters=[...availableMonsters,...extra.map(m=>m.id)];
   // 按类型分组生成怪物，实现交错生成
   const monstersByType = {};
   availableMonsters.forEach(type => {
@@ -7378,6 +7635,7 @@ function generateMonsters() {
     if (gameData.currentWave >= 15 && monsterType === 'normal' && Math.random() < 0.35) {
       monsterType = Math.random() < 0.5 ? 'carapace' : 'sprinter';
     }
+    if(extra.length && i%9===4)monsterType=extra[(Math.floor(i/9)+gameData.currentWave)%extra.length].id;
     const monsterData = gameData.monsterTypes.find(m => m.id === monsterType);
 
     // 应用难度乘数和波数加成
@@ -7557,33 +7815,41 @@ function generateBoss() {
 
   // 显示BOSS血条
   bossHealthBar.classList.remove('hidden');
-  bossHealthText.classList.remove('hidden');
   updateBossHealthBar();
 }
 
-// 多个 Boss 同场时，当前 Boss 离场后切换到仍存活的 Boss。
+// 以在场怪物为准，读档及提前开波都可重建血条。
 function refreshBossAfterRemoval(monster) {
-  if (monster !== gameData.currentBoss) return;
-  gameData.currentBoss = gameData.monsters.find(m => m.type === gameData.waveSettings.bossMonster && m.health > 0) || null;
-  updateBossHealthBar();
+  if(monster.type===gameData.waveSettings.bossMonster)updateBossHealthBar();
 }
-
-// 更新BOSS血条
 function updateBossHealthBar() {
-  if (!gameData.currentBoss) {
-    // BOSS不存在，隐藏血条
-    bossHealthBar.classList.add('hidden');
-    bossHealthText.classList.add('hidden');
-    return;
-  }
-
-  // 显示BOSS血条
-  bossHealthBar.classList.remove('hidden');
-  bossHealthText.classList.remove('hidden');
-
-  const healthPercentage = (gameData.currentBoss.health / gameData.currentBoss.maxHealth) * 100;
-  bossHealthFill.style.width = `${healthPercentage}%`;
-  bossHealthText.textContent = `BOSS: ${Math.floor(gameData.currentBoss.health)}/${gameData.currentBoss.maxHealth}`;
+  const g=gameData,bosses=g.monsters.filter(m=>m.type===g.waveSettings.bossMonster && m.health>0);
+  if(!bosses.includes(g.currentBoss))g.currentBoss=bosses.at(-1)||null;
+  bossHealthBar.classList.toggle('hidden',!bosses.length);
+  if(!bosses.length){bossHealthBar.replaceChildren();return}
+  const host=isMobileVersion?gameCanvas.closest('.game-content'):gameCanvas.parentNode;
+  if(bossHealthBar.parentNode!==host)host.append(bossHealthBar);
+  const columns=Math.min(bosses.length,isMobileVersion?2:3);
+  bossHealthBar.style.setProperty('--columns',columns);
+  bossHealthBar.classList.toggle('crowded',bosses.length>columns*2);
+  while(bossHealthBar.children.length>bosses.length)bossHealthBar.lastElementChild.remove();
+  bosses.forEach((boss,i)=>{
+    let row=bossHealthBar.children[i];
+    if(!row) {
+      row=document.createElement('div');
+      row.className='boss-row';
+      row.innerHTML='<i></i><b></b><span></span>';
+      bossHealthBar.append(row);
+    }
+    const hp=Math.ceil(boss.health),max=Math.ceil(boss.maxHealth);
+    const key=[boss.spawnWave,hp,max,i,bosses.length].join('/');
+    if(row.dataset.value===key)return;
+    row.dataset.value=key;
+    row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
+    const repeated=bosses.some(other=>other!==boss && other.spawnWave===boss.spawnWave);
+    row.children[1].textContent='BOSS · '+(boss.spawnWave??g.currentWave)+'波'+(repeated?' #'+(i+1):'');
+    row.lastChild.textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
+  });
 }
 
 // 预览、点击和触摸统一以画布实际显示区域换算到渲染坐标。
@@ -7676,7 +7942,7 @@ function executeSkySkill(gridX, gridY) {
     const distance = Math.sqrt(dx * dx + dy * dy);
 
     if (distance < 1.5) {
-      monster.health -= damage * vulnerability(monster);
+      reduceHealth(monster,damage * vulnerability(monster));
       if (gameData.displaySettings.showDamageNumbers) {
         showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#F59E0B', 1);
       }
@@ -7695,7 +7961,7 @@ function executeSkySkill(gridX, gridY) {
         const money = awardKill(monster,true);
         updateGameInfo();
 
-        handleKillStreak();
+        handleKillStreak(monster);
 
         if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
         soundManager.playSound('enemyDieSound');
@@ -7747,7 +8013,7 @@ function executeWindSkill(gridX, gridY) {
       monster.position.x += pullStrength ? (dx / distance) * pullStrength + offsetX * 0.15 : 0;
       monster.position.y += pullStrength ? (dy / distance) * pullStrength + offsetY * 0.15 : 0;
 
-      monster.health -= damage * vulnerability(monster);
+      reduceHealth(monster,damage * vulnerability(monster));
       if (gameData.displaySettings.showDamageNumbers) {
         showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#06B6D4', 1);
       }
@@ -7764,7 +8030,7 @@ function executeWindSkill(gridX, gridY) {
         const money = awardKill(monster,true);
         updateGameInfo();
 
-        handleKillStreak();
+        handleKillStreak(monster);
 
         if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
         soundManager.playSound('enemyDieSound');
@@ -7884,7 +8150,7 @@ function executeEarthSkill(gridX, gridY) {
         }
       }
 
-      monster.health -= damage * vulnerability(monster);
+      reduceHealth(monster,damage * vulnerability(monster));
       if (gameData.displaySettings.showDamageNumbers) {
         showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(damage * vulnerability(monster))}`, '#8B5CF6', 1);
       }
@@ -7899,7 +8165,7 @@ function executeEarthSkill(gridX, gridY) {
         gameData.monsters.splice(i, 1);
 
         const money = awardKill(monster,true);
-        handleKillStreak();
+        handleKillStreak(monster);
         updateGameInfo();
 
         if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
@@ -8002,6 +8268,7 @@ function fireHowitzer(tower, targetX, targetY) {
   recordShot(tower, { x: targetX, y: targetY });
   // 设置冷却时间
   tower.cooldown = tower.fireRate;
+  autoCastSkills(tower);
 
   // 创建炮弹
   const projectile = {
@@ -8187,6 +8454,13 @@ function placeTower(x, y) {
 
   // 更新统计
   gameData.gameStats.towersBuilt++;
+  const a=gameData.achievements;
+  a.builtTypes ??= [];
+  if(!a.builtTypes.includes(tower.type))a.builtTypes.push(tower.type);
+  a.towerTypesBuilt=a.builtTypes.length;
+  a.maxTowersBuilt=Math.max(a.maxTowersBuilt,gameData.gameStats.towersBuilt);
+  if(gameData.currentWave<5 && gameData.gameStats.towersBuilt>=10)a.earlyTowerBuilder=1;
+  checkAchievements();
   gameData.gameStats.moneySpent += towerData.price;
 
   // 添加到阻挡单元格
@@ -8242,7 +8516,7 @@ function setAim(event) {
 // 显示炮塔信息
 function showTowerInfo(tower) {
   const header=document.querySelector('.tower-info-header');
-  const model=tower.type+'-'+Math.floor(tower.level/10)+'-'+gameData.towerSkins.currentSkin;
+  const model=tower.type+'-'+tower.level+'-'+gameData.towerSkins.currentSkin;
   if (header.dataset.model!==model) {
     header.dataset.model=model;
     header.querySelector('.unit-icon')?.remove();
@@ -8270,6 +8544,8 @@ function showTowerInfo(tower) {
     const role = rank<0 ? '冻结中' : rank>2 ? '建筑维修' : '核心治疗效率 ' + [100,50,25][rank] + '%';
     const limit = tower.skillActive ? 45 : 30;
     towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点 · 每次维修 ' + (40*repairAmount(tower.level)*(tower.repairMultiplier||1)) + ' 耐久。' + tower.special;
+  } else if(tower.type==='hunter') {
+    towerInfoSpecial.textContent='追猎 '+(tower.skillActive?5:tower.focusStacks||0)+'/5 · '+tower.special;
   } else if (tower.type === 'poison') {
     towerInfoSpecial.textContent = tower.special.replace('12点', poisonDose(tower)+'点');
   } else towerInfoSpecial.textContent = tower.special;
@@ -8405,6 +8681,7 @@ function handleUpgrade10Click() {
   console.log('扣除金钱:', totalCost, '剩余金钱:', gameData.money);
 
   upgradeBy(tower, 10);
+  recordUpgrade(tower);
   updateGameInfo();
   showTowerInfo(tower);
   showFloatingText(tower.position.x, tower.position.y, '升至 ' + tower.level + ' 级', '#10B981');
@@ -8454,6 +8731,7 @@ function upgradeTower() {
   updateGameInfo();
 
   upgradeBy(tower, 1);
+  recordUpgrade(tower);
 
   // 更新炮塔信息
   showTowerInfo(tower);
@@ -8468,6 +8746,7 @@ function sellTower() {
 
   // 添加金钱
   gameData.money += sellAmountValue;
+  checkAchievements();
   updateGameInfo();
 
   // 从阻挡单元格中移除
@@ -8487,12 +8766,13 @@ function sellTower() {
 
 // 更新游戏信息
 function updateGameInfo() {
+  if(batchingFrame){infoDirty=true;return}
   difficultyDisplay.textContent = `${getDifficultyName(gameData.difficulty)}`;
 
   // 无尽模式显示 ∞
   const waveDisplayText = gameData.waveSettings.endlessMode && gameData.currentWave > gameData.waveSettings.maxBaseWave
     ? `${gameData.currentWave} (∞)`
-    : `${gameData.currentWave}/${gameData.waveSettings.maxBaseWave}`;
+    : `${gameData.currentWave}/${gameData.waveSettings.endlessMode?gameData.waveSettings.maxBaseWave:CAMPAIGN_WAVES}`;
   waveDisplay.textContent = waveDisplayText;
 
   moneyDisplay.textContent = `${gameData.money}`;
@@ -8510,7 +8790,10 @@ function updateGameInfo() {
     endlessStats.classList.add('hidden');
   }
 
-  // 更新FPS显示
+}
+
+// 帧率独立于金币、护盾等事件，每秒采样更新。
+function updateFPSDisplay() {
   if (gameData.fps) {
     fpsDisplay.textContent = `${gameData.fps}`;
     // 根据FPS改变颜色
@@ -8541,6 +8824,7 @@ function executePlayerSkill(skill) {
 
   // 更新统计
   gameData.gameStats.skillsUsed++;
+  recordCast('player-',skill.id);
 
   switch (skill.id) {
     case 'force':
@@ -8931,12 +9215,17 @@ function gameLoop(timestamp) {
   gameData.frameCount++;
 
   if (timestamp - gameData.fpsLastTime >= 1000) {
-    gameData.fps = gameData.frameCount;
+    gameData.fps = Math.round(1000*gameData.frameCount/(timestamp-gameData.fpsLastTime));
+    if(gameData.gameState==='game')updateFPSDisplay();
     gameData.frameCount = 0;
     gameData.fpsLastTime = timestamp;
   }
 
-  // 清除画布
+  // 菜单和选卡界面不需要重复清空或重绘战场。
+  if(gameData.gameState!=='game' || gameData.rogue?.offer) {
+    requestAnimationFrame(gameLoop);
+    return;
+  }
   ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
 
   // 根据游戏状态更新
@@ -8956,7 +9245,20 @@ function gameLoop(timestamp) {
 let remainingHitVisuals = 32;
 
 // 更新游戏
+let batchingFrame=false,infoDirty=false,skillsDirty=false,awardsDirty=false;
 function updateGame() {
+  batchingFrame=true;
+  try { advanceFrame(); }
+  finally {
+    batchingFrame=false;
+    if(infoDirty){infoDirty=false;updateGameInfo()}
+    if(skillsDirty){skillsDirty=false;updateSkillSelection()}
+    if(awardsDirty){awardsDirty=false;checkAchievements()}
+    if(gameData.gameState==='game' && !gameData.isPaused)updateWaveStatus();
+  }
+}
+
+function advanceFrame() {
   if (!gameData.endlessMode.active) return updateStep();
   if (!gameData.isPaused) checkCoreAlert();
   // 每步最多推进 50ms 游戏时间，单帧限制追赶次数，避免高倍速漏发快炮。
@@ -8994,6 +9296,7 @@ function updateStep() {
     }
 
     updateSkillSelection();
+    if(gameData.currentBoss)updateBossHealthBar();
 
     gameData.uiUpdateTimer = 0;
   }
@@ -9060,13 +9363,12 @@ function updateStep() {
     }
   });
 
-  if (!isMobileVersion) autoCastSkills();
   if (gameData.coreHealth>0 && gameData.isWaveActive && gameData.monsters.length === 0 && gameData.monstersSpawned >= gameData.totalMonstersInWave) {
     gameData.isWaveActive = false;
     gameData.waveStartTime = Date.now(); // 开始5秒倒计时
 
     // 更新成就最大波数
-    updateAchievementMaxWave(gameData.currentWave);
+    recordWaveClear();
 
     // 波次结束奖励
     const waveReward = gameData.pendingWaveGold;
@@ -9081,8 +9383,7 @@ function updateStep() {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `波次完成: +${waveReward}`, '#10B981', 2);
 
     // 检查是否是最后一波
-    if (!gameData.waveSettings.endlessMode && gameData.currentWave === gameData.waveSettings.bossWave) {
-      // 非无尽模式，第20波BOSS击败后胜利
+    if (!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
@@ -9097,8 +9398,8 @@ function updateStep() {
     startWave();
   }
 
-  // 更新波次状态显示
-  updateWaveStatus();
+  if (gameData.isPaused) return;
+
 
   // 更新炮塔
   updateTowers();
@@ -9127,7 +9428,19 @@ function updateStep() {
 }
 
 // 更新波次状态显示
+let lastWaveLabel='';
 function updateWaveStatus() {
+  const final=!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES;
+  const key=final?'final'+gameData.monsters.length:gameData.isWaveActive?'active'+gameData.monsters.length:
+    'wait'+Math.max(0,Math.ceil((gameData.waveDelay-Date.now()+gameData.waveStartTime)/1000));
+  if(lastWaveLabel===key)return;
+  lastWaveLabel=key;
+  if(!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES) {
+    waveStatus.textContent=gameData.monsters.length+' 只';
+    nextWaveBtn.disabled=true;
+    nextWaveBtn.textContent='最终决战';
+    return;
+  }
   if (gameData.isWaveActive) {
     // 波次进行中 - 按钮依然可用，允许提前开始下一波
     waveStatus.textContent = `${gameData.monsters.length} 只`;
@@ -9160,16 +9473,19 @@ function shotDamage(tower) {
   const force = gameData.skillClock < gameData.forceUntil ? gameData.forceMultiplier : 1;
   const event = gameData.endlessMode.event;
   const boost = event === 'damageBoost' ? 1.25 : event === 'towerBonus' ? 1.1 : 1;
-  return tower.damage * force * boost * (tower.isPoisoned ? 0.5 : 1);
+  const factor=tower.type==='hunter'?1+.2*(tower.skillActive?5:tower.focusStacks||0):
+    tower.type==='pierce' && tower.pierceCount?2:1;
+  return tower.damage * factor * force * boost * (1+.12*contractRank("power")+.28*contractRank("overdrive")) * (tower.isPoisoned ? 0.5 : 1);
 }
 
 function attackRange(tower) {
-  return tower.range + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
+  return tower.range + .5*contractRank("scope")+contractRank("focus") + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
 }
 
 // 每次修复到半血后可再次触发濒危保护。按实际游玩秒数计时，暂停时冻结。
 function hitTower(tower, amount) {
   if (tower.type === 'repair' || tower.guardTime > 0) return;
+  amount*=1-.12*contractRank("armor")+.2*contractRank("focus");
   tower.health = Math.max(0, tower.health - amount);
   if (!tower.guardUsed && tower.health <= tower.maxHealth * 0.25) {
     tower.health = Math.max(1,tower.health);
@@ -9183,6 +9499,7 @@ function hitTower(tower, amount) {
   if (i < 0) return;
   gameData.blockedCells.delete(tower.position.x + ',' + tower.position.y);
   if (gameData.selectedTowerForInfo === tower) closeTowerInfo();
+  progress().lost++;
   gameData.towers.splice(i,1);
 }
 
@@ -9207,6 +9524,7 @@ function repairCore(tower,rank) {
   gameData.repairUsed += amount;
   history.push({time:gameData.repairTime,amount});
   gameData.coreHealth += amount;
+  autoCastSkills(tower);
   recordShot(tower);
   updateGameInfo();
   showFloatingText(tower.position.x,tower.position.y,'+'+Number(amount.toFixed(2)),'#10B981');
@@ -9247,6 +9565,7 @@ function updateRepairs(elapsed) {
     if (!target) continue;
     const amount = Math.min(target.maxHealth-target.health,40 * repairAmount(tower.level) * (boost || 1));
     target.health += amount;
+    autoCastSkills(tower);
     if (target.health >= target.maxHealth/2) target.guardUsed = false;
     recordShot(tower,target.position);
     showFloatingText(target.position.x,target.position.y,'+'+amount+' 耐久','#60efbc');
@@ -9327,6 +9646,7 @@ function updateTowers() {
 
       if (target) {
         // 射击目标
+        autoCastSkills(tower);
         shootTarget(tower, target);
 
         // 重置射击计时器
@@ -9340,14 +9660,14 @@ function updateTowers() {
 // 处理烈火炮的防冻保护效果
 function handleFlameTowerProtection() {
   // 收集所有活跃的烈火炮（未被冻结的）
-  const activeFlameTowers = gameData.towers.filter(tower =>
+  const hasFlame = gameData.towers.some(tower =>
     tower.type === 'flame' && !tower.isFrozen
   );
 
   // 为每个烈火炮保护的全图范围内的炮塔添加防冻标记
   gameData.towers.forEach(tower => {
     // 检查是否有任何活跃的烈火炮（全图保护）
-    let isProtected = activeFlameTowers.length > 0;
+    const isProtected = hasFlame;
 
     tower.isProtectedByFlame = isProtected;
 
@@ -9416,7 +9736,7 @@ function findTarget(tower, range = attackRange(tower)) {
     const distance=dx*dx+dy*dy;
     if (distance > limit) continue;
     const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
-      mode === 'lowest' ? m.health : distance;
+      mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) : distance;
     if (score < bestScore || (score === bestScore && distance < bestDistance)) {
       best=m;
       bestScore=score;
@@ -9476,6 +9796,11 @@ function shootTarget(tower, target) {
       createAAProjectile(tower, target);
       break;
 
+    case 'hunter':
+      tower.focusStacks=tower.focusTarget===target?Math.min(5,(tower.focusStacks||0)+1):0;
+      tower.focusTarget=target;
+      createSniperProjectile(tower,target);
+      break;
     case 'sniper':
       // 狙击炮使用高速子弹
       createSniperProjectile(tower, target);
@@ -9566,7 +9891,7 @@ function createPierceProjectile(tower, target) {
     distance: 0,
     hitTargets: new Set(),
     maxDistance: attackRange(tower),
-    penetration: tower.pierceCount || 4,
+    penetration: tower.pierceCount ? 10 : 5,
     tower: tower
   };
 
@@ -9891,6 +10216,7 @@ function createMagneticEffect(tower) {
     }
   }
   if (nearest===Infinity) return;
+  autoCastSkills(tower);
   if (gameData.effects.some(e=>e.type==='magnetic-field' && e.x===x && e.y===y)) return;
   gameData.effects.push({type:'magnetic-field',x,y,angle,boost:tower.skillActive,lifetime:.16,maxLifetime:.16});
 }
@@ -10024,7 +10350,7 @@ function updateProjectiles() {
         for (const {monster} of hits) {
           if (projectile.hitTargets.size >= projectile.penetration) break;
           projectile.hitTargets.add(monster);
-          const dealt=projectile.damage*(isMobileVersion?1:.65**(projectile.hitTargets.size-1));
+          const dealt=projectile.damage*.5**(projectile.hitTargets.size-1);
           damageMonster(monster,dealt,false,projectile.towerType);
           const stats = gameData.gameStats.towerDamage;
           stats.pierce = (stats.pierce || 0) + dealt;
@@ -10074,10 +10400,11 @@ function applyStun(monster,seconds) {
 
 // 按实际路段长度退回，保留小数进度，拐角处也不吸附到格点。
 function stormPush(m) {
+  if (m.type===gameData.waveSettings.bossMonster) { m.stormSlow=.1; return; }
   const path=monsterRoute(m);
   if (!path?.length || !Number.isInteger(m.pathIndex)) return;
   let i=Math.min(m.pathIndex,path.length-1);
-  let offset=(i===path.length-1?0:m.progress||0)-(m.type===gameData.waveSettings.bossMonster ? .2 : .5);
+  let offset=(i===path.length-1?0:m.progress||0)-.5;
   while (offset<0 && i>0) {
     i--;
     offset+=Math.hypot(path[i+1].x-path[i].x,path[i+1].y-path[i].y);
@@ -10102,7 +10429,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
     return;
   }
 
-  if (!isMobileVersion && ['rocket','howitzer'].includes(projectile.type)) return desktopBlast(projectile);
+  if (!isMobileVersion && (projectile.type==='rocket'||projectile.type==='howitzer')) return desktopBlast(projectile);
   switch (projectile.type) {
     case 'normal':
     case 'sniper':
@@ -10223,7 +10550,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             createCritEffect(monsterToDamage.position.x, monsterToDamage.position.y);
             gameData.gameStats.towerDamage.sniper += projectile.damage;
           }
-        } else if (!isMobileVersion && projectile.towerType==='storm') {
+        } else if (projectile.towerType==='storm' && (!isMobileVersion || monsterToDamage.type===gameData.waveSettings.bossMonster)) {
           stormPush(monsterToDamage);
         } else if (projectile.towerType === 'storm' && monsterToDamage.type !== gameData.waveSettings.bossMonster) {
           // 风暴炮：击退敌人1格距离
@@ -10415,7 +10742,7 @@ function findClosestMonster(x, y, radius, type) {
 function updateMonsters() {
   const abilityTime = gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime;
   // 预缓存盾牌怪物列表，提高后续查询性能
-  gameData.shieldMonsters = [];
+  gameData.shieldMonsters.length = 0;
   for (let i = 0; i < gameData.monsters.length; i++) {
     if (gameData.monsters[i].type === 'shield' && gameData.monsters[i].health > 0) {
       gameData.shieldMonsters.push(gameData.monsters[i]);
@@ -10424,6 +10751,13 @@ function updateMonsters() {
 
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
+    const slowedFor=Math.min(monster.stormSlow||0,gameData.effectiveDeltaTime);
+    if (slowedFor) monster.stormSlow-=slowedFor;
+    if(monster.type==='mender' && monster.health>0) {
+      monster.quiet=(monster.quiet||0)+gameData.effectiveDeltaTime;
+      if(monster.quiet>=2)monster.health=Math.min(monster.maxHealth,monster.health+.05*monster.maxHealth*gameData.effectiveDeltaTime);
+    }
+    if(monster.type==='phase')monster.cycle=((monster.cycle||0)+gameData.effectiveDeltaTime)%4;
     if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
     const route = monsterRoute(monster);
 
@@ -10506,7 +10840,7 @@ function updateMonsters() {
       const money = awardKill(monster);
       updateGameInfo();
 
-      handleKillStreak();
+      handleKillStreak(monster);
 
       // 显示浮动文本
       if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
@@ -10933,13 +11267,7 @@ function updateMonsters() {
         monster.rocketTimer = 8; // 增加发射间隔到8秒
       }
 
-      // 更新BOSS血条（使用deltaTime控制更新频率，避免使用Date.now()）
-      if (!gameData.lastBossHealthUpdate) gameData.lastBossHealthUpdate = 0;
-      gameData.lastBossHealthUpdate += gameData.deltaTime;
-      if (gameData.lastBossHealthUpdate >= 0.2) { // 每0.2秒更新一次
-        updateBossHealthBar();
-        gameData.lastBossHealthUpdate = 0;
-      }
+
     }
 
     // 移动怪物
@@ -10979,7 +11307,7 @@ function updateMonsters() {
           let speed = monster.speed;
           if (!monster.isSlowed && monster.isCharging) speed = Math.max(6, speed);
           if (!monster.isSlowed && monster.type === 'assassin' && monster.isInvulnerable) speed = Math.max(8, speed);
-          monster.progress += speed * gameData.effectiveDeltaTime * 0.15 * (sprint ? 1.65 : 1);
+          monster.progress += speed * (gameData.effectiveDeltaTime-.2*slowedFor) * 0.15 * (sprint ? 1.65 : 1);
 
           // 检查是否到达下一个点
           if (monster.progress >= distance) {
@@ -11012,14 +11340,21 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
   damage *= vulnerability(monster);
+  if(monster.type==='mender' && damage>0)monster.quiet=0;
+  if(!isTrueDamage){
+    if(monster.type==='bulwark' && (monster.shells??2)>0 && damage>0){
+      monster.shells=(monster.shells??2)-1;
+      damage*=.25;
+    }
+    if(monster.type==='phase' && monster.cycle>=3)damage*=.35;
+  }
 
   const showHit = towerType !== 'magnetic' && (isMobileVersion || towerType!=='rocket') && remainingHitVisuals > 0;
   if (showHit) remainingHitVisuals--;
 
   // 真实伤害：无视护甲和技能
   if (isTrueDamage) {
-    monster.health -= damage;
-    monster.health = Math.max(0, monster.health);
+    reduceHealth(monster,damage);
     soundManager.playSound('enemyHitSound');
     if (showHit && towerType) {
       createHitEffect(monster.position.x, monster.position.y, towerType);
@@ -11054,6 +11389,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
     damage *= 0.4;
   }
   let incoming = isProtected ? damage * 0.55 : damage;
+  if(monster.type==='absorber')incoming=Math.min(incoming,monster.maxHealth*.3);
   if (monster.type === 'shielder' && monster.shieldHealth > 0) {
     const absorbed = Math.min(monster.shieldHealth, incoming);
     monster.shieldHealth -= absorbed;
@@ -11061,10 +11397,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
     if (!monster.shieldHealth) monster.shieldRegenTimer = 5;
     soundManager.playSound('shieldHitSound');
   }
-  monster.health = Math.max(0, monster.health - incoming);
-
-  // 更新统计
-  gameData.gameStats.totalDamage += damage;
+  reduceHealth(monster,incoming);
 
   // 播放敌人被击中音效
   soundManager.playSound('enemyHitSound');
@@ -11108,6 +11441,8 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
 // 伤害核心
 function resolveBreach(index, endPoint) {
   const monster=gameData.monsters[index];
+  if(monster.type==='breaker')gameData.coreShield=Math.max(0,gameData.coreShield-25);
+  progress().damaged[monster.spawnWave??gameData.currentWave]=true;
   damageCore(monster.type==='boss' ? BOSS_CORE_DAMAGE : monster.coreDamage, endPoint);
   gameData.monsters.splice(index,1);
   refreshBossAfterRemoval(monster);
@@ -11254,7 +11589,7 @@ function updateEffects() {
 
             // 检测上一帧至当前帧扫过的整条带，低帧率下也不会跳过目标。
             if (monster.position.x >= (effect.previousX ?? effect.x)-.5 && monster.position.x <= currentX+.5) {
-              monster.health -= ultimateDamage * vulnerability(monster);
+              reduceHealth(monster,ultimateDamage * vulnerability(monster));
               effect.damagedMonsters.push(monster);
               showFloatingText(monster.position.x, monster.position.y, `-${Math.floor(ultimateDamage * vulnerability(monster))}`, '#DC2626', 1);
 
@@ -11268,7 +11603,7 @@ function updateEffects() {
                 gameData.monsters.splice(i, 1);
 
                 const money = awardKill(monster,true);
-                handleKillStreak();
+                handleKillStreak(monster);
                 updateGameInfo();
 
                 if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#10B981');
@@ -11320,11 +11655,13 @@ const unitArt = (() => {
     drone:'#fa5baa', bomber:'#ff533f', mech:'#5b748b', thief:'#ffad2e', charger:'#46aeff',
     assassin:'#9a63ef', reaper:'#72738d', 'ice-mage':'#59deff', ghost:'#89baca', poisoner:'#a3d640',
     summoner:'#d455ea', teleporter:'#ff67bd', splitter:'#ff9638', vampire:'#db315b',
-    shielder:'#3685ef', berserker:'#ed423b', carapace:'#19bbaf', sprinter:'#ff712c', boss:'#e63b57'
+    shielder:'#3685ef', berserker:'#ed423b', carapace:'#19bbaf', sprinter:'#ff712c', boss:'#e63b57',
+    bulwark:'#e6b253',mender:'#53e09f',phase:'#bb8afb',absorber:'#42bdfc',breaker:'#ff5d74'
   };
 
   // 只在首次使用或更换皮肤时绘制细节，帧内仅叠放图层和状态标记。
   function sprite(kind,type,tier,skin) {
+    if(kind==='enemy')skin='default';
     const key = kind+'/'+type+'/'+tier+'/'+skin;
     const color = kind === 'enemy' ? enemyPaint[type] :
       gameData.towerSkins.availableSkins[skin].colors[type] || towerPaint[type];
@@ -11335,24 +11672,56 @@ const unitArt = (() => {
     const c = canvas.getContext('2d');
     c.setTransform(2,0,0,2,80,80);
     c.lineJoin = c.lineCap = 'round';
-    const pen = brushes(c, color || rim);
+    const matte=!isMobileVersion && kind!=='enemy';
+    const pen = brushes(c, matte ? adjustColorBrightness(color||rim,-8) : color||rim,matte);
     if (kind==='base') {
       chassis(pen);
       if (!isMobileVersion && skin!=='default') skinFrame(pen,skin);
     } else if (kind==='head') {
       c.save();
+      if(tier) rankArmor(pen,tier,skin);
       turret(pen,type,tier);
       c.restore();
-      if (tier) equipment(pen,type,tier);
+      if (tier) {c.save();equipment(pen,type,tier);c.restore()}
       if (!isMobileVersion && skin!=='default') fittings(pen,type,skin);
     }
     else enemy(pen,type);
-    canvas.addEventListener('contextlost', () => cache.delete(key));
+    if(matte){
+      c.save();c.globalCompositeOperation='source-atop';c.fillStyle='rgba(12,27,46,.12)';c.fillRect(-40,-40,80,80);c.restore();
+    }
+    canvas.addEventListener('contextlost', () => {if(cache.get(key)?.canvas===canvas)cache.delete(key)});
+    if(cache.size>=256) cache.delete(cache.keys().next().value);
     cache.set(key,{canvas,color});
     return canvas;
   }
 
-  function brushes(c, color) {
+  // 每十级加装一对侧甲。配件朝向随炮头转动，底盘上的刻度记录本阶升级进度。
+  function rankArmor(p,tier,skin) {
+    const {c,path,line,metal,dark,color,paint}=p;
+    const wing=['dragon','phoenix','shadow','elemental'].includes(skin);
+    const facet=['gold','crystal','galaxy','rainbow'].includes(skin);
+    for(const side of [-1,1]) {
+      c.save();c.scale(1,side);
+      c.translate(-3,-17-tier);
+      c.scale(.72+tier*.064,.78+tier*.05);
+      if (wing) {
+        path('M-22 -9Q-10 -10 10 0L3 5L-14 4L-8 0Z',paint);
+        if(tier>=3)path('M-23 -3L-12 1L-5 6L-18 5Z',metal);
+      } else if(facet) {
+        path('M-19 0L-9 -8L10 -3L14 1L-4 6Z',dark);
+        path('M-15 0L-8 -5L6 -2L-3 3Z',paint);
+        if(tier>=3)line('M-8 -5L-3 3L6 -2',metal,2);
+      } else {
+        path('M-19 -2L-14 -7H5L12 0L6 5H-15Z',dark);
+        line('M-14 -4H3L7 0',color,2.6);
+        for(let i=0;i<tier;i++)line('M'+(-13+4*i)+' -1l-1 4',metal,2);
+      }
+      if(tier===5)path('M8 -4L18 -7L15 1L10 3Z',paint);
+      c.restore();
+    }
+  }
+
+  function brushes(c, color, matte) {
     function gradient(top, bottom, extent=22) {
       const g = c.createLinearGradient(0,-extent,0,extent);
       g.addColorStop(0,top);
@@ -11361,7 +11730,7 @@ const unitArt = (() => {
     }
     const metal = gradient('#d7edff','#314967');
     const dark = gradient('#516884','#102039');
-    const bright = adjustColorBrightness(color,29);
+    const bright = adjustColorBrightness(color,matte?16:29);
     const paint = gradient(bright,adjustColorBrightness(color,-19));
     function path(d,fill,edge=ink,width=2.5) {
       const p = new Path2D(d);
@@ -11376,7 +11745,7 @@ const unitArt = (() => {
     }
     function mirror(fn) { fn(); c.save(); c.scale(-1,1); fn(); c.restore(); }
     function glow(x,y,r) {
-      c.save(); c.shadowBlur=12; c.shadowColor=color;
+      c.save(); c.shadowBlur=matte?2:12; c.shadowColor=color;
       disk(x,y,r,color,bright,1.5); disk(x-0.8,y-1,r*.5,white,null);
       c.restore();
     }
@@ -11437,7 +11806,7 @@ const unitArt = (() => {
 
   // 每种炮头有自己的挂点，皮肤组件跟随炮头一起旋转。
   const mounts = {
-    energy:[16,12,0], rapid:[-14,16,Math.PI], ice:[3,16,-.65],
+    hunter:[-12,14,Math.PI], energy:[16,12,0], rapid:[-14,16,Math.PI], ice:[3,16,-.65],
     pierce:[14,12,-.18], laser:[19,11,.3], rocket:[-17,12,Math.PI],
     electro:[16,12,.4], titan:[-7,19,0], sniper:[-17,11,Math.PI],
     'anti-air':[17,15,-.25], flame:[12,14,-.45], howitzer:[10,18,0],
@@ -11502,6 +11871,14 @@ const unitArt = (() => {
     function rail(d,w,fill=metal) {line(d,ink,w+3);line(d,fill,w)}
     const hot=t===5?'#ffe58c':bright;
     switch(type) {
+      case 'hunter':
+        pair(()=>{
+          rail('M-17 -13L-9 -19H8L'+(14+t*3)+' -9',4,paint);
+          for(let i=0;i<t;i++)line('M'+(-11+4*i)+' -15l-2 -5',hot,2.5);
+        });
+        if(t>=3)disk(-3,0,9,dark,hot,2);
+        if(t===5)path('M-10 0L-2 -6L6 0L-2 6Z',paint);
+        break;
       case 'energy':
         disk(-3,0,10+t,ink,hot,2);
         radial(t+2,-3,()=>{path('M-6 -14L-4 -23H4L6 -14Z',paint);line('M-2 -19H2',white,2)});
@@ -11721,6 +12098,12 @@ const unitArt = (() => {
         path('M-20 -14H-8V4Q0 16 8 4V-14H20V4C20 29 -20 29 -20 4Z',paint);
         line('M-14 -16V-9M14 -16V-9',white,10); glow(0,-5,4);
         break;
+      case 'hunter':
+        barrel(0,34,8);
+        fins('M-20 -6L-12 -17L5 -18L25 -8L4 -11L-4 -3Z');
+        path('M-25 0L-9 -12H7L16 0L7 12H-9Z',dark);
+        disk(-4,0,8,paint);line('M-4 -5V5M-9 0H1',ink,2.5);
+        break;
       case 'rapid':
       case 'anti-air':
         barrel(-10,31,8); barrel(10,31,8);
@@ -11877,6 +12260,20 @@ const unitArt = (() => {
       line('M-10 0H-4',white,2);
     } else eyes(type==='boss'||type==='reaper'?'#ff535a':white);
     switch(type) {
+      case 'bulwark':
+        mirror(()=>path('M-3 -23L-22 -17L-27 8L-14 22L-9 12L-14 1Z',metal));
+        line('M0 -21V-10',bright,5);break;
+      case 'mender':
+        mirror(()=>crest('M-3 -15Q-24 -11 -24 -30Q-5 -30 -3 -15Z'));
+        line('M-7 15H7M0 8V22',white,4);break;
+      case 'phase':
+        mirror(()=>line('M-10 -26Q-42 0 -10 23',bright,4));glow(0,-15,5);break;
+      case 'absorber':
+        mirror(()=>{disk(-21,4,8,dark,bright);glow(-21,4,4)});
+        path('M0 -26L8 -15L0 -8L-8 -15Z',bright);break;
+      case 'breaker':
+        mirror(()=>crest('M-18 -7L-28 -28L-7 -16Z'));
+        line('M-9 11L0 20L9 11',white,4);break;
       case 'heavy': case 'mech':
         path('M-14 11L-8 6H8L14 11L8 23H-8Z',metal);
         line('M-5 12V18M0 12V18M5 12V18',ink,2.6);
@@ -11933,9 +12330,20 @@ const unitArt = (() => {
 
   function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=gameData.towerSkins.currentSkin) {
     stamp(c,'base',type,x,y,size,0,skin);
+    if(!isMobileVersion && level>1){
+      c.save();c.beginPath();
+      c.arc(x,y,size*.422,.13*Math.PI,(.13+.72*(level===50?1:(level%10)/10))*Math.PI);
+      c.strokeStyle='#0a162a';c.lineWidth=size*.072;c.stroke();
+      c.strokeStyle=level===50?'#d3ad65':'#8caec2';c.lineWidth=size*.036;c.stroke();c.restore();
+    }
     c.save();
     c.translate(x,y);
     c.rotate(angle);
+    if(!isMobileVersion){
+      const growth=level===50?1:(level%10)/10;
+      const scale=.925+.075*growth+.012*Math.floor(level/10);
+      c.scale(scale,scale);
+    }
     stamp(c,'head',type,-recoil,0,size,isMobileVersion?0:Math.floor(level/10),skin);
     c.restore();
   }
@@ -11995,24 +12403,13 @@ function renderGame() {
 
 // 绘制网格
 function renderGrid() {
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-  ctx.lineWidth = 1;
-
-  // 绘制垂直线
-  for (let x = 0; x <= gameData.gridSize.width; x++) {
-    ctx.beginPath();
-    ctx.moveTo(gameData.gridOffset.x + x * gameData.cellSize, gameData.gridOffset.y);
-    ctx.lineTo(gameData.gridOffset.x + x * gameData.cellSize, gameData.gridOffset.y + gameData.gridSize.height * gameData.cellSize);
-    ctx.stroke();
-  }
-
-  // 绘制水平线
-  for (let y = 0; y <= gameData.gridSize.height; y++) {
-    ctx.beginPath();
-    ctx.moveTo(gameData.gridOffset.x, gameData.gridOffset.y + y * gameData.cellSize);
-    ctx.lineTo(gameData.gridOffset.x + gameData.gridSize.width * gameData.cellSize, gameData.gridOffset.y + y * gameData.cellSize);
-    ctx.stroke();
-  }
+  const {gridSize:{width,height},gridOffset:{x,y},cellSize:s}=gameData;
+  ctx.strokeStyle='rgba(255,255,255,.1)';
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  for(let i=0;i<=width;i++){ctx.moveTo(x+i*s,y);ctx.lineTo(x+i*s,y+height*s)}
+  for(let j=0;j<=height;j++){ctx.moveTo(x,y+j*s);ctx.lineTo(x+width*s,y+j*s)}
+  ctx.stroke();
 }
 
 // 只缓存矢量路径。离屏画布被浏览器回收或重置时，地图仍可逐帧重绘。
@@ -12454,10 +12851,10 @@ function renderTowers() {
       const color = tower.guardTime > 0 ? '#60eaff' : tower.isFrozen ? '#83eaff' : tower.isPoisoned ? '#a8ee45' : '#ffda58';
       ctx.beginPath();
       ctx.arc(x,y,size*.4,0,Math.PI*2);
-      ctx.fillStyle = color + (tower.isFrozen ? '80' : '25');
+      ctx.fillStyle = color + (tower.isFrozen ? '80' : tower.skillActive && !isMobileVersion ? '08' : '25');
       ctx.fill();
       ctx.lineWidth = 1.6;
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = tower.skillActive && !isMobileVersion && !tower.isFrozen && !tower.isPoisoned && !(tower.guardTime>0) ? '#cfad6988' : color;
       ctx.stroke();
     }
     if (active) drawDischarge(tower.type,shot,progress,x,y);
@@ -12511,6 +12908,7 @@ function updateTowerReadout() {
   if (t.guardTime>0) buffs.push('濒危保护');
   if (t.isPoisoned) buffs.push('中毒 · 伤害减半');
   if (t.isFrozen) buffs.push('冻结');
+  if (t.type==='hunter')buffs.push('追猎 '+(t.skillActive?5:t.focusStacks||0)+'/5');
   const eventName={towerCooldown:'射速提升',towerBonus:'炮塔强化',towerRange:'射程提升',damageBoost:'伤害提升',criticalBoost:'暴击提升'}[event];
   if (eventName) buffs.push(eventName);
   const haste=event==='towerCooldown'?1.2:event==='towerBonus'?1.1:1;
@@ -12615,6 +13013,10 @@ function renderMonsters() {
     ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);
     ctx.fill();
     unitArt.stamp(ctx,'enemy',m.type,x,y,s);
+    if(m.type==='phase' && m.cycle>=3){
+      ctx.strokeStyle='#cd9aff';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(x,y,s*.49,0,2*Math.PI);ctx.stroke();
+    }
     if (m.isElite || boss || m.isFrozen || m.isSlowed || m.isStunned || m.isInvulnerable) {
       ctx.lineWidth = Math.max(1.4,s*.05);
       ctx.strokeStyle = m.isInvulnerable ? '#fff' : m.isStunned ? '#ffad32' :
@@ -12656,7 +13058,7 @@ function renderMonsters() {
       ctx.fillRect(x-bar/2-4,top-1,3,4);
     }
     if (!skipNames && !m.isGhostInvisible) {
-      const name=m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
+      const name=boss?'BOSS · '+(m.spawnWave??gameData.currentWave)+'波':m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
       const ly=y+s*.49+font*.42, half=name.length*font*.5+2;
       if (!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half)) {
         labels.push({x,y:ly,half,name,elite:m.isElite||boss});
@@ -12797,6 +13199,11 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
     poly(shell,[13,-5,17,-5,39,0,17,5,13,5]);
     c.fillStyle='#fff';c.fillRect(-32,-3,44,2);
     for(const x of [-35,-30,1]){c.fillStyle=color;c.fillRect(x,-7,3,14)}
+  } else if(kind==='hunter') {
+    poly(metal,[-30,-5,4,-5,12,-12,38,0,12,12,4,5,-30,5],dark);
+    poly(shell,[-34,-13,-9,0,-34,13,-27,0],dark);
+    poly(shell,[3,0,14,-8,30,0,14,8],dark);
+    poly('#ffe1ab',[9,0,15,-3,23,0,15,3]);
   } else if (kind==='pierce' || kind==='rapid') {
     const w=kind==='pierce'?14:8;
     poly(metal,[-29,-6,13,-6,36,0,13,6,-29,6],dark);
@@ -12852,7 +13259,7 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
 }
 
 const ammoSizes = {howitzer:1.13,hostile:1,rocket:.91,'anti-air':.7,titan:.78,
-  pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
+  hunter:.65,pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
 
 function renderProjectiles() {
   const {cellSize,gridOffset,towerSkins,gameSpeed,displaySettings}=gameData;
@@ -14180,7 +14587,7 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
-if (!isMobileVersion) savedFields.push('desktopRules');
+if (!isMobileVersion) savedFields.push('desktopRules','rogue');
 function showResume(wave) {
   const button = document.getElementById('resume-game');
   button.classList.toggle('hidden', !wave);
@@ -14191,6 +14598,7 @@ function showResume(wave) {
 function saveSession(manual=false) {
   const g = gameData;
   if (g.gameState !== 'game' || g.isGameOver || g.isVictory || g.coreHealth <= 0) return;
+  saveAchievements();
   lastSaved = performance.now();
   try {
     const state = Object.fromEntries(savedFields.map(k=>[k,g[k]]));
@@ -14222,6 +14630,9 @@ function resumeSession() {
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
     // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
     for (const key of ['skills','playerSkills','towerTypes','monsterTypes']) {
+      for(const fresh of gameData[key]) {
+        if(!state[key].some(item=>item.id===fresh.id))state[key].push({...fresh,level:fresh.level?1:undefined,auto:false});
+      }
       for (const saved of state[key]) {
         const fresh = gameData[key].find(item=>item.id===saved.id);
         if (!fresh) continue;
@@ -14263,6 +14674,8 @@ function resumeSession() {
     }
     state.monsterTypes.find(m=>m.id==='boss').coreDamage=BOSS_CORE_DAMAGE;
     state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
+    // 老存档不补记此前的完美波次。
+    if(!state.gameStats.progress)state.gameStats.progress={income:0,kills:{},damaged:{},lost:0,cleared:state.currentWave};
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];
     mapConfigs[state.selectedMap] = map;
@@ -14289,6 +14702,12 @@ function resumeSession() {
     mode.textContent = gameData.waveSettings.endlessMode ? '已启用':'已禁用';
     pauseBtn.textContent = '继续';
     syncPauseTools();
+    if(!isMobileVersion){
+      const toggle=document.getElementById('rogue-toggle');
+      toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
+      toggle.textContent=gameData.rogue?'已启用':'已禁用';
+      showContracts();
+    }
     for (const batch of normal) scheduleBatch(batch);
     lastSaved = performance.now();
   } catch (err) {

@@ -72,10 +72,7 @@ const gameControls = isMobileVersion ? String.raw`
       <div class="wave-notification" id="wave-notification">第1波</div>
 
       <!-- Boss血条 -->
-      <div class="boss-health-bar hidden" id="boss-health-bar">
-        <div class="boss-health-fill" id="boss-health-fill" style="width: 100%;"></div>
-      </div>
-      <div class="boss-health-text hidden" id="boss-health-text">BOSS: 100000/100000</div>
+      <div class="boss-health-bar hidden" id="boss-health-bar" aria-label="在场首领"></div>
 ` : String.raw`
         <div class="flex items-center gap-4">
           <button id="pause-btn" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
@@ -120,10 +117,7 @@ const gameControls = isMobileVersion ? String.raw`
       <div class="wave-notification" id="wave-notification">第1波</div>
 
       <!-- Boss血条 -->
-      <div class="boss-health-bar hidden" id="boss-health-bar">
-        <div class="boss-health-fill" id="boss-health-fill" style="width: 100%;"></div>
-      </div>
-      <div class="boss-health-text hidden" id="boss-health-text">BOSS: 100000/100000</div>
+      <div class="boss-health-bar hidden" id="boss-health-bar" aria-label="在场首领"></div>
 
       <!-- 玩家技能栏 -->
       <div class="player-skills-container" id="player-skills-container" style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000;">
@@ -311,6 +305,14 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
       <canvas id="random-preview" aria-label="随机路线预览"></canvas>
       <div id="route-summary" role="status"></div>
       <label>路径长度 <input type="number" id="random-map-length" min="10" max="114" step="1" value="50"> 格</label>
+      <div class="core-options" role="group" aria-label="出生点数">
+        <span>出生点数</span>
+        <button type="button" data-entries="1" aria-pressed="true">1</button>
+        <button type="button" data-entries="2" aria-pressed="false">2</button>
+        <button type="button" data-entries="3" aria-pressed="false">3</button>
+        <button type="button" data-entries="4" aria-pressed="false">4</button>
+        <button type="button" data-entries="5" aria-pressed="false">5</button>
+      </div>
       <div class="core-options" role="group" aria-label="核心数量">
         <span>核心数量</span>
         <button type="button" data-cores="1" aria-pressed="true">1</button>
@@ -319,7 +321,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
         <button type="button" data-cores="4" aria-pressed="false">4</button>
         <button type="button" data-cores="5" aria-pressed="false">5</button>
       </div>
-      <small>外围核心共享生命和护盾，每波怪物按路线分流</small>
+      <small>出生点和核心可分别设置，外围核心共享生命与护盾</small>
       <div class="route-actions">
         <button id="back-from-random-map">返回</button>
         <button id="reroll-map">换一张</button>
@@ -337,7 +339,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             <canvas id="mission-preview" width="360" height="240"></canvas>
             <div class="mode-row"><strong>无尽模式</strong>
               <button id="endless-mode-toggle" class="endless-mode-toggle" aria-label="无尽模式">已启用</button></div>
-            <small>开启后，击败第 20 波 Boss 即可继续挑战。</small>
+            <small>关闭时守住 50 波即可通关，之后可继续无尽。</small>
           </div>
           <div id="mission-levels">
             <div class="level-labels"><span>难度</span><span>开局金币</span><span>初始血量</span><span>初始移速</span></div>
@@ -574,6 +576,7 @@ ${gameControls}
             <button data-aim="farthest">最远</button>
             <button data-aim="highest">血量最高</button>
             <button data-aim="lowest">血量最低</button>
+            <button data-aim="core" title="按各自路线到目标核心的剩余距离排序">离核心最近</button>
           </div>
           <div class="aim-actions">
             <button data-apply="same">应用到同类</button>

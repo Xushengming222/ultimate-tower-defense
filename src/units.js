@@ -13,11 +13,13 @@ const unitArt = (() => {
     drone:'#fa5baa', bomber:'#ff533f', mech:'#5b748b', thief:'#ffad2e', charger:'#46aeff',
     assassin:'#9a63ef', reaper:'#72738d', 'ice-mage':'#59deff', ghost:'#89baca', poisoner:'#a3d640',
     summoner:'#d455ea', teleporter:'#ff67bd', splitter:'#ff9638', vampire:'#db315b',
-    shielder:'#3685ef', berserker:'#ed423b', carapace:'#19bbaf', sprinter:'#ff712c', boss:'#e63b57'
+    shielder:'#3685ef', berserker:'#ed423b', carapace:'#19bbaf', sprinter:'#ff712c', boss:'#e63b57',
+    bulwark:'#e6b253',mender:'#53e09f',phase:'#bb8afb',absorber:'#42bdfc',breaker:'#ff5d74'
   };
 
   // 只在首次使用或更换皮肤时绘制细节，帧内仅叠放图层和状态标记。
   function sprite(kind,type,tier,skin) {
+    if(kind==='enemy')skin='default';
     const key = kind+'/'+type+'/'+tier+'/'+skin;
     const color = kind === 'enemy' ? enemyPaint[type] :
       gameData.towerSkins.availableSkins[skin].colors[type] || towerPaint[type];
@@ -28,24 +30,56 @@ const unitArt = (() => {
     const c = canvas.getContext('2d');
     c.setTransform(2,0,0,2,80,80);
     c.lineJoin = c.lineCap = 'round';
-    const pen = brushes(c, color || rim);
+    const matte=!isMobileVersion && kind!=='enemy';
+    const pen = brushes(c, matte ? adjustColorBrightness(color||rim,-8) : color||rim,matte);
     if (kind==='base') {
       chassis(pen);
       if (!isMobileVersion && skin!=='default') skinFrame(pen,skin);
     } else if (kind==='head') {
       c.save();
+      if(tier) rankArmor(pen,tier,skin);
       turret(pen,type,tier);
       c.restore();
-      if (tier) equipment(pen,type,tier);
+      if (tier) {c.save();equipment(pen,type,tier);c.restore()}
       if (!isMobileVersion && skin!=='default') fittings(pen,type,skin);
     }
     else enemy(pen,type);
-    canvas.addEventListener('contextlost', () => cache.delete(key));
+    if(matte){
+      c.save();c.globalCompositeOperation='source-atop';c.fillStyle='rgba(12,27,46,.12)';c.fillRect(-40,-40,80,80);c.restore();
+    }
+    canvas.addEventListener('contextlost', () => {if(cache.get(key)?.canvas===canvas)cache.delete(key)});
+    if(cache.size>=256) cache.delete(cache.keys().next().value);
     cache.set(key,{canvas,color});
     return canvas;
   }
 
-  function brushes(c, color) {
+  // 每十级加装一对侧甲。配件朝向随炮头转动，底盘上的刻度记录本阶升级进度。
+  function rankArmor(p,tier,skin) {
+    const {c,path,line,metal,dark,color,paint}=p;
+    const wing=['dragon','phoenix','shadow','elemental'].includes(skin);
+    const facet=['gold','crystal','galaxy','rainbow'].includes(skin);
+    for(const side of [-1,1]) {
+      c.save();c.scale(1,side);
+      c.translate(-3,-17-tier);
+      c.scale(.72+tier*.064,.78+tier*.05);
+      if (wing) {
+        path('M-22 -9Q-10 -10 10 0L3 5L-14 4L-8 0Z',paint);
+        if(tier>=3)path('M-23 -3L-12 1L-5 6L-18 5Z',metal);
+      } else if(facet) {
+        path('M-19 0L-9 -8L10 -3L14 1L-4 6Z',dark);
+        path('M-15 0L-8 -5L6 -2L-3 3Z',paint);
+        if(tier>=3)line('M-8 -5L-3 3L6 -2',metal,2);
+      } else {
+        path('M-19 -2L-14 -7H5L12 0L6 5H-15Z',dark);
+        line('M-14 -4H3L7 0',color,2.6);
+        for(let i=0;i<tier;i++)line('M'+(-13+4*i)+' -1l-1 4',metal,2);
+      }
+      if(tier===5)path('M8 -4L18 -7L15 1L10 3Z',paint);
+      c.restore();
+    }
+  }
+
+  function brushes(c, color, matte) {
     function gradient(top, bottom, extent=22) {
       const g = c.createLinearGradient(0,-extent,0,extent);
       g.addColorStop(0,top);
@@ -54,7 +88,7 @@ const unitArt = (() => {
     }
     const metal = gradient('#d7edff','#314967');
     const dark = gradient('#516884','#102039');
-    const bright = adjustColorBrightness(color,29);
+    const bright = adjustColorBrightness(color,matte?16:29);
     const paint = gradient(bright,adjustColorBrightness(color,-19));
     function path(d,fill,edge=ink,width=2.5) {
       const p = new Path2D(d);
@@ -69,7 +103,7 @@ const unitArt = (() => {
     }
     function mirror(fn) { fn(); c.save(); c.scale(-1,1); fn(); c.restore(); }
     function glow(x,y,r) {
-      c.save(); c.shadowBlur=12; c.shadowColor=color;
+      c.save(); c.shadowBlur=matte?2:12; c.shadowColor=color;
       disk(x,y,r,color,bright,1.5); disk(x-0.8,y-1,r*.5,white,null);
       c.restore();
     }
@@ -130,7 +164,7 @@ const unitArt = (() => {
 
   // 每种炮头有自己的挂点，皮肤组件跟随炮头一起旋转。
   const mounts = {
-    energy:[16,12,0], rapid:[-14,16,Math.PI], ice:[3,16,-.65],
+    hunter:[-12,14,Math.PI], energy:[16,12,0], rapid:[-14,16,Math.PI], ice:[3,16,-.65],
     pierce:[14,12,-.18], laser:[19,11,.3], rocket:[-17,12,Math.PI],
     electro:[16,12,.4], titan:[-7,19,0], sniper:[-17,11,Math.PI],
     'anti-air':[17,15,-.25], flame:[12,14,-.45], howitzer:[10,18,0],
@@ -195,6 +229,14 @@ const unitArt = (() => {
     function rail(d,w,fill=metal) {line(d,ink,w+3);line(d,fill,w)}
     const hot=t===5?'#ffe58c':bright;
     switch(type) {
+      case 'hunter':
+        pair(()=>{
+          rail('M-17 -13L-9 -19H8L'+(14+t*3)+' -9',4,paint);
+          for(let i=0;i<t;i++)line('M'+(-11+4*i)+' -15l-2 -5',hot,2.5);
+        });
+        if(t>=3)disk(-3,0,9,dark,hot,2);
+        if(t===5)path('M-10 0L-2 -6L6 0L-2 6Z',paint);
+        break;
       case 'energy':
         disk(-3,0,10+t,ink,hot,2);
         radial(t+2,-3,()=>{path('M-6 -14L-4 -23H4L6 -14Z',paint);line('M-2 -19H2',white,2)});
@@ -414,6 +456,12 @@ const unitArt = (() => {
         path('M-20 -14H-8V4Q0 16 8 4V-14H20V4C20 29 -20 29 -20 4Z',paint);
         line('M-14 -16V-9M14 -16V-9',white,10); glow(0,-5,4);
         break;
+      case 'hunter':
+        barrel(0,34,8);
+        fins('M-20 -6L-12 -17L5 -18L25 -8L4 -11L-4 -3Z');
+        path('M-25 0L-9 -12H7L16 0L7 12H-9Z',dark);
+        disk(-4,0,8,paint);line('M-4 -5V5M-9 0H1',ink,2.5);
+        break;
       case 'rapid':
       case 'anti-air':
         barrel(-10,31,8); barrel(10,31,8);
@@ -570,6 +618,20 @@ const unitArt = (() => {
       line('M-10 0H-4',white,2);
     } else eyes(type==='boss'||type==='reaper'?'#ff535a':white);
     switch(type) {
+      case 'bulwark':
+        mirror(()=>path('M-3 -23L-22 -17L-27 8L-14 22L-9 12L-14 1Z',metal));
+        line('M0 -21V-10',bright,5);break;
+      case 'mender':
+        mirror(()=>crest('M-3 -15Q-24 -11 -24 -30Q-5 -30 -3 -15Z'));
+        line('M-7 15H7M0 8V22',white,4);break;
+      case 'phase':
+        mirror(()=>line('M-10 -26Q-42 0 -10 23',bright,4));glow(0,-15,5);break;
+      case 'absorber':
+        mirror(()=>{disk(-21,4,8,dark,bright);glow(-21,4,4)});
+        path('M0 -26L8 -15L0 -8L-8 -15Z',bright);break;
+      case 'breaker':
+        mirror(()=>crest('M-18 -7L-28 -28L-7 -16Z'));
+        line('M-9 11L0 20L9 11',white,4);break;
       case 'heavy': case 'mech':
         path('M-14 11L-8 6H8L14 11L8 23H-8Z',metal);
         line('M-5 12V18M0 12V18M5 12V18',ink,2.6);
@@ -626,9 +688,20 @@ const unitArt = (() => {
 
   function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=gameData.towerSkins.currentSkin) {
     stamp(c,'base',type,x,y,size,0,skin);
+    if(!isMobileVersion && level>1){
+      c.save();c.beginPath();
+      c.arc(x,y,size*.422,.13*Math.PI,(.13+.72*(level===50?1:(level%10)/10))*Math.PI);
+      c.strokeStyle='#0a162a';c.lineWidth=size*.072;c.stroke();
+      c.strokeStyle=level===50?'#d3ad65':'#8caec2';c.lineWidth=size*.036;c.stroke();c.restore();
+    }
     c.save();
     c.translate(x,y);
     c.rotate(angle);
+    if(!isMobileVersion){
+      const growth=level===50?1:(level%10)/10;
+      const scale=.925+.075*growth+.012*Math.floor(level/10);
+      c.scale(scale,scale);
+    }
     stamp(c,'head',type,-recoil,0,size,isMobileVersion?0:Math.floor(level/10),skin);
     c.restore();
   }

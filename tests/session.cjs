@@ -22,7 +22,8 @@ const assert = require('node:assert/strict');
       await page.click('#back-from-settings');
       await page.click('#select-map');
       await page.click('#random-map');
-      await page.click('[data-cores="5"]');
+      await page.click('[data-entries="5"]');
+      await page.click('[data-cores="3"]');
       await page.click('#generate-random-map');
       await page.click('[data-difficulty="normal"]');
       const saved=await page.evaluate(()=>{
@@ -51,14 +52,14 @@ const assert = require('node:assert/strict');
         };
         const tower=make('pierce');
         g.towers=[tower];
-        for(const limit of [4,8]){
+        for(const limit of [5,10]){
           g.monsters=Array.from({length:12},(_,i)=>({...m,isFlying:false,position:{x:6-i*.45,y:0}}));
-          if(limit===8) activateSkillEffect('pierce');
+          if(limit===10) activateSkillEffect('pierce');
           createPierceProjectile(tower,g.monsters[0]);
           check(g.projectiles[0].maxDistance===7,'range');
           g.effectiveDeltaTime=1;
           updateProjectiles();
-          check(!g.projectiles.length && g.monsters.every((v,i)=>(v.health<5000)===(i>=12-limit)),'pierce '+limit);
+          check(!g.projectiles.length && g.monsters.every((v,i)=>v.health===5000-(i>=12-limit?(limit===10?64:32)*.5**(11-i):0)),'pierce '+limit);
         }
         const toxin=make('poison');
         upgradeBy(toxin,MAX_TOWER_LEVEL-4);
@@ -85,7 +86,7 @@ const assert = require('node:assert/strict');
         Object.assign(m,{pathIndex:1,progress:.1,position:{x:1,y:.1},route:[{x:0,y:0},{x:1,y:0},{x:1,y:1}]});
         const pos=JSON.stringify(m.position);
         handleProjectileHit({towerType:'storm',type:'normal',tower:make('storm'),damage:10,position:m.position},m);
-        check(!m.isKnockedBack && (isMobileVersion ? JSON.stringify(m.position)===pos : m.pathIndex===0 && Math.abs(m.progress-.9)<1e-6),'boss push');
+        check(!m.isKnockedBack && JSON.stringify(m.position)===pos && m.stormSlow===.1,'boss push');
         resetWaveQueues();
         g.monsters=[];
         g.currentWave=298;
@@ -108,7 +109,7 @@ const assert = require('node:assert/strict');
         check(g.isPaused && g.gameSpeed===1 && g.money===123456 && g.currentWave===300,'resume');
         check(alertRanges.airEnabled && alertRanges.air===3,'prefs');
         check(g.monsters.length===count && g.monsters.includes(g.currentBoss),'boss');
-        check(JSON.stringify(mapConfigs.random.routes)===routes && mapCores().length===5,'map');
+        check(JSON.stringify(mapConfigs.random.routes)===routes && mapCores().length===3,'map');
         check(g.projectiles[0].hitTargets.has(g.monsters[0]) && g.projectiles[0].tower===g.towers[0],'references');
         check(g.monsters[0].poisonLayers[0]===24,'status');
         pauseBtn.click();

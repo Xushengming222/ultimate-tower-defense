@@ -38,24 +38,13 @@ function renderGame() {
 
 // 绘制网格
 function renderGrid() {
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-  ctx.lineWidth = 1;
-
-  // 绘制垂直线
-  for (let x = 0; x <= gameData.gridSize.width; x++) {
-    ctx.beginPath();
-    ctx.moveTo(gameData.gridOffset.x + x * gameData.cellSize, gameData.gridOffset.y);
-    ctx.lineTo(gameData.gridOffset.x + x * gameData.cellSize, gameData.gridOffset.y + gameData.gridSize.height * gameData.cellSize);
-    ctx.stroke();
-  }
-
-  // 绘制水平线
-  for (let y = 0; y <= gameData.gridSize.height; y++) {
-    ctx.beginPath();
-    ctx.moveTo(gameData.gridOffset.x, gameData.gridOffset.y + y * gameData.cellSize);
-    ctx.lineTo(gameData.gridOffset.x + gameData.gridSize.width * gameData.cellSize, gameData.gridOffset.y + y * gameData.cellSize);
-    ctx.stroke();
-  }
+  const {gridSize:{width,height},gridOffset:{x,y},cellSize:s}=gameData;
+  ctx.strokeStyle='rgba(255,255,255,.1)';
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  for(let i=0;i<=width;i++){ctx.moveTo(x+i*s,y);ctx.lineTo(x+i*s,y+height*s)}
+  for(let j=0;j<=height;j++){ctx.moveTo(x,y+j*s);ctx.lineTo(x+width*s,y+j*s)}
+  ctx.stroke();
 }
 
 // 只缓存矢量路径。离屏画布被浏览器回收或重置时，地图仍可逐帧重绘。
@@ -497,10 +486,10 @@ function renderTowers() {
       const color = tower.guardTime > 0 ? '#60eaff' : tower.isFrozen ? '#83eaff' : tower.isPoisoned ? '#a8ee45' : '#ffda58';
       ctx.beginPath();
       ctx.arc(x,y,size*.4,0,Math.PI*2);
-      ctx.fillStyle = color + (tower.isFrozen ? '80' : '25');
+      ctx.fillStyle = color + (tower.isFrozen ? '80' : tower.skillActive && !isMobileVersion ? '08' : '25');
       ctx.fill();
       ctx.lineWidth = 1.6;
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = tower.skillActive && !isMobileVersion && !tower.isFrozen && !tower.isPoisoned && !(tower.guardTime>0) ? '#cfad6988' : color;
       ctx.stroke();
     }
     if (active) drawDischarge(tower.type,shot,progress,x,y);
@@ -554,6 +543,7 @@ function updateTowerReadout() {
   if (t.guardTime>0) buffs.push('濒危保护');
   if (t.isPoisoned) buffs.push('中毒 · 伤害减半');
   if (t.isFrozen) buffs.push('冻结');
+  if (t.type==='hunter')buffs.push('追猎 '+(t.skillActive?5:t.focusStacks||0)+'/5');
   const eventName={towerCooldown:'射速提升',towerBonus:'炮塔强化',towerRange:'射程提升',damageBoost:'伤害提升',criticalBoost:'暴击提升'}[event];
   if (eventName) buffs.push(eventName);
   const haste=event==='towerCooldown'?1.2:event==='towerBonus'?1.1:1;
@@ -658,6 +648,10 @@ function renderMonsters() {
     ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);
     ctx.fill();
     unitArt.stamp(ctx,'enemy',m.type,x,y,s);
+    if(m.type==='phase' && m.cycle>=3){
+      ctx.strokeStyle='#cd9aff';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(x,y,s*.49,0,2*Math.PI);ctx.stroke();
+    }
     if (m.isElite || boss || m.isFrozen || m.isSlowed || m.isStunned || m.isInvulnerable) {
       ctx.lineWidth = Math.max(1.4,s*.05);
       ctx.strokeStyle = m.isInvulnerable ? '#fff' : m.isStunned ? '#ffad32' :
@@ -699,7 +693,7 @@ function renderMonsters() {
       ctx.fillRect(x-bar/2-4,top-1,3,4);
     }
     if (!skipNames && !m.isGhostInvisible) {
-      const name=m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
+      const name=boss?'BOSS · '+(m.spawnWave??gameData.currentWave)+'波':m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
       const ly=y+s*.49+font*.42, half=name.length*font*.5+2;
       if (!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half)) {
         labels.push({x,y:ly,half,name,elite:m.isElite||boss});
@@ -840,6 +834,11 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
     poly(shell,[13,-5,17,-5,39,0,17,5,13,5]);
     c.fillStyle='#fff';c.fillRect(-32,-3,44,2);
     for(const x of [-35,-30,1]){c.fillStyle=color;c.fillRect(x,-7,3,14)}
+  } else if(kind==='hunter') {
+    poly(metal,[-30,-5,4,-5,12,-12,38,0,12,12,4,5,-30,5],dark);
+    poly(shell,[-34,-13,-9,0,-34,13,-27,0],dark);
+    poly(shell,[3,0,14,-8,30,0,14,8],dark);
+    poly('#ffe1ab',[9,0,15,-3,23,0,15,3]);
   } else if (kind==='pierce' || kind==='rapid') {
     const w=kind==='pierce'?14:8;
     poly(metal,[-29,-6,13,-6,36,0,13,6,-29,6],dark);
@@ -895,7 +894,7 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
 }
 
 const ammoSizes = {howitzer:1.13,hostile:1,rocket:.91,'anti-air':.7,titan:.78,
-  pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
+  hunter:.65,pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
 
 function renderProjectiles() {
   const {cellSize,gridOffset,towerSkins,gameSpeed,displaySettings}=gameData;

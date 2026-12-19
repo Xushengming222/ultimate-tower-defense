@@ -811,9 +811,9 @@ function updateEncyclopedia() {
       item.innerHTML = `
         <h3>${skill.name}</h3>
         <p><strong>描述:</strong> ${skill.description}</p>
-        <p><strong>花费:</strong> ${skill.cost} 金币</p>
+        <p><strong>花费:</strong> ${skill.cost} 技能点</p>
         <p><strong>冷却时间:</strong> ${skill.cooldown} 秒</p>
-        <p><strong>最大等级:</strong> ${skill.maxLevel}</p>
+        <p><strong>升级起价:</strong> ${skill.upgradeCostBase} 金币</p>
       `;
       playerSkillsEncyclopedia.appendChild(item);
     });
@@ -938,7 +938,7 @@ function skillCard(el,skill,description,cooldown,upgradeCost,key) {
   el.innerHTML = `
     <header><h3>${skill.name}</h3>${!player && !isMobileVersion ? '<kbd>'+key.toUpperCase()+'</kbd>' : ''}
       <span>Lv.${skill.level}</span></header>
-    <p class="skill-cooldown-info">${player ? skill.cost+' 金币 · ' : ''}冷却 ${+cooldown.toFixed(1)} 秒</p>
+    <p class="skill-cooldown-info">${player ? skill.cost+' 技能点 · ' : ''}冷却 ${+cooldown.toFixed(1)} 秒</p>
     <div class="${player?'player-skill-tooltip':'skill-tooltip'}">${description}</div>
     <footer><p class="skill-upgrade-cost">${max?'已满级':'升级 '+upgradeCost+' 金币'}</p>
     <button class="skill-upgrade-button" data-skill-id="${skill.id}" aria-label="升级${skill.name}" ${max?'disabled':''}>${max?'✓':'+'}</button></footer>
@@ -946,6 +946,46 @@ function skillCard(el,skill,description,cooldown,upgradeCost,key) {
   const header = el.querySelector('header');
   if (player) header.insertAdjacentHTML('afterbegin','<i class="fa fa-'+icons[skill.id]+'"></i>');
   else header.prepend(unitArt.icon('tower',skill.id));
+}
+
+// 技能点按游戏时间回复，使用整数显示，保留不足一点的进度。
+const regenPrices = [300,600,1200,2200,3800,6000];
+const skillCapacity = 100;
+function recoveryRate() { return .5 + .25*gameData.regenLevel; }
+function availablePoints() { return Math.floor(gameData.skillPoints+1e-8); }
+
+function recoverPoints(dt) {
+  if (gameData.skillPoints >= skillCapacity) return;
+  const previous = availablePoints();
+  gameData.skillPoints = Math.min(skillCapacity,gameData.skillPoints+dt*recoveryRate());
+  if (availablePoints() !== previous) refreshEnergy();
+}
+
+function upgradeRecovery() {
+  const price = regenPrices[gameData.regenLevel];
+  if (!price) return;
+  if (gameData.money < price) return showInsufficientFunds(price);
+  gameData.money -= price;
+  gameData.gameStats.moneySpent += price;
+  gameData.regenLevel++;
+  updateMoneyDisplay();
+  refreshEnergy();
+}
+
+function refreshEnergy() {
+  const points = availablePoints();
+  const button = document.getElementById(isMobileVersion?'mobile-player-skill-btn':'player-skills-toggle');
+  button.style.setProperty('--charge',points+'%');
+  button.querySelector('.points-counter').textContent = points+'/100';
+  const panel = document.getElementById('point-panel');
+  panel.querySelector('progress').value = points;
+  panel.querySelector('strong').textContent = '技能点 '+points+' / 100';
+  panel.querySelector('small').textContent = '每秒 +'+recoveryRate()+' 点';
+  const upgrade = panel.querySelector('button');
+  const cost = regenPrices[gameData.regenLevel];
+  upgrade.disabled = !cost;
+  upgrade.textContent = cost ? '回能升至 '+(recoveryRate()+.25)+'/秒 · '+cost+' 金币' : '回能已满级';
+  updateSkillCooldownDisplay();
 }
 
 function renderSkillSelection() {
@@ -956,7 +996,12 @@ function renderSkillSelection() {
   }
 
   console.log('开始渲染玩家技能栏');
-  playerSkills.innerHTML = '';
+  playerSkills.innerHTML = '<section id="point-panel"><div><strong></strong><small></small></div><progress max="100" aria-label="技能点"></progress><button id="upgrade-regen"></button></section>';
+  document.getElementById('upgrade-regen').onclick=upgradeRecovery;
+  const toggle=document.getElementById(isMobileVersion?'mobile-player-skill-btn':'player-skills-toggle');
+  if (!toggle.querySelector('.points-counter')) {
+    toggle.insertAdjacentHTML('beforeend','<span class="points-counter"></span>');
+  }
 
   gameData.playerSkills.forEach(skill => {
     const currentCooldown = gameData.playerSkillCooldowns[skill.id] || 0;
@@ -1028,7 +1073,7 @@ function renderSkillSelection() {
     });
   });
 
-  console.log('玩家技能栏渲染完成');
+  refreshEnergy();
 }
 
 // 同一时间只保留一条提示，连续点击时更新差额和消失时间。
@@ -1067,21 +1112,21 @@ function usePlayerSkill(skillId) {
     return;
   }
 
-  if (gameData.money < skill.cost) {
-    showInsufficientFunds(skill.cost);
+  if (availablePoints() < skill.cost) {
+    sessionNotice('还差 '+(skill.cost-availablePoints())+' 点技能点');
     return;
   }
-
-  gameData.money -= skill.cost;
-  gameData.gameStats.moneySpent += skill.cost;
-  updateMoneyDisplay();
+  gameData.skillPoints = Math.max(0,gameData.skillPoints-skill.cost);
 
   const currentCooldownTime = skill.cooldown * Math.max(0.5, 1 - (skill.level - 1) * 0.125);
   gameData.playerSkillCooldowns[skillId] = currentCooldownTime;
 
   executePlayerSkill(skill);
-
-  renderSkillSelection();
+  refreshEnergy();
+  if (['sky','wind','earth','ice'].includes(skillId)) {
+    if (isMobileVersion) document.getElementById('mobile-player-skill-panel').classList.add('hidden');
+    else document.getElementById('player-skills').classList.add('hidden');
+  }
 }
 
 // 升级玩家技能
@@ -1143,13 +1188,11 @@ function updateSkillCooldownDisplay() {
       const useButton = skillDiv.querySelector('.skill-use-button');
       if (useButton) {
         const currentText = useButton.textContent;
-        const newText = isOnCooldown ? `冷却中 (${cooldownRemaining}s)` : '使用技能';
-
-        // 只在文本或状态改变时才更新
-        if (currentText !== newText || useButton.disabled !== isOnCooldown) {
-          useButton.textContent = newText;
-          useButton.disabled = isOnCooldown;
-        }
+        const missing = skill.cost-availablePoints();
+        const newText = isOnCooldown ? '冷却中 ('+cooldownRemaining+'s)' :
+          missing>0 ? '还差 '+missing+' 点' : '使用技能';
+        if (currentText !== newText) useButton.textContent = newText;
+        useButton.disabled = isOnCooldown || missing>0;
       }
     }
   });
@@ -1202,7 +1245,7 @@ function updateSkillUpgradeCostDisplay() {
 
       const paragraphs = skillDiv.querySelectorAll('p');
       if (paragraphs.length >= 2) {
-        paragraphs[0].textContent = `${skill.cost} 金币 · 冷却 ${+currentCooldownTime.toFixed(1)} 秒`;
+        paragraphs[0].textContent = `${skill.cost} 技能点 · 冷却 ${+currentCooldownTime.toFixed(1)} 秒`;
         paragraphs[1].textContent = `升级: ${upgradeCost} 金币`;
       }
 
@@ -1254,6 +1297,8 @@ function resetGame() {
   gameData.pendingActions = [];
   gameData.shieldMonsters = [];
   gameData.playerSkillCooldowns = {};
+  gameData.skillPoints = skillCapacity;
+  gameData.regenLevel = 0;
   if (gameData.isPaused) {
     gameData.isPaused = false;
     pauseBtn.textContent = "暂停";

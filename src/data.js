@@ -270,7 +270,7 @@ const gameData = {
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
     { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限200' },
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
-    { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '磁力牵引，周期性伤害并吸引范围内的敌人，使其减速30%并聚集在一起' },
+    { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
     { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' }
@@ -292,7 +292,7 @@ const gameData = {
     { id: 'howitzer', name: '核弹打击', description: '所有核弹发射井立即发射3枚核弹', cooldown: 60, level: 1, upgradeCostBase: 2500 },
     { id: 'repair', name: '紧急修复', description: '5秒内核心治疗和建筑维修量×4，核心每秒上限12点、本轮45点。充盾速度不变', cooldown: 40, level: 1, upgradeCostBase: 1000 },
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
-    { id: 'magnetic', name: '磁力强化', description: '所有磁力炮在10秒内减速效果提升至90%', cooldown: 35, level: 1, upgradeCostBase: 900 },
+    { id: 'magnetic', name: '磁力强化', description: '10秒内磁力炮减速提升至90%，牵引距离提升至1.6格', cooldown: 35, level: 1, upgradeCostBase: 900 },
     { id: 'prism', name: '光棱折射', description: '所有光棱塔在10秒内反射次数增加7次，伤害提升50%', cooldown: 35, level: 1, upgradeCostBase: 1100 },
     { id: 'poison', name: '剧毒扩散', description: '10秒内毒气扩散至1.5格，新增毒层伤害翻倍，附带2秒易伤', cooldown: 30, level: 1, upgradeCostBase: 750 },
     { id: 'shockwave', name: '震荡冲击', description: '所有震荡炮在10秒内眩晕范围提升70%', cooldown: 35, level: 1, upgradeCostBase: 850 }
@@ -305,7 +305,7 @@ const gameData = {
       name: '力之涌现',
       description: '所有炮塔伤害提升100%，持续10秒',
       cooldown: 25,
-      cost: 1000,
+      cost: 55,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -314,7 +314,7 @@ const gameData = {
       name: '天之降诞',
       description: '从天而降的陨石，对指定3x3区域造成1500点伤害',
       cooldown: 30,
-      cost: 1250,
+      cost: 35,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -323,7 +323,7 @@ const gameData = {
       name: '地之觉醒',
       description: '地震波，击退所有怪物2格距离并造成600点伤害',
       cooldown: 28,
-      cost: 1125,
+      cost: 30,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -332,7 +332,7 @@ const gameData = {
       name: '水之生灵',
       description: '治疗核心40点生命值，并为核心提供20点临时护盾',
       cooldown: 20,
-      cost: 750,
+      cost: 25,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -341,7 +341,7 @@ const gameData = {
       name: '风之涌动',
       description: '将所有怪物聚集到技能释放点，并造成400点伤害',
       cooldown: 22,
-      cost: 875,
+      cost: 15,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -350,7 +350,7 @@ const gameData = {
       name: '冰之固结',
       description: '冻结所有怪物4秒，冻结期间怪物无法移动和攻击',
       cooldown: 26,
-      cost: 1050,
+      cost: 40,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -359,7 +359,7 @@ const gameData = {
       name: '命之主宰',
       description: '随机对6个怪物造成1000点真实伤害（无视护甲）',
       cooldown: 24,
-      cost: 950,
+      cost: 45,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -368,7 +368,7 @@ const gameData = {
       name: '终极信任',
       description: '对全图造成4000点巨大伤害，并给核心增加50点护盾值（终极技能）',
       cooldown: 60,
-      cost: 2000,
+      cost: 100,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     }

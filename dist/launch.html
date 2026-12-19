@@ -2751,7 +2751,7 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
   grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr));
   width: min(910px,92vw) !important;
   height: auto !important;
-  max-height: min(64vh,530px);
+  max-height: min(calc(100vh - 168px),560px);
   border: 1px solid #3a5071 !important;
   padding: 12px !important;
   background: #0b1629f7 !important;
@@ -2970,6 +2970,43 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #game-screen .info-item:nth-child(4) {min-width:56px}
 #game-screen .info-item:nth-child(7) {min-width:40px}
 [data-device="mobile"] #game-screen .game-info button {height:30px}
+#point-panel {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  background: linear-gradient(110deg,#102e42,#182447);
+  border: 1px solid #315779;
+  border-radius: 10px;
+  color: #a3f8eb;
+  font: 14px/1.4 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+#point-panel small { display:block; color:#bdd1eb }
+#point-panel progress { width:100%; height:10px; border:0; border-radius:6px; overflow:hidden; background:#09152a; accent-color:#52e4ce }
+#point-panel progress::-webkit-progress-bar { background:#09152a }
+#point-panel progress::-webkit-progress-value { background:linear-gradient(90deg,#628fff,#52f3ce) }
+#upgrade-regen { border:1px solid #947345; border-radius:7px; background:#413326; color:#ffdc88; padding:8px; font-size:13px; cursor:pointer }
+#upgrade-regen:hover:enabled { background:#624727 }
+#upgrade-regen:disabled { opacity:.75; cursor:default }
+#game-screen #player-skills-toggle, #game-screen #mobile-player-skill-btn {
+  position:relative;
+  overflow:hidden;
+  gap:0 !important;
+}
+#game-screen #player-skills-toggle { padding:10px 16px !important }
+.points-counter { color:#a3f8eb; font:600 12px/1.2 system-ui; font-variant-numeric:tabular-nums }
+#player-skills-toggle .points-counter { margin-left:10px }
+#player-skills-toggle::after, #mobile-player-skill-btn::after {
+  content:""; position:absolute; bottom:0; left:0; height:3px; width:var(--charge,100%); background:#54f3ce;
+}
+@media (max-width:650px) {
+  #point-panel { grid-template-columns:1fr auto; padding:7px; gap:5px }
+  #point-panel progress { grid-area:2/1/3/3; height:6px }
+  #upgrade-regen { font-size:12px; padding:7px 4px }
+}
 </style>
   <style>
 /* 响应式设计 */
@@ -3917,7 +3954,7 @@ const gameData = {
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
     { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限200' },
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退' },
-    { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '磁力牵引，周期性伤害并吸引范围内的敌人，使其减速30%并聚集在一起' },
+    { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒8秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
     { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' }
@@ -3939,7 +3976,7 @@ const gameData = {
     { id: 'howitzer', name: '核弹打击', description: '所有核弹发射井立即发射3枚核弹', cooldown: 60, level: 1, upgradeCostBase: 2500 },
     { id: 'repair', name: '紧急修复', description: '5秒内核心治疗和建筑维修量×4，核心每秒上限12点、本轮45点。充盾速度不变', cooldown: 40, level: 1, upgradeCostBase: 1000 },
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
-    { id: 'magnetic', name: '磁力强化', description: '所有磁力炮在10秒内减速效果提升至90%', cooldown: 35, level: 1, upgradeCostBase: 900 },
+    { id: 'magnetic', name: '磁力强化', description: '10秒内磁力炮减速提升至90%，牵引距离提升至1.6格', cooldown: 35, level: 1, upgradeCostBase: 900 },
     { id: 'prism', name: '光棱折射', description: '所有光棱塔在10秒内反射次数增加7次，伤害提升50%', cooldown: 35, level: 1, upgradeCostBase: 1100 },
     { id: 'poison', name: '剧毒扩散', description: '10秒内毒气扩散至1.5格，新增毒层伤害翻倍，附带2秒易伤', cooldown: 30, level: 1, upgradeCostBase: 750 },
     { id: 'shockwave', name: '震荡冲击', description: '所有震荡炮在10秒内眩晕范围提升70%', cooldown: 35, level: 1, upgradeCostBase: 850 }
@@ -3952,7 +3989,7 @@ const gameData = {
       name: '力之涌现',
       description: '所有炮塔伤害提升100%，持续10秒',
       cooldown: 25,
-      cost: 1000,
+      cost: 55,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -3961,7 +3998,7 @@ const gameData = {
       name: '天之降诞',
       description: '从天而降的陨石，对指定3x3区域造成1500点伤害',
       cooldown: 30,
-      cost: 1250,
+      cost: 35,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -3970,7 +4007,7 @@ const gameData = {
       name: '地之觉醒',
       description: '地震波，击退所有怪物2格距离并造成600点伤害',
       cooldown: 28,
-      cost: 1125,
+      cost: 30,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -3979,7 +4016,7 @@ const gameData = {
       name: '水之生灵',
       description: '治疗核心40点生命值，并为核心提供20点临时护盾',
       cooldown: 20,
-      cost: 750,
+      cost: 25,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -3988,7 +4025,7 @@ const gameData = {
       name: '风之涌动',
       description: '将所有怪物聚集到技能释放点，并造成400点伤害',
       cooldown: 22,
-      cost: 875,
+      cost: 15,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -3997,7 +4034,7 @@ const gameData = {
       name: '冰之固结',
       description: '冻结所有怪物4秒，冻结期间怪物无法移动和攻击',
       cooldown: 26,
-      cost: 1050,
+      cost: 40,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -4006,7 +4043,7 @@ const gameData = {
       name: '命之主宰',
       description: '随机对6个怪物造成1000点真实伤害（无视护甲）',
       cooldown: 24,
-      cost: 950,
+      cost: 45,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     },
@@ -4015,7 +4052,7 @@ const gameData = {
       name: '终极信任',
       description: '对全图造成4000点巨大伤害，并给核心增加50点护盾值（终极技能）',
       cooldown: 60,
-      cost: 2000,
+      cost: 100,
       level: 1,
       upgradeCostBase: playerUpgradeBase
     }
@@ -5222,9 +5259,9 @@ function updateEncyclopedia() {
       item.innerHTML = `
         <h3>${skill.name}</h3>
         <p><strong>描述:</strong> ${skill.description}</p>
-        <p><strong>花费:</strong> ${skill.cost} 金币</p>
+        <p><strong>花费:</strong> ${skill.cost} 技能点</p>
         <p><strong>冷却时间:</strong> ${skill.cooldown} 秒</p>
-        <p><strong>最大等级:</strong> ${skill.maxLevel}</p>
+        <p><strong>升级起价:</strong> ${skill.upgradeCostBase} 金币</p>
       `;
       playerSkillsEncyclopedia.appendChild(item);
     });
@@ -5349,7 +5386,7 @@ function skillCard(el,skill,description,cooldown,upgradeCost,key) {
   el.innerHTML = `
     <header><h3>${skill.name}</h3>${!player && !isMobileVersion ? '<kbd>'+key.toUpperCase()+'</kbd>' : ''}
       <span>Lv.${skill.level}</span></header>
-    <p class="skill-cooldown-info">${player ? skill.cost+' 金币 · ' : ''}冷却 ${+cooldown.toFixed(1)} 秒</p>
+    <p class="skill-cooldown-info">${player ? skill.cost+' 技能点 · ' : ''}冷却 ${+cooldown.toFixed(1)} 秒</p>
     <div class="${player?'player-skill-tooltip':'skill-tooltip'}">${description}</div>
     <footer><p class="skill-upgrade-cost">${max?'已满级':'升级 '+upgradeCost+' 金币'}</p>
     <button class="skill-upgrade-button" data-skill-id="${skill.id}" aria-label="升级${skill.name}" ${max?'disabled':''}>${max?'✓':'+'}</button></footer>
@@ -5357,6 +5394,46 @@ function skillCard(el,skill,description,cooldown,upgradeCost,key) {
   const header = el.querySelector('header');
   if (player) header.insertAdjacentHTML('afterbegin','<i class="fa fa-'+icons[skill.id]+'"></i>');
   else header.prepend(unitArt.icon('tower',skill.id));
+}
+
+// 技能点按游戏时间回复，使用整数显示，保留不足一点的进度。
+const regenPrices = [300,600,1200,2200,3800,6000];
+const skillCapacity = 100;
+function recoveryRate() { return .5 + .25*gameData.regenLevel; }
+function availablePoints() { return Math.floor(gameData.skillPoints+1e-8); }
+
+function recoverPoints(dt) {
+  if (gameData.skillPoints >= skillCapacity) return;
+  const previous = availablePoints();
+  gameData.skillPoints = Math.min(skillCapacity,gameData.skillPoints+dt*recoveryRate());
+  if (availablePoints() !== previous) refreshEnergy();
+}
+
+function upgradeRecovery() {
+  const price = regenPrices[gameData.regenLevel];
+  if (!price) return;
+  if (gameData.money < price) return showInsufficientFunds(price);
+  gameData.money -= price;
+  gameData.gameStats.moneySpent += price;
+  gameData.regenLevel++;
+  updateMoneyDisplay();
+  refreshEnergy();
+}
+
+function refreshEnergy() {
+  const points = availablePoints();
+  const button = document.getElementById(isMobileVersion?'mobile-player-skill-btn':'player-skills-toggle');
+  button.style.setProperty('--charge',points+'%');
+  button.querySelector('.points-counter').textContent = points+'/100';
+  const panel = document.getElementById('point-panel');
+  panel.querySelector('progress').value = points;
+  panel.querySelector('strong').textContent = '技能点 '+points+' / 100';
+  panel.querySelector('small').textContent = '每秒 +'+recoveryRate()+' 点';
+  const upgrade = panel.querySelector('button');
+  const cost = regenPrices[gameData.regenLevel];
+  upgrade.disabled = !cost;
+  upgrade.textContent = cost ? '回能升至 '+(recoveryRate()+.25)+'/秒 · '+cost+' 金币' : '回能已满级';
+  updateSkillCooldownDisplay();
 }
 
 function renderSkillSelection() {
@@ -5367,7 +5444,12 @@ function renderSkillSelection() {
   }
 
   console.log('开始渲染玩家技能栏');
-  playerSkills.innerHTML = '';
+  playerSkills.innerHTML = '<section id="point-panel"><div><strong></strong><small></small></div><progress max="100" aria-label="技能点"></progress><button id="upgrade-regen"></button></section>';
+  document.getElementById('upgrade-regen').onclick=upgradeRecovery;
+  const toggle=document.getElementById(isMobileVersion?'mobile-player-skill-btn':'player-skills-toggle');
+  if (!toggle.querySelector('.points-counter')) {
+    toggle.insertAdjacentHTML('beforeend','<span class="points-counter"></span>');
+  }
 
   gameData.playerSkills.forEach(skill => {
     const currentCooldown = gameData.playerSkillCooldowns[skill.id] || 0;
@@ -5439,7 +5521,7 @@ function renderSkillSelection() {
     });
   });
 
-  console.log('玩家技能栏渲染完成');
+  refreshEnergy();
 }
 
 // 同一时间只保留一条提示，连续点击时更新差额和消失时间。
@@ -5478,21 +5560,21 @@ function usePlayerSkill(skillId) {
     return;
   }
 
-  if (gameData.money < skill.cost) {
-    showInsufficientFunds(skill.cost);
+  if (availablePoints() < skill.cost) {
+    sessionNotice('还差 '+(skill.cost-availablePoints())+' 点技能点');
     return;
   }
-
-  gameData.money -= skill.cost;
-  gameData.gameStats.moneySpent += skill.cost;
-  updateMoneyDisplay();
+  gameData.skillPoints = Math.max(0,gameData.skillPoints-skill.cost);
 
   const currentCooldownTime = skill.cooldown * Math.max(0.5, 1 - (skill.level - 1) * 0.125);
   gameData.playerSkillCooldowns[skillId] = currentCooldownTime;
 
   executePlayerSkill(skill);
-
-  renderSkillSelection();
+  refreshEnergy();
+  if (['sky','wind','earth','ice'].includes(skillId)) {
+    if (isMobileVersion) document.getElementById('mobile-player-skill-panel').classList.add('hidden');
+    else document.getElementById('player-skills').classList.add('hidden');
+  }
 }
 
 // 升级玩家技能
@@ -5554,13 +5636,11 @@ function updateSkillCooldownDisplay() {
       const useButton = skillDiv.querySelector('.skill-use-button');
       if (useButton) {
         const currentText = useButton.textContent;
-        const newText = isOnCooldown ? `冷却中 (${cooldownRemaining}s)` : '使用技能';
-
-        // 只在文本或状态改变时才更新
-        if (currentText !== newText || useButton.disabled !== isOnCooldown) {
-          useButton.textContent = newText;
-          useButton.disabled = isOnCooldown;
-        }
+        const missing = skill.cost-availablePoints();
+        const newText = isOnCooldown ? '冷却中 ('+cooldownRemaining+'s)' :
+          missing>0 ? '还差 '+missing+' 点' : '使用技能';
+        if (currentText !== newText) useButton.textContent = newText;
+        useButton.disabled = isOnCooldown || missing>0;
       }
     }
   });
@@ -5613,7 +5693,7 @@ function updateSkillUpgradeCostDisplay() {
 
       const paragraphs = skillDiv.querySelectorAll('p');
       if (paragraphs.length >= 2) {
-        paragraphs[0].textContent = `${skill.cost} 金币 · 冷却 ${+currentCooldownTime.toFixed(1)} 秒`;
+        paragraphs[0].textContent = `${skill.cost} 技能点 · 冷却 ${+currentCooldownTime.toFixed(1)} 秒`;
         paragraphs[1].textContent = `升级: ${upgradeCost} 金币`;
       }
 
@@ -5665,6 +5745,8 @@ function resetGame() {
   gameData.pendingActions = [];
   gameData.shieldMonsters = [];
   gameData.playerSkillCooldowns = {};
+  gameData.skillPoints = skillCapacity;
+  gameData.regenLevel = 0;
   if (gameData.isPaused) {
     gameData.isPaused = false;
     pauseBtn.textContent = "暂停";
@@ -8519,6 +8601,7 @@ function updateStep() {
   gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
 
   gameData.skillClock += 1000 * (gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime);
+  recoverPoints(gameData.effectiveDeltaTime);
   advanceEndlessSpawns(gameData.effectiveDeltaTime);
   gameData.lastSpatialUpdate += gameData.effectiveDeltaTime;
   if (gameData.lastSpatialUpdate >= gameData.spatialUpdateInterval) {
@@ -9402,70 +9485,59 @@ function createHowitzerProjectile(tower, target) {
 }
 
 // 创建磁力效果
-function createMagneticEffect(tower) {
-  let pulled = false;
-  // 对每个怪物施加磁力牵引效果
-  for (const monster of monstersInRange(tower, attackRange(tower))) {
-    // 计算方向向量（从怪物指向炮塔）
-    const dx = tower.position.x - monster.position.x;
-    const dy = tower.position.y - monster.position.y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    if (distance > 0 && monster.health > 0) {
-      pulled = true;
-      if (shotDamage(tower) > 0) damageMonster(monster, shotDamage(tower), false, tower.type);
-      // 吸引力强度：距离越近，吸引力越强
-      const pullStrength = 0.5 * gameData.effectiveDeltaTime;
-
-      // 向炮塔方向移动怪物
-      monster.position.x += (dx / distance) * pullStrength;
-      monster.position.y += (dy / distance) * pullStrength;
-
-      // 减速效果（机械士兵免疫减速）
-      if (monster.type !== 'mech') {
-        // 保存原始速度
-        if (!monster.originalSpeed) {
-          monster.originalSpeed = monster.speed;
-        }
-
-        // 计算减速因子
-        const slowFactor = tower.skillActive && tower.slowMultiplier ? tower.slowMultiplier : 0.7;
-
-        // 应用减速效果 - 支持叠加
-        if (!monster.isSlowed) {
-          monster.isSlowed = true;
-          monster.speed = monster.originalSpeed * slowFactor;
-        } else {
-          // 如果已经被减速，取更强的减速效果
-          const currentSlowFactor = monster.speed / monster.originalSpeed;
-          const newSlowFactor = Math.min(currentSlowFactor, slowFactor);
-          monster.speed = monster.originalSpeed * newSlowFactor;
-        }
-
-        // 设置减速持续时间 - 取最长的持续时间
-        monster.slowDuration = Math.max(monster.slowDuration || 0, 0.5);
-      }
+function pullAlongRoute(m, center, budget) {
+  if (m.isFlying || m.type === gameData.waveSettings.bossMonster || m.magnetCooldown > 0 ||
+      !Number.isInteger(m.pathIndex)) return;
+  const remaining=remainingDistance(m);
+  if (remaining > m.nextPullDistance) return;
+  const route = monsterRoute(m);
+  let best = Math.hypot(m.position.x-center.x, m.position.y-center.y);
+  // 只在身后有限路段上求投影，避免跨路线或把目标推向核心。
+  for (let i=m.pathIndex; i>=0 && budget>0; i--) {
+    const a=route[i], b=route[i+1];
+    if (!a || !b) break;
+    const dx=b.x-a.x, dy=b.y-a.y, length=Math.hypot(dx,dy);
+    if (!length) continue;
+    const end=i===m.pathIndex ? Math.min(length,m.progress) : length;
+    const projection=((center.x-a.x)*dx+(center.y-a.y)*dy)/length;
+    const progress=Math.max(0,end-budget,Math.min(end,projection));
+    const x=a.x+dx*progress/length, y=a.y+dy*progress/length;
+    const distance=Math.hypot(x-center.x,y-center.y);
+    if (distance < best-1e-6) {
+      best=distance;
+      m.pathIndex=i;
+      m.progress=progress;
+      m.position={x,y};
+      m.magnetCooldown=3;
+      m.nextPullDistance=remaining-.5; // 必须越过上次受力位置半格，不能永久困住慢速怪。
     }
-  }
-
-  if (pulled) {
-    recordShot(tower);
-    createMagneticFieldEffect(tower.position.x, tower.position.y, attackRange(tower));
+    budget-=end;
   }
 }
 
-// 创建磁力场视觉效果
-function createMagneticFieldEffect(x, y, range) {
-  const effect = {
-    type: 'magnetic-field',
-    x: x,
-    y: y,
-    range: range,
-    lifetime: 0.3,
-    maxLifetime: 0.3
-  };
-
-  gameData.effects.push(effect);
+function createMagneticEffect(tower) {
+  const range=attackRange(tower), damage=shotDamage(tower);
+  const targets=[];
+  for (const m of monstersInRange(tower,range)) {
+    if (m.health<=0) continue;
+    if (targets.length<6) targets.push({...m.position});
+    if (damage>0) damageMonster(m,damage,false,tower.type);
+    if (m.health<=0 || m.type==='mech') continue;
+    pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
+    m.originalSpeed ??= m.speed;
+    m.isSlowed=true;
+    m.speed=Math.min(m.speed,m.originalSpeed*(tower.skillActive ? .1 : .55));
+    m.slowDuration=Math.max(m.slowDuration || 0,1.6);
+  }
+  if (!targets.length) return;
+  recordShot(tower);
+  const {x,y}=tower.position;
+  let field=gameData.effects.find(e=>e.type==='magnetic-field' && e.x===x && e.y===y);
+  if (!field) {
+    field={type:'magnetic-field',x,y,maxLifetime:.48};
+    gameData.effects.push(field);
+  }
+  Object.assign(field,{targets,range,boost:tower.skillActive,lifetime:field.maxLifetime});
 }
 
 // 更新 projectile
@@ -9970,6 +10042,7 @@ function updateMonsters() {
 
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
+    if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
     const route = monsterRoute(monster);
 
     // 检查是否死亡
@@ -12457,37 +12530,34 @@ function renderEffects() {
         break;
 
       case 'magnetic-field': {
-        const fieldAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const centerX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const centerY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const radius = effect.range * gameData.cellSize;
-
-        // 最靠内的磁力线也在画布外时，跳过超大射程的整组圆弧。
-        if (radius * 0.3 > Math.hypot(gameCanvas.width, gameCanvas.height) + 2) break;
-
-        // 绘制磁力场圆圈
-        ctx.strokeStyle = `rgba(139, 92, 246, ${fieldAlpha * 0.5})`;
-        ctx.lineWidth = 2;
+        const t=1-effect.lifetime/effect.maxLifetime, cell=gameData.cellSize;
+        const radius=Math.min(effect.range,10)*cell*(1-.9*t);
+        ctx.save();
+        ctx.translate(gameData.gridOffset.x+(effect.x+.5)*cell,gameData.gridOffset.y+(effect.y+.5)*cell);
+        ctx.strokeStyle=effect.boost?'#ff77da':'#b094ff';
+        ctx.fillStyle='#ecfaff';
+        ctx.globalAlpha=.7*(1-t);
+        ctx.lineWidth=effect.boost?3:1.6;
         ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 绘制内部圆圈
-        ctx.strokeStyle = `rgba(139, 92, 246, ${fieldAlpha * 0.3})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 绘制磁力线
-        ctx.strokeStyle = `rgba(139, 92, 246, ${fieldAlpha * 0.2})`;
-        ctx.lineWidth = 1;
-        for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 4) {
-          ctx.beginPath();
-          ctx.moveTo(centerX + Math.cos(angle) * radius * 0.3, centerY + Math.sin(angle) * radius * 0.3);
-          ctx.lineTo(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
-          ctx.stroke();
+        for (let i=0;i<6;i++) {
+          const a=i*Math.PI/3+t*1.2;
+          ctx.moveTo(radius*Math.cos(a),radius*Math.sin(a));
+          ctx.arc(0,0,radius,a,a+.73);
         }
+        ctx.stroke();
+        for (const p of effect.targets || []) {
+          const x=(p.x-effect.x)*cell,y=(p.y-effect.y)*cell;
+          const cx=x*.5-y*.18,cy=y*.5+x*.18;
+          ctx.beginPath();
+          ctx.moveTo(x,y);
+          ctx.quadraticCurveTo(cx,cy,0,0);
+          ctx.stroke();
+          const u=1-t;
+          ctx.beginPath();
+          ctx.arc(x*u*u+2*t*u*cx,y*u*u+2*t*u*cy,2.6,0,Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
         break;
       }
 
@@ -13144,7 +13214,7 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'currentGameKills currentGameDamageTaken gameStats endlessMode waveSettings monstersSpawned totalMonstersInWave '+
   'killStreak killStreakReward killStreakTimer pendingWaveGold repairHistory repairUsed repairTime '+
   'towers monsters projectiles effects explosions pendingActions skillClock forceMultiplier forceUntil '+
-  'skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
+  'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
 function showResume(wave) {
@@ -13191,6 +13261,7 @@ function resumeSession() {
       for (const saved of state[key]) {
         const fresh = gameData[key].find(item=>item.id===saved.id);
         if (!fresh) continue;
+        if (key==='playerSkills' && (state.skillPoints==null || saved.id==='ultimate')) saved.cost=fresh.cost;
         if (fresh.description) saved.description=fresh.description;
         if (fresh.special) saved.special=fresh.special;
         if (saved.id==='electro') saved.name=fresh.name;
@@ -13199,6 +13270,8 @@ function resumeSession() {
     for (const tower of state.towers) {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
+    state.skillPoints ??= skillCapacity;
+    state.regenLevel ??= 0;
     state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];

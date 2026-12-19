@@ -59,6 +59,7 @@ function updateStep() {
   gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
 
   gameData.skillClock += 1000 * (gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime);
+  recoverPoints(gameData.effectiveDeltaTime);
   advanceEndlessSpawns(gameData.effectiveDeltaTime);
   gameData.lastSpatialUpdate += gameData.effectiveDeltaTime;
   if (gameData.lastSpatialUpdate >= gameData.spatialUpdateInterval) {
@@ -942,70 +943,59 @@ function createHowitzerProjectile(tower, target) {
 }
 
 // 创建磁力效果
-function createMagneticEffect(tower) {
-  let pulled = false;
-  // 对每个怪物施加磁力牵引效果
-  for (const monster of monstersInRange(tower, attackRange(tower))) {
-    // 计算方向向量（从怪物指向炮塔）
-    const dx = tower.position.x - monster.position.x;
-    const dy = tower.position.y - monster.position.y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    if (distance > 0 && monster.health > 0) {
-      pulled = true;
-      if (shotDamage(tower) > 0) damageMonster(monster, shotDamage(tower), false, tower.type);
-      // 吸引力强度：距离越近，吸引力越强
-      const pullStrength = 0.5 * gameData.effectiveDeltaTime;
-
-      // 向炮塔方向移动怪物
-      monster.position.x += (dx / distance) * pullStrength;
-      monster.position.y += (dy / distance) * pullStrength;
-
-      // 减速效果（机械士兵免疫减速）
-      if (monster.type !== 'mech') {
-        // 保存原始速度
-        if (!monster.originalSpeed) {
-          monster.originalSpeed = monster.speed;
-        }
-
-        // 计算减速因子
-        const slowFactor = tower.skillActive && tower.slowMultiplier ? tower.slowMultiplier : 0.7;
-
-        // 应用减速效果 - 支持叠加
-        if (!monster.isSlowed) {
-          monster.isSlowed = true;
-          monster.speed = monster.originalSpeed * slowFactor;
-        } else {
-          // 如果已经被减速，取更强的减速效果
-          const currentSlowFactor = monster.speed / monster.originalSpeed;
-          const newSlowFactor = Math.min(currentSlowFactor, slowFactor);
-          monster.speed = monster.originalSpeed * newSlowFactor;
-        }
-
-        // 设置减速持续时间 - 取最长的持续时间
-        monster.slowDuration = Math.max(monster.slowDuration || 0, 0.5);
-      }
+function pullAlongRoute(m, center, budget) {
+  if (m.isFlying || m.type === gameData.waveSettings.bossMonster || m.magnetCooldown > 0 ||
+      !Number.isInteger(m.pathIndex)) return;
+  const remaining=remainingDistance(m);
+  if (remaining > m.nextPullDistance) return;
+  const route = monsterRoute(m);
+  let best = Math.hypot(m.position.x-center.x, m.position.y-center.y);
+  // 只在身后有限路段上求投影，避免跨路线或把目标推向核心。
+  for (let i=m.pathIndex; i>=0 && budget>0; i--) {
+    const a=route[i], b=route[i+1];
+    if (!a || !b) break;
+    const dx=b.x-a.x, dy=b.y-a.y, length=Math.hypot(dx,dy);
+    if (!length) continue;
+    const end=i===m.pathIndex ? Math.min(length,m.progress) : length;
+    const projection=((center.x-a.x)*dx+(center.y-a.y)*dy)/length;
+    const progress=Math.max(0,end-budget,Math.min(end,projection));
+    const x=a.x+dx*progress/length, y=a.y+dy*progress/length;
+    const distance=Math.hypot(x-center.x,y-center.y);
+    if (distance < best-1e-6) {
+      best=distance;
+      m.pathIndex=i;
+      m.progress=progress;
+      m.position={x,y};
+      m.magnetCooldown=3;
+      m.nextPullDistance=remaining-.5; // 必须越过上次受力位置半格，不能永久困住慢速怪。
     }
-  }
-
-  if (pulled) {
-    recordShot(tower);
-    createMagneticFieldEffect(tower.position.x, tower.position.y, attackRange(tower));
+    budget-=end;
   }
 }
 
-// 创建磁力场视觉效果
-function createMagneticFieldEffect(x, y, range) {
-  const effect = {
-    type: 'magnetic-field',
-    x: x,
-    y: y,
-    range: range,
-    lifetime: 0.3,
-    maxLifetime: 0.3
-  };
-
-  gameData.effects.push(effect);
+function createMagneticEffect(tower) {
+  const range=attackRange(tower), damage=shotDamage(tower);
+  const targets=[];
+  for (const m of monstersInRange(tower,range)) {
+    if (m.health<=0) continue;
+    if (targets.length<6) targets.push({...m.position});
+    if (damage>0) damageMonster(m,damage,false,tower.type);
+    if (m.health<=0 || m.type==='mech') continue;
+    pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
+    m.originalSpeed ??= m.speed;
+    m.isSlowed=true;
+    m.speed=Math.min(m.speed,m.originalSpeed*(tower.skillActive ? .1 : .55));
+    m.slowDuration=Math.max(m.slowDuration || 0,1.6);
+  }
+  if (!targets.length) return;
+  recordShot(tower);
+  const {x,y}=tower.position;
+  let field=gameData.effects.find(e=>e.type==='magnetic-field' && e.x===x && e.y===y);
+  if (!field) {
+    field={type:'magnetic-field',x,y,maxLifetime:.48};
+    gameData.effects.push(field);
+  }
+  Object.assign(field,{targets,range,boost:tower.skillActive,lifetime:field.maxLifetime});
 }
 
 // 更新 projectile
@@ -1510,6 +1500,7 @@ function updateMonsters() {
 
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
+    if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
     const route = monsterRoute(monster);
 
     // 检查是否死亡

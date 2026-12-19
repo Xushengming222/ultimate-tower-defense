@@ -1271,37 +1271,34 @@ function renderEffects() {
         break;
 
       case 'magnetic-field': {
-        const fieldAlpha = 1 - (effect.lifetime / effect.maxLifetime);
-        const centerX = gameData.gridOffset.x + effect.x * gameData.cellSize + gameData.cellSize / 2;
-        const centerY = gameData.gridOffset.y + effect.y * gameData.cellSize + gameData.cellSize / 2;
-        const radius = effect.range * gameData.cellSize;
-
-        // 最靠内的磁力线也在画布外时，跳过超大射程的整组圆弧。
-        if (radius * 0.3 > Math.hypot(gameCanvas.width, gameCanvas.height) + 2) break;
-
-        // 绘制磁力场圆圈
-        ctx.strokeStyle = `rgba(139, 92, 246, ${fieldAlpha * 0.5})`;
-        ctx.lineWidth = 2;
+        const t=1-effect.lifetime/effect.maxLifetime, cell=gameData.cellSize;
+        const radius=Math.min(effect.range,10)*cell*(1-.9*t);
+        ctx.save();
+        ctx.translate(gameData.gridOffset.x+(effect.x+.5)*cell,gameData.gridOffset.y+(effect.y+.5)*cell);
+        ctx.strokeStyle=effect.boost?'#ff77da':'#b094ff';
+        ctx.fillStyle='#ecfaff';
+        ctx.globalAlpha=.7*(1-t);
+        ctx.lineWidth=effect.boost?3:1.6;
         ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 绘制内部圆圈
-        ctx.strokeStyle = `rgba(139, 92, 246, ${fieldAlpha * 0.3})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 绘制磁力线
-        ctx.strokeStyle = `rgba(139, 92, 246, ${fieldAlpha * 0.2})`;
-        ctx.lineWidth = 1;
-        for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 4) {
-          ctx.beginPath();
-          ctx.moveTo(centerX + Math.cos(angle) * radius * 0.3, centerY + Math.sin(angle) * radius * 0.3);
-          ctx.lineTo(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
-          ctx.stroke();
+        for (let i=0;i<6;i++) {
+          const a=i*Math.PI/3+t*1.2;
+          ctx.moveTo(radius*Math.cos(a),radius*Math.sin(a));
+          ctx.arc(0,0,radius,a,a+.73);
         }
+        ctx.stroke();
+        for (const p of effect.targets || []) {
+          const x=(p.x-effect.x)*cell,y=(p.y-effect.y)*cell;
+          const cx=x*.5-y*.18,cy=y*.5+x*.18;
+          ctx.beginPath();
+          ctx.moveTo(x,y);
+          ctx.quadraticCurveTo(cx,cy,0,0);
+          ctx.stroke();
+          const u=1-t;
+          ctx.beginPath();
+          ctx.arc(x*u*u+2*t*u*cx,y*u*u+2*t*u*cy,2.6,0,Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
         break;
       }
 

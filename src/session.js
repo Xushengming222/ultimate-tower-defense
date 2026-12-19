@@ -101,7 +101,7 @@ const savedFields = ('selectedMap difficulty currentWave waveStartTime money cor
   'currentGameKills currentGameDamageTaken gameStats endlessMode waveSettings monstersSpawned totalMonstersInWave '+
   'killStreak killStreakReward killStreakTimer pendingWaveGold repairHistory repairUsed repairTime '+
   'towers monsters projectiles effects explosions pendingActions skillClock forceMultiplier forceUntil '+
-  'skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
+  'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
 function showResume(wave) {
@@ -148,6 +148,7 @@ function resumeSession() {
       for (const saved of state[key]) {
         const fresh = gameData[key].find(item=>item.id===saved.id);
         if (!fresh) continue;
+        if (key==='playerSkills' && (state.skillPoints==null || saved.id==='ultimate')) saved.cost=fresh.cost;
         if (fresh.description) saved.description=fresh.description;
         if (fresh.special) saved.special=fresh.special;
         if (saved.id==='electro') saved.name=fresh.name;
@@ -156,6 +157,8 @@ function resumeSession() {
     for (const tower of state.towers) {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
+    state.skillPoints ??= skillCapacity;
+    state.regenLevel ??= 0;
     state.coreShield = Math.min(CORE_SHIELD_CAP,state.coreShield || 0);
     resetWaveQueues();
     for (const key of savedFields) gameData[key] = state[key];

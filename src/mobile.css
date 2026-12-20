@@ -482,6 +482,9 @@ canvas {
 #game-screen .mobile-panel-btn i {font-size:17px!important;color:#95bcf6}
 #game-screen .mobile-panel-btn[aria-expanded=true] {background:#1c4355!important;color:#91f2dd!important}
 #game-screen .mobile-panel-btn[aria-expanded=true] i {color:inherit}
+#game-screen .mobile-intel-btn {color:#b9d7ed!important}
+#game-screen .mobile-intel-btn[aria-expanded=true] {background:#3b3545!important;color:#ffd49c!important}
+#game-screen .mobile-intel-btn[aria-expanded=true] i {color:inherit}
 #game-screen .mobile-panel {
   height:min(72dvh,calc(100% - var(--dock) - 56px))!important;bottom:var(--dock)!important;
   background:#0b192c!important;border-radius:20px 20px 0 0;box-shadow:0 -10px 34px #040b1973;

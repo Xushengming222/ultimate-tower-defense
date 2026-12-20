@@ -3649,6 +3649,9 @@ canvas {
 #game-screen .mobile-panel-btn i {font-size:17px!important;color:#95bcf6}
 #game-screen .mobile-panel-btn[aria-expanded=true] {background:#1c4355!important;color:#91f2dd!important}
 #game-screen .mobile-panel-btn[aria-expanded=true] i {color:inherit}
+#game-screen .mobile-intel-btn {color:#b9d7ed!important}
+#game-screen .mobile-intel-btn[aria-expanded=true] {background:#3b3545!important;color:#ffd49c!important}
+#game-screen .mobile-intel-btn[aria-expanded=true] i {color:inherit}
 #game-screen .mobile-panel {
   height:min(72dvh,calc(100% - var(--dock) - 56px))!important;bottom:var(--dock)!important;
   background:#0b192c!important;border-radius:20px 20px 0 0;box-shadow:0 -10px 34px #040b1973;
@@ -4079,6 +4082,10 @@ const gameControls = isMobileVersion ? String.raw`
         <button class="mobile-panel-btn" id="mobile-player-skill-btn" style="flex: 1; height: 100%; background: transparent; border: none; color: white; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: auto; cursor: pointer;">
           <i class="fa fa-magic" style="font-size: 20px;"></i>
           <span>玩家技能</span>
+        </button>
+        <button class="mobile-panel-btn mobile-intel-btn" id="mobile-intel-btn" aria-label="打开战场情报" style="flex: 1; height: 100%; background: transparent; border: none; color: white; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: auto; cursor: pointer;">
+          <i class="fa fa-crosshairs" style="font-size: 20px;"></i>
+          <span>战场情报</span>
         </button>
       </div>
 
@@ -5677,6 +5684,12 @@ function bindMobilePanels() {
   new ResizeObserver(resizeCanvas).observe(gameCanvas.parentElement);
   for(const btn of document.querySelectorAll('.mobile-panel-btn')){
     const id=btn.id.replace('-btn','-panel');
+    if(btn.id==='mobile-intel-btn'){
+      btn.setAttribute('aria-controls','battle-intel');
+      btn.setAttribute('aria-expanded','false');
+      btn.onclick=()=>{openBattleIntel();btn.setAttribute('aria-expanded',String(document.getElementById('battle-intel').open));soundManager.playSound('buttonClickSound')};
+      continue;
+    }
     btn.setAttribute('aria-controls',id);
     btn.setAttribute('aria-expanded','false');
     btn.onclick=()=>{toggleMobilePanel(id);soundManager.playSound('buttonClickSound')};

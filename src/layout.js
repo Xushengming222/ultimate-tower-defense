@@ -39,6 +39,10 @@ const gameControls = isMobileVersion ? String.raw`
           <i class="fa fa-magic" style="font-size: 20px;"></i>
           <span>玩家技能</span>
         </button>
+        <button class="mobile-panel-btn mobile-intel-btn" id="mobile-intel-btn" aria-label="打开战场情报" style="flex: 1; height: 100%; background: transparent; border: none; color: white; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: auto; cursor: pointer;">
+          <i class="fa fa-crosshairs" style="font-size: 20px;"></i>
+          <span>战场情报</span>
+        </button>
       </div>
 
       <!-- 建筑选择弹窗 -->

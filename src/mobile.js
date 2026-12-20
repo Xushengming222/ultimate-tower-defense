@@ -65,6 +65,12 @@ function bindMobilePanels() {
   new ResizeObserver(resizeCanvas).observe(gameCanvas.parentElement);
   for(const btn of document.querySelectorAll('.mobile-panel-btn')){
     const id=btn.id.replace('-btn','-panel');
+    if(btn.id==='mobile-intel-btn'){
+      btn.setAttribute('aria-controls','battle-intel');
+      btn.setAttribute('aria-expanded','false');
+      btn.onclick=()=>{openBattleIntel();btn.setAttribute('aria-expanded',String(document.getElementById('battle-intel').open));soundManager.playSound('buttonClickSound')};
+      continue;
+    }
     btn.setAttribute('aria-controls',id);
     btn.setAttribute('aria-expanded','false');
     btn.onclick=()=>{toggleMobilePanel(id);soundManager.playSound('buttonClickSound')};

@@ -93,6 +93,11 @@ const assert=require('node:assert/strict');
    await press('#wave-status');
    assert.ok(await page.evaluate(()=>gameData.isPaused));
    assert.match(await page.innerText('#battle-intel'),/待入场 2/);
+   if(phone){
+    await page.evaluate(()=>document.getElementById('battle-intel').open=false);
+    await press('#mobile-intel-btn');
+    assert.ok(await page.evaluate(()=>document.getElementById('battle-intel').open),'mobile intel shortcut');
+   }
    assert.ok(await page.isVisible('.intel-warning'));
    if(process.env.PREVIEW)await page.screenshot({path:'../.build-tools/intel-'+file+'.png'});
    await page.evaluate(()=>{

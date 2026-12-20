@@ -125,7 +125,8 @@ const gameData = {
   displaySettings: {
     showDamageNumbers: true,
     showFloatingText: true,
-    particleQuality: 'high' // 'high', 'medium', 'low'
+    particleQuality: 'high', // 'high', 'medium', 'low'
+    monsterEffectTheme: 'shards' // shards, soul, tech, spores, classic
   },
 
   // 性能优化缓存

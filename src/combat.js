@@ -62,7 +62,7 @@ function trimCombatVisuals() {
       } else if(type==='ghost'||type==='teleport') {
         if(++signals>(busy?36:96))continue;
       } else if(type==='hit'||type.endsWith('_hit')||type==='burn'||type==='smoke'||
-                type==='crit_shockwave'||type==='death_flash'||type==='death_explosion'||type==='freeze'||type==='stun') {
+                type==='crit_shockwave'||type==='death_flash'||type==='death_explosion'||type==='monster_death'||type==='freeze'||type==='stun') {
         if(++hits>hitLimit)continue;
       }
       fx[--write]=e;
@@ -2312,6 +2312,7 @@ function updateEffects() {
       case 'shockwave_hit':
       case 'sky_hit':
       case 'death_explosion':
+      case 'monster_death':
       case 'burn':
       case 'crit_shockwave':
       case 'boss_shockwave':

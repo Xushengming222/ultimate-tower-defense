@@ -1095,7 +1095,7 @@ function renderEffects() {
     const effect = gameData.effects[i];
     if ((effect.type === 'hit' || effect.type.endsWith('_hit') ||
          effect.type === 'crit_shockwave' || effect.type === 'death_flash' ||
-         effect.type === 'death_explosion' || effect.type === 'burn') && --hitBudget < 0) continue;
+         effect.type === 'death_explosion' || effect.type === 'monster_death' || effect.type === 'burn') && --hitBudget < 0) continue;
     const alpha = 1 - effect.time; // 1秒内从1到0
 
     switch (effect.type) {
@@ -1496,6 +1496,61 @@ function renderEffects() {
         break;
       }
 
+      case 'monster_death': {
+        const p=Math.min(1,effect.time/effect.maxTime), fade=1-p;
+        const size=effect.size, spin=effect.seed+p*(effect.boss?1.4:.8);
+        const theme=effect.theme||'shards';
+        const rgb=effect.color, accent=effect.accent||rgb;
+        ctx.save();
+        ctx.translate(effect.x,effect.y);
+        ctx.globalAlpha=fade;
+        ctx.lineCap='round';ctx.lineJoin='round';
+        if(theme==='classic'){
+          drawDefeatBurst({...effect,maxSize:size*1.5,color:rgb},p);
+          ctx.strokeStyle=`rgba(${rgb},${fade*.8})`;ctx.lineWidth=Math.max(1,size*.045);
+          ctx.beginPath();ctx.arc(0,0,size*(.2+p*.9),0,Math.PI*2);ctx.stroke();
+        } else if(theme==='soul'){
+          ctx.strokeStyle=`rgba(${accent},${fade*.82})`;ctx.lineWidth=Math.max(1,size*.055);
+          for(let i=0;i<(effect.boss?5:3);i++){
+            const x=(i-1)*size*.16;
+            ctx.beginPath();ctx.moveTo(x,size*.2);
+            ctx.bezierCurveTo(x-size*.18,-size*(.1+p*.25),x+size*.22,-size*(.35+p*.38),x+Math.sin(spin+i)*size*.12,-size*(.45+p*.7));
+            ctx.stroke();
+          }
+          ctx.fillStyle=`rgba(${rgb},${fade*.28})`;ctx.beginPath();ctx.arc(0,-size*(.2+p*.45),size*(.18+.08*fade),0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle=`rgba(255,255,255,${fade*.55})`;ctx.lineWidth=Math.max(1,size*.025);ctx.beginPath();ctx.arc(0,0,size*(.26+p*.45),0,Math.PI*2);ctx.stroke();
+        } else if(theme==='tech'){
+          ctx.rotate(spin);
+          const box=size*(.22+p*.72), arm=size*(.16+.1*fade);
+          ctx.strokeStyle=`rgba(${accent},${fade*.9})`;ctx.lineWidth=Math.max(1,size*.04);
+          for(const sign of [-1,1]){
+            ctx.beginPath();ctx.moveTo(sign*box,-box);ctx.lineTo(sign*(box-arm),-box);ctx.lineTo(sign*(box-arm),-box+arm);
+            ctx.moveTo(sign*box,box);ctx.lineTo(sign*(box-arm),box);ctx.lineTo(sign*(box-arm),box-arm);
+            ctx.stroke();
+          }
+          ctx.fillStyle=`rgba(${rgb},${fade*.5})`;ctx.fillRect(-size*.11,-size*.11,size*.22,size*.22);
+          ctx.strokeStyle=`rgba(255,255,255,${fade*.5})`;ctx.beginPath();ctx.moveTo(-box,0);ctx.lineTo(box,0);ctx.stroke();
+        } else {
+          const petals=effect.boss?8:effect.elite?6:4;
+          ctx.globalCompositeOperation='lighter';
+          ctx.strokeStyle=`rgba(${accent},${fade*.9})`;ctx.lineWidth=Math.max(1,size*.04);
+          ctx.beginPath();ctx.arc(0,0,size*(.24+p*.8),0,Math.PI*2);ctx.stroke();
+          for(let i=0;i<petals;i++){
+            const a=spin+i*Math.PI*2/petals, r=size*(.15+p*.62), px=Math.cos(a)*r,py=Math.sin(a)*r;
+            ctx.save();ctx.translate(px,py);ctx.rotate(a);
+            ctx.fillStyle=`rgba(${accent},${fade*.7})`;ctx.beginPath();ctx.ellipse(0,0,size*(.14+.05*fade),size*(.27+.08*fade),0,0,Math.PI*2);ctx.fill();
+            ctx.restore();
+          }
+          ctx.fillStyle=`rgba(255,255,255,${fade*.7})`;ctx.beginPath();ctx.arc(0,0,size*.08,0,Math.PI*2);ctx.fill();
+        }
+        if(effect.boss && theme!=='classic'){
+          ctx.strokeStyle=`rgba(255,215,120,${fade*.62})`;ctx.lineWidth=Math.max(1,size*.028);
+          ctx.beginPath();ctx.arc(0,0,size*(.65+p*.7),0,Math.PI*2);ctx.stroke();
+        }
+        ctx.restore();
+        break;
+      }
+
       case 'boss_shockwave': {
         const shockwaveProgress = effect.time / effect.maxTime;
         const shockwaveAlpha = 1 - shockwaveProgress;
@@ -1801,160 +1856,34 @@ function particleLimit() {
 }
 
 function showMonsterDefeat(monster) {
-  if(monster.type!==gameData.waveSettings.bossMonster && gameData.effects.length>=240 &&
-     gameData.particles.length>=particleLimit())return;
+  // 死亡特效是装饰反馈，始终受独立上限约束，避免万怪同帧击杀时堆满效果队列。
+  // Boss 保留反馈，普通怪在拥挤或高倍速时使用更小的预算。
+  const effectLimit = gameData.gameSpeed >= 8 || gameData.monsters.length >= 400 ? 120 : 240;
+  if(monster.type!==gameData.waveSettings.bossMonster && gameData.effects.length>=effectLimit)return;
   const cell = gameData.effectiveCellSize || gameData.cellSize;
   const x = gameData.gridOffset.x + (monster.position.x + 0.5) * cell;
   const y = gameData.gridOffset.y + (monster.position.y + 0.5) * cell;
   const boss = monster.type === gameData.waveSettings.bossMonster;
   const color = boss || monster.isElite ? '255, 215, 0' : getMonsterColorRGB(monster.type);
-  createKillParticles(x, y, color, monster.isElite ? 20 : 10, boss);
+  createMonsterDeathEffect(x,y,color,monster,boss);
 }
 
-// 创建击杀粒子效果
-function createKillParticles(x, y, color, count = 10, isBoss = false) {
-  let particleCount;
-  switch (gameData.displaySettings.particleQuality) {
-    case 'high':
-      particleCount = count * 3;
-      break;
-    case 'medium':
-      particleCount = count * 2;
-      break;
-    case 'low':
-      particleCount = Math.ceil(count * 1);
-      break;
-    default:
-      particleCount = count * 3;
-  }
-
-  const remaining = Math.max(0, particleLimit() - gameData.particles.length);
-  if (isBoss) {
-    // BOSS死亡效果 - 更华丽
-    const bossExplosionCount = 5;
-    for (let e = 0; e < bossExplosionCount; e++) {
-      const delay = e * 0.1;
-      setTimeout(() => {
-        gameData.effects.push({
-          type: 'death_explosion',
-          x: x + (Math.random() - 0.5) * 60,
-          y: y + (Math.random() - 0.5) * 60,
-          size: 0,
-          elite: true,
-          maxSize: 120 + Math.random() * 40,
-          color: color,
-          time: 0,
-          maxTime: 0.8
-        });
-      }, delay * 1000);
-    }
-
-    // 添加多次闪光效果
-    for (let f = 0; f < 3; f++) {
-      setTimeout(() => {
-        gameData.effects.push({
-          type: 'death_flash',
-          x: x,
-          y: y,
-          size: 70 + f * 18,
-          time: 0,
-          maxTime: 0.3
-        });
-      }, f * 150);
-    }
-
-    // 添加环形冲击波
-    for (let r = 0; r < 4; r++) {
-      setTimeout(() => {
-        gameData.effects.push({
-          type: 'boss_shockwave',
-          x: x,
-          y: y,
-          size: 0,
-          maxSize: 200 + r * 50,
-          color: r % 2 === 0 ? '255, 215, 0' : '255, 100, 0',
-          time: 0,
-          maxTime: 1.0
-        });
-      }, r * 200);
-    }
-
-    // 更多粒子
-    const bossParticleCount = Math.min(particleCount * 4, remaining);
-    for (let i = 0; i < bossParticleCount; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 2 + Math.random() * 5;
-      const size = 5 + Math.random() * 8;
-      gameData.particles.push({
-        x: x,
-        y: y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: size,
-        color: Math.random() > 0.5 ? '255, 215, 0' : '255, 100, 0',
-        life: 1.5,
-        maxLife: 1.5,
-        decay: 0.01 + Math.random() * 0.01
-      });
-    }
-
-    // 添加金色星星粒子
-    const starCount = Math.min(30, remaining - bossParticleCount);
-    for (let i = 0; i < starCount; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 3 + Math.random() * 4;
-      gameData.particles.push({
-        x: x,
-        y: y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: 3 + Math.random() * 4,
-        color: '255, 215, 0',
-        life: 2,
-        maxLife: 2,
-        decay: 0.008 + Math.random() * 0.005
-      });
-    }
-  } else {
-    // 普通怪物死亡效果
-    gameData.effects.push({
-      type: 'death_explosion',
-      x: x,
-      y: y,
-      size: 0,
-      maxSize: count >= 20 ? 64 : 42,
-      elite: count >= 20,
-      color: color,
-      time: 0,
-      maxTime: 0.5
-    });
-
-    gameData.effects.push({
-      type: 'death_flash',
-      x: x,
-      y: y,
-      size: count >= 20 ? 32 : 20,
-      time: 0,
-      maxTime: 0.2
-    });
-
-    particleCount = Math.min(particleCount, remaining);
-    for (let i = 0; i < particleCount; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1 + Math.random() * 3;
-      gameData.particles.push({
-        x: x,
-        y: y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: 1 + Math.random() * 2,
-        color: color,
-        life: 1,
-        maxLife: 1,
-        decay: 0.015 + Math.random() * 0.015
-      });
-    }
-  }
+// 每个死亡事件只保存一个绘制对象。主题内部绘制几何图形，避免万怪场景生成成百上千个粒子。
+function createMonsterDeathEffect(x,y,color,monster,isBoss=false) {
+  const quality=gameData.displaySettings.particleQuality;
+  const crowded=gameData.gameSpeed>=8 || gameData.monsters.length>=400;
+  const scale=(isBoss?1.45:monster.isElite?1.08:.82)*(gameData.cellSize||40);
+  gameData.effects.push({
+    type:'monster_death',x,y,color,
+    accent:isBoss||monster.isElite?'255,215,120':(
+      gameData.displaySettings.monsterEffectTheme==='soul'?'180,140,255':
+      gameData.displaySettings.monsterEffectTheme==='tech'?'90,220,255':
+      gameData.displaySettings.monsterEffectTheme==='spores'?'120,255,180':color),
+    theme:gameData.displaySettings.monsterEffectTheme||'shards',
+    variant:monster.type,boss:isBoss,elite:!!monster.isElite,
+    size:scale,seed:Math.random()*Math.PI*2,time:0,
+    maxTime:(quality==='low'||crowded) ? .28 : (isBoss ? .9 : .58)
+  });
 }
 
 // 绘制选中的格子

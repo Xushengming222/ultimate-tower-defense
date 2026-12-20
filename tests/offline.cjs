@@ -40,7 +40,7 @@ const assert = require('node:assert/strict');
           document.querySelector('.funds-detail').textContent,
           gameData.money, tower.level, getComputedStyle(button).userSelect,
           getComputedStyle(document.querySelector('input')).userSelect,
-          firing.has(tower), gameData.effects.some(e => e.type === 'death_explosion')
+          firing.has(tower), gameData.effects.some(e => e.type === 'monster_death')
         ];
       });
       assert.deepEqual(result, [1, '还差 199 金币', 389, 8, 'none', 'text', true, true]);

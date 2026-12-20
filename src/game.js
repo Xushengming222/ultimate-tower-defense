@@ -322,6 +322,13 @@ function initEventListeners() {
   const settingDamageNumbers = document.getElementById('setting-damage-numbers');
   const settingFloatingText = document.getElementById('setting-floating-text');
   const particleQualityRadios = document.querySelectorAll('input[name="particle-quality"]');
+  const monsterEffectRadios = document.querySelectorAll('input[name="monster-effect-theme"]');
+  try {
+    const saved = JSON.parse(localStorage.getItem('td.displaySettings') || '{}');
+    for (const key of ['showDamageNumbers','showFloatingText','particleQuality','monsterEffectTheme']) {
+      if (saved[key] !== undefined) gameData.displaySettings[key] = saved[key];
+    }
+  } catch {}
 
   if (settingDamageNumbers) {
     settingDamageNumbers.checked = gameData.displaySettings.showDamageNumbers;
@@ -332,20 +339,33 @@ function initEventListeners() {
   particleQualityRadios.forEach(radio => {
     radio.checked = (radio.value === gameData.displaySettings.particleQuality);
   });
+  monsterEffectRadios.forEach(radio => {
+    radio.checked = (radio.value === gameData.displaySettings.monsterEffectTheme);
+  });
+  const saveDisplaySettings = () => {
+    try { localStorage.setItem('td.displaySettings', JSON.stringify(gameData.displaySettings)); } catch {}
+  };
 
   document.getElementById('setting-damage-numbers').addEventListener('change', (e) => {
     gameData.displaySettings.showDamageNumbers = e.target.checked;
+    saveDisplaySettings();
   });
 
   document.getElementById('setting-floating-text').addEventListener('change', (e) => {
     gameData.displaySettings.showFloatingText = e.target.checked;
+    saveDisplaySettings();
   });
 
   document.querySelectorAll('input[name="particle-quality"]').forEach(radio => {
     radio.addEventListener('change', (e) => {
       gameData.displaySettings.particleQuality = e.target.value;
+      saveDisplaySettings();
     });
   });
+  monsterEffectRadios.forEach(radio => radio.addEventListener('change', e => {
+    gameData.displaySettings.monsterEffectTheme = e.target.value;
+    saveDisplaySettings();
+  }));
 
   renderSkinSelection();
 
@@ -4673,4 +4693,28 @@ function createCritEffect(gridX, gridY) {
       color: '255, 165, 0'
     });
   }, 100);
+}
+
+// 兼容旧版战斗测试与外部扩展的轻量击杀粒子入口。
+// 怪物死亡主流程使用主题化的 monster_death 绘制对象，这里只保留少量通用火花，
+// 并沿用全局粒子上限，避免批量调用造成数组无限增长。
+function createKillParticles(x, y, color = '255, 140, 60', count = 6) {
+  const limit = particleLimit();
+  const room = Math.max(0, limit - gameData.particles.length);
+  const amount = Math.min(Math.max(1, count | 0), room, gameData.gameSpeed >= 8 ? 2 : 4);
+  for (let i = 0; i < amount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 0.8 + Math.random() * 1.8;
+    gameData.particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 2 + Math.random() * 2,
+      color,
+      life: 0.45,
+      maxLife: 0.45,
+      decay: 0.045,
+      type: 'spark'
+    });
+  }
 }

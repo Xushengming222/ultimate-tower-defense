@@ -515,6 +515,14 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             </label>
           </div>
         </div>
+        <div class="settings-section">
+          <h3 class="settings-section-title">怪物死亡特效</h3>
+          <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="shards" checked> 能量碎片 <small>晶体碎裂与环形余波</small></label></div>
+          <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="soul"> 灵魂流光 <small>灵体上升与柔和光带</small></label></div>
+          <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="tech"> 机械解构 <small>扫描框与模块脱离</small></label></div>
+          <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="spores"> 荧光孢子 <small>粒点扩散与花瓣脉冲</small></label></div>
+          <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="classic"> 经典爆裂 <small>保留旧版爆发效果</small></label></div>
+        </div>
       </div>
       <div class="back-button" id="back-from-settings">返回</div>
     </div>

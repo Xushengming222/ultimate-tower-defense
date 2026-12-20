@@ -1677,7 +1677,7 @@ function startGame(difficulty) {
   startWave();
   if(frontier.practice){
     if(!gameData.isPaused)pauseBtn.click();
-    sessionNotice(trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
+    sessionNotice(frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
   }
   saveSession();
 }
@@ -2761,7 +2761,7 @@ function startWaveEarly() {
 
 function startWave() {
   if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
-  if(frontier.practice?.gauntlet && gameData.currentWave >= (frontier.practice.waves||12))return;
+  if(frontier.practice?.gauntlet&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
   if (offerContracts()) return;
   const early = gameData.isWaveActive;
@@ -2809,6 +2809,7 @@ function startWave() {
   frontier.spawn(generateMonsters);
   updateWaveStatus();
   if(trials.active()&&gameData.isPaused)trials.pause();
+  if(frontier.practice?.gauntlet&&gameData.isPaused)document.getElementById('relic-list').open=false;
 }
 
 // 赠塔优先补齐缺少的塔型，同等条件下固定按图鉴顺序。每放一座就重新评估空位。
@@ -2999,26 +3000,7 @@ function triggerEndlessEvent() {
         const totalGold = Math.min(900, 300 + waveSinceEndless * 6);
         earnGold(totalGold);
 
-        for (let i = 0; i < goldCount; i++) {
-          setTimeout(() => {
-            const x = Math.random() * gameData.gridSize.width;
-            const y = -20;
-            const targetY = Math.random() * gameData.gridSize.height;
-
-            const goldParticle = {
-              x: x,
-              y: y,
-              targetY: targetY,
-              speed: 2 + Math.random() * 2,
-              rotation: Math.random() * Math.PI * 2,
-              rotationSpeed: (Math.random() - 0.5) * 0.2,
-              size: 15 + Math.random() * 10,
-              type: 'gold_rain',
-              life: 2
-            };
-            gameData.particles.push(goldParticle);
-          }, i * 100);
-        }
+        eventRain('gold_rain',goldCount,.1);
 
         showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: +${totalGold}金币！`, event.color, 4);
         updateMoneyDisplay();
@@ -3067,25 +3049,7 @@ function triggerEndlessEvent() {
         const healAmount = Math.min(30, 100 - gameData.coreHealth);
         gameData.coreHealth = Math.min(100, gameData.coreHealth + healAmount);
 
-        for (let i = 0; i < 20; i++) {
-          setTimeout(() => {
-            const x = Math.random() * gameData.gridSize.width;
-            const y = -20;
-            const targetY = Math.random() * gameData.gridSize.height;
-
-            const healParticle = {
-              x: x,
-              y: y,
-              targetY: targetY,
-              speed: 1.5 + Math.random() * 1.5,
-              size: 8 + Math.random() * 6,
-              type: 'heal_rain',
-              life: 2,
-              color: '#22C55E'
-            };
-            gameData.particles.push(healParticle);
-          }, i * 150);
-        }
+        eventRain('heal_rain',20,.15);
 
         showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `${event.name}: +${healAmount}血量！`, event.color, 3);
         updateGameInfo();
@@ -3119,23 +3083,12 @@ const eliteAffixes = [
 ];
 function generateMonsters(random=Math.random) {
   const sim=frontier.practice;
-  // 首领远征每波固定生成一名首领，再用普通波队列补充护卫。
-  // 复用普通波生成逻辑可以保留多路线、精英和性能限制，且不会把远征状态写入正式战局。
-  if(sim?.gauntlet){
-    generateBoss();
-    const count=5+Math.min(24,Math.floor(gameData.currentWave*1.7));
-    sim.gauntlet=false;
-    sim.count=count;
-    generateMonsters(random);
-    delete sim.count;
-    sim.gauntlet=true;
-    return;
-  }
   const isBossWave = gameData.currentWave === gameData.waveSettings.bossWave ||
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  const scripted=trials.current();
+  const scripted=frontier.escort()||trials.current();
+  if(sim?.gauntlet)generateBoss();
   if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
     return;
@@ -3389,7 +3342,7 @@ function generateMonsters(random=Math.random) {
   if (monsterQueues.length) {
     const batch = {groups:monsterQueues, tick:0, time:0};
     if (spawnBatch(batch)) {
-      if (gameData.endlessMode.active) endlessQueues.add(batch);
+      if (gameData.endlessMode.active||sim?.gauntlet) endlessQueues.add(batch);
       else scheduleBatch(batch);
     }
   }
@@ -3923,8 +3876,7 @@ function handleCanvasMouseMove(event) {
   for (const monster of gameData.monsters) {
     const dx = monster.position.x - mouseX;
     const dy = monster.position.y - mouseY;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-    if (distance < 0.6) {
+    if (dx*dx+dy*dy < .36) {
       hoveredMonster = monster;
       break;
     }
@@ -4430,28 +4382,32 @@ function sellTower() {
 }
 
 // 更新游戏信息
+function hudText(node,value){
+  if(node.textContent!==value)node.textContent=value;
+}
 function updateGameInfo() {
   if(batchingFrame){infoDirty=true;return}
   if(gameData.isPaused&&trials.active())trials.brief();
-  difficultyDisplay.textContent = `${getDifficultyName(gameData.difficulty)}`;
+  hudText(difficultyDisplay,getDifficultyName(gameData.difficulty));
 
   // 无尽模式显示 ∞
   const waveDisplayText = gameData.waveSettings.endlessMode
     ? `${gameData.currentWave} (∞)`
-    : `${gameData.currentWave}/${CAMPAIGN_WAVES}`;
-  waveDisplay.textContent = trials.active()?trials.number()+'/'+trials.active().waves.length:waveDisplayText;
+    : gameData.currentWave+'/'+(frontier.practice?.gauntlet?frontier.practice.waves:CAMPAIGN_WAVES);
+  hudText(waveDisplay,trials.active()?trials.number()+'/'+trials.active().waves.length:waveDisplayText);
 
-  moneyDisplay.textContent = `${gameData.money}`;
+  hudText(moneyDisplay,String(gameData.money));
 
   // 显示核心血量和护盾
   const shieldText = gameData.coreShield > 0 ? ` (+${gameData.coreShield.toFixed(1)})` : '';
-  coreHealthDisplay.parentNode.dataset.label = mapCores().length > 1 ? "共享生命" : "核心生命";
-  coreHealthDisplay.textContent = `${gameData.coreHealth.toFixed(1)}${shieldText}`;
+  const label=mapCores().length>1?'共享生命':'核心生命';
+  if(coreHealthDisplay.parentNode.dataset.label!==label)coreHealthDisplay.parentNode.dataset.label=label;
+  hudText(coreHealthDisplay,gameData.coreHealth.toFixed(1)+shieldText);
 
   // 显示/隐藏无尽模式统计
   if (gameData.endlessMode.active&&!trials.active()) {
     endlessStats.classList.remove('hidden');
-    endlessKills.textContent = `${gameData.endlessMode.totalKills}`;
+    hudText(endlessKills,String(gameData.endlessMode.totalKills));
   } else {
     endlessStats.classList.add('hidden');
   }
@@ -4476,7 +4432,7 @@ function updateFPSDisplay() {
 // 更新金钱显示
 function updateMoneyDisplay() {
   if(gameData.isPaused&&trials.active())trials.brief();
-  moneyDisplay.textContent = `${gameData.money}`;
+  hudText(moneyDisplay,String(gameData.money));
 }
 
 // 执行玩家技能效果
@@ -4838,7 +4794,7 @@ function createCritEffect(gridX, gridY) {
   const x = gameData.gridOffset.x + gridX * gameData.cellSize + gameData.cellSize / 2;
   const y = gameData.gridOffset.y + gridY * gameData.cellSize + gameData.cellSize / 2;
 
-  if (gameData.particles.length >= particleLimit()) return;
+  if (gameData.particles.length+8 > particleLimit()) return;
   // 创建金色星形粒子
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2;
@@ -4869,19 +4825,9 @@ function createCritEffect(gridX, gridY) {
     color: '255, 215, 0'
   });
 
-  // 创建第二个冲击波
-  setTimeout(() => {
-    gameData.effects.push({
-      type: 'crit_shockwave',
-      x: x,
-      y: y,
-      size: 0,
-      maxSize: gameData.cellSize * 1.2,
-      time: 0,
-      maxTime: 0.3,
-      color: '255, 165, 0'
-    });
-  }, 100);
+  // 延迟由特效时钟管理，暂停和重开时不会有旧回调落入新局。
+  gameData.effects.push({type:'crit_shockwave',x,y,size:0,maxSize:gameData.cellSize*1.2,
+    time:-.1,maxTime:.3,color:'255, 165, 0'});
 }
 
 // 兼容旧版战斗测试与外部扩展的轻量击杀粒子入口。

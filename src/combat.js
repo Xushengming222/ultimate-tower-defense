@@ -28,9 +28,9 @@ function gameLoop(timestamp) {
   switch (gameData.gameState) {
     case 'game':
       const measuring=fieldOps.monitor.on;
-      const a=measuring?performance.now():0;
+      const a=performance.now();
       updateGame();
-      autoSaveSession();
+      autoSaveSession(a);
       const b=measuring?performance.now():0;
       renderGame();
       if(measuring)fieldOps.frame(a,b,performance.now());
@@ -100,19 +100,20 @@ function advanceFrame() {
   const elapsed = Math.min(0.4, frame * gameData.gameSpeed);
   const steps = Math.max(1, Math.ceil(elapsed / 0.05));
   gameData.deltaTime = elapsed / (steps * gameData.gameSpeed);
-  for (let i=0; i<steps; i++) updateStep();
+  // 首步前已检查，后续每步在敌人移动后检查，避免高倍速重复遍历整支队伍。
+  for (let i=0; i<steps; i++) updateStep(true);
   gameData.deltaTime = frame;
 }
 
-function updateStep() {
+function updateStep(alertChecked=false) {
   if (gameData.isGameOver || gameData.isVictory) return;
 
   if (gameData.isPaused) return;
   // 等待布防不会额外充能、修复或缩短技能冷却。
-  if(!gameData.isWaveActive&&(trials.active()||gameData.gameStats.field?.prefs?.manual)&&
+  if(!gameData.isWaveActive&&(trials.active()||frontier.practice?.gauntlet||gameData.gameStats.field?.prefs?.manual)&&
     Date.now()-gameData.waveStartTime>=gameData.waveDelay)return;
 
-  checkCoreAlert();
+  if(!alertChecked)checkCoreAlert();
   advanceActions(gameData.deltaTime * 1000);
   if(!batchingFrame)remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
   gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
@@ -215,15 +216,15 @@ function updateStep() {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `波次完成: +${waveReward}`, '#10B981', 2);
 
     // 检查是否是最后一波
-    const gauntletFinal=frontier.practice?.gauntlet && gameData.currentWave >= (frontier.practice.waves||12);
+    const gauntletFinal=frontier.practice?.gauntlet && gameData.currentWave>=frontier.practice.waves;
     if (trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
     }
 
-    if(trials.active()){
-      trials.status();
+    if(trials.active()||frontier.practice?.gauntlet){
+      updateWaveStatus();
       sessionNotice('本波已守住 · 布防完成后手动开波');
     }
     // 波次结束，等待5秒后自动增加波次
@@ -231,7 +232,7 @@ function updateStep() {
   }
 
   // 检查是否开始下一波
-  if (!gameData.isWaveActive && !trials.active() && !gameData.gameStats.field?.prefs?.manual && Date.now() - gameData.waveStartTime >= gameData.waveDelay) {
+  if (!gameData.isWaveActive && !trials.active() && !frontier.practice?.gauntlet && !gameData.gameStats.field?.prefs?.manual && Date.now() - gameData.waveStartTime >= gameData.waveDelay) {
     startWave();
   }
 
@@ -270,8 +271,15 @@ function updateStep() {
 let lastWaveLabel='';
 function updateWaveStatus() {
   if(trials.active()){lastWaveLabel='';trials.status();return}
-  const final=(frontier.practice?.gauntlet && gameData.currentWave >= (frontier.practice.waves||12))||
-    (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES);
+  if(frontier.practice?.gauntlet){
+    lastWaveLabel='';
+    const g=gameData;
+    hudText(waveStatus,g.isWaveActive?g.monsters.length+' 只':'等待开波');
+    if(nextWaveBtn.disabled!==g.isWaveActive)nextWaveBtn.disabled=g.isWaveActive;
+    hudText(nextWaveBtn,g.isWaveActive?(g.currentWave===frontier.practice.waves?'最终决战':'清场后开波'):'开始第 '+(g.currentWave+1)+' 波');
+    return;
+  }
+  const final=!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES;
   const map=mapConfigs[gameData.selectedMap];
   const switchTo=map?.rotation&&gameData.currentWave%map.rotation===0
     ?String.fromCharCode(65+atlas.stage(map,gameData.currentWave+1)):'';
@@ -517,8 +525,10 @@ function updateTowers() {
 // 处理烈火炮的防冻保护效果
 function handleFlameTowerProtection() {
   const flames=gameData.towers.filter(t=>t.type==='flame' && !t.isFrozen && t.health>0);
+  const radii=flames.map(t=>attackRange(t)**2);
   for(const tower of gameData.towers){
-    const heater=flames.find(flame=>flame.skillActive || (flame!==tower && Math.hypot(tower.position.x-flame.position.x,tower.position.y-flame.position.y)<=attackRange(flame)));
+    const heater=flames.find((flame,i)=>flame.skillActive || (flame!==tower &&
+      (tower.position.x-flame.position.x)**2+(tower.position.y-flame.position.y)**2<=radii[i]));
     const inRange=!!heater;
     tower.isProtectedByFlame=inRange;
     if(inRange && tower.isFrozen){
@@ -556,10 +566,11 @@ function updateSupportAuras(){
     tower.supportHasteMultiplier=1;tower.supportDamageMultiplier=1;tower.supportDamageReduction=0;
   }
   for(const support of supports){
+    const radius2=attackRange(support)**2;
     const bonus=Math.min(support.type==="bastion"?.5:1,auraBonus(support.type,support.level,support.skillActive)*frontier.power(support));
     for(const tower of gameData.towers){
       if(tower===support || tower.health<=0)continue;
-      if(Math.hypot(tower.position.x-support.position.x,tower.position.y-support.position.y)>attackRange(support))continue;
+      if((tower.position.x-support.position.x)**2+(tower.position.y-support.position.y)**2>radius2)continue;
       if(support.type==='beacon'&&1+bonus>tower.supportHasteMultiplier)tower.rateSource=support;
       if(support.type==='amplifier'&&1+bonus>tower.supportDamageMultiplier)tower.ampSource=support;
       if(support.type==='bastion'&&bonus>tower.supportDamageReduction)tower.guardSource=support;
@@ -1554,6 +1565,50 @@ function findClosestMonster(x, y, radius, type) {
 // 更新怪物
 // 同一逻辑步内的医疗兵共用受伤名单。持续伤害和离场同步改动该名单。
 let woundedThisStep=null;
+// 仅在大量敌人同时受伤时按 2×2 格分区。每名医疗兵仍按原顺序、当前坐标独立治疗。
+function woundedIndex(){
+  const hurt=new Set();
+  for(const m of gameData.monsters)if(m.health>0&&m.health<m.maxHealth)hurt.add(m);
+  if(hurt.size<192)return hurt;
+  const cells=new Map(),locations=new Map();
+  function add(m){
+    const key=Math.floor(m.position.x/2)+32*Math.floor(m.position.y/2);
+    const old=locations.get(m);
+    if(old===key)return;
+    if(old!==undefined)cells.get(old).delete(m);
+    let cell=cells.get(key);
+    if(!cell)cells.set(key,cell=new Set());
+    cell.add(m);locations.set(m,key);
+  }
+  for(const m of hurt)add(m);
+  return {add,cells,delete(m){
+    const key=locations.get(m);
+    if(key!==undefined){cells.get(key).delete(m);locations.delete(m)}
+  }};
+}
+function healWounded(group,x,y){
+  for(const m of group){
+    if(m.health<=0||m.health>=m.maxHealth){woundedThisStep.delete(m);continue}
+    const dx=m.position.x-x,dy=m.position.y-y;
+    if(dx*dx+dy*dy>4||m.healBlockedUntil>gameData.skillClock)continue;
+    const amount=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
+    m.health=Math.min(m.maxHealth,m.health+amount);
+    if(m.health===m.maxHealth)woundedThisStep.delete(m);
+  }
+}
+function healNearby({x,y}){
+  woundedThisStep??=woundedIndex();
+  const cells=woundedThisStep.cells;
+  if(!cells)return healWounded(woundedThisStep,x,y);
+  const center=Math.floor(x/2)+32*Math.floor(y/2);
+  for(let dy=-32;dy<=32;dy+=32)for(let dx=-1;dx<=1;dx++){
+    const group=cells.get(center+dy+dx);
+    if(group)healWounded(group,x,y);
+  }
+}
+function relocateWounded(m){
+  if(woundedThisStep?.cells&&m.health>0&&m.health<m.maxHealth)woundedThisStep.add(m);
+}
 // 死亡按原有逆序即时结算。大波次只在本步结束时整理一次数组，
 // 保留幸存者和新召唤物的相对顺序，也不提前删除本步刚被毒死的敌人。
 const settledDeaths=[];
@@ -1586,7 +1641,7 @@ function advanceMonsters() {
 
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
-    if(monster.form&&monster.health>0)frontier.advanceBoss(monster);
+    if(monster.form&&monster.health>0){frontier.advanceBoss(monster);relocateWounded(monster)}
     const slowedFor=Math.min(monster.stormSlow||0,gameData.effectiveDeltaTime);
     if (slowedFor) monster.stormSlow-=slowedFor;
     if(monster.type==='mender' && monster.health>0) {
@@ -1828,15 +1883,7 @@ function advanceMonsters() {
       // 医疗兵治疗
       monster.healerTimer -= gameData.effectiveDeltaTime;
       if (monster.healerTimer <= 0) {
-        if(!woundedThisStep)woundedThisStep=new Set(gameData.monsters.filter(m=>m.health>0&&m.health<m.maxHealth));
-        for(const m of woundedThisStep) {
-          if(m.health<=0 || m.health>=m.maxHealth){woundedThisStep.delete(m);continue}
-          const dx=m.position.x-monster.position.x,dy=m.position.y-monster.position.y;
-          if(dx*dx+dy*dy>4 || m.healBlockedUntil>gameData.skillClock)continue;
-          const heal=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
-          m.health=Math.min(m.maxHealth,m.health+heal);
-          if(m.health===m.maxHealth)woundedThisStep.delete(m);
-        }
+        healNearby(monster.position);
 
         monster.healerTimer = 1; // 每秒治疗一次
       }
@@ -1996,6 +2043,7 @@ function advanceMonsters() {
         const landing = Math.min(monster.pathIndex + 2, route.length - 1 - 5);
         if (landing > monster.pathIndex) {
           monster.position = { ...route[landing] };
+          relocateWounded(monster);
           monster.pathIndex = landing;
           monster.progress = 0;
           createTeleportEffect(monster.position.x, monster.position.y);
@@ -2146,6 +2194,7 @@ function advanceMonsters() {
           const speed = Math.min(distance, monster.speed * gameData.effectiveDeltaTime * 0.15);
           monster.position.x += (dx / distance) * speed;
           monster.position.y += (dy / distance) * speed;
+          relocateWounded(monster);
         }
       } else {
         // 地面怪物沿路径移动
@@ -2183,6 +2232,7 @@ function advanceMonsters() {
             monster.position.x = currentPoint.x + dx * progressRatio;
             monster.position.y = currentPoint.y + dy * progressRatio;
           }
+          relocateWounded(monster);
         } else {
           // 到达终点
           resolveBreach(i,route.at(-1));

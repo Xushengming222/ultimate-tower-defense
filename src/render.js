@@ -580,14 +580,15 @@ function getMonsterColorRGB(type) {
   return hexToRgb(unitArt.enemyPaint[type] || '#9CA3AF');
 }
 
-// 同一四分之一格内重叠的同类怪只画一个代表，模拟仍逐只更新。
+// 同类怪重叠时只画一个代表。千怪以上按半格合并，首领始终单独绘制。
 const crowdSlots=new Map(),crowdUnits=[],crowdCounts=[],crowdBosses=[];
 const crowdTypeIds=new Map(gameData.monsterTypes.map((t,i)=>[t.id,i+1]));
 function visibleCrowd(monsters) {
   crowdSlots.clear();crowdUnits.length=crowdCounts.length=crowdBosses.length=0;
+  const resolution=monsters.length>=1000?2:4;
   for(const m of monsters){
     if(m.type==='boss'){crowdBosses.push(m);continue}
-    const x=Math.round(m.position.x*4),y=Math.round(m.position.y*4);
+    const x=Math.round(m.position.x*resolution),y=Math.round(m.position.y*resolution);
     const key=(crowdTypeIds.get(m.type)||0)*32768+(y*80+x)*4+(m.isElite?2:0)+(m.isGhostInvisible?1:0);
     const index=crowdSlots.get(key);
     if(index===undefined){
@@ -1620,6 +1621,7 @@ function renderEffects() {
       }
 
       case 'crit_shockwave': {
+        if(effect.time<0)break;
         const critProgress = effect.time / effect.maxTime;
         const critAlpha = 1 - critProgress;
         const currentSize = effect.size + (effect.maxSize - effect.size) * critProgress;
@@ -1783,9 +1785,28 @@ function renderMonsterTooltip() {
 }
 
 // 绘制粒子效果
+// 雨滴与当前战局共用粒子预算，按帧激活，不创建一串独立定时器。
+function eventRain(type,count,interval){
+  const g=gameData,gold=type==='gold_rain';
+  const n=Math.min(count,particleLimit()-g.particles.length);
+  const s=g.effectiveCellSize||g.cellSize;
+  for(let i=0;i<n;i++){
+    const phase=(i*.618034+g.currentWave*.31)%1;
+    g.particles.push({type,delay:i*interval,life:2,
+      x:g.gridOffset.x+phase*g.gridSize.width*s,y:g.gridOffset.y-20,
+      targetY:g.gridOffset.y+(.2+.8*((i*.37)%1))*g.gridSize.height*s,
+      rotation:phase*6.28,rotationSpeed:phase*.2-.1,
+      speed:s*(.10+.07*phase),size:gold?15+phase*10:8+phase*6});
+  }
+}
+
 function renderParticles() {
   for (let i = gameData.particles.length - 1; i >= 0; i--) {
     const particle = gameData.particles[i];
+    if(particle.delay>0){
+      if(!gameData.isPaused)particle.delay-=gameData.deltaTime;
+      continue;
+    }
 
     if (particle.type === 'gold_rain') {
       particle.y += particle.speed * gameData.gameSpeed;

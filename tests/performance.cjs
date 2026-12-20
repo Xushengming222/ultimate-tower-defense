@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
         await p.click('#start-game');
         await p.waitForFunction(()=>soundManager.context?.state==='running',{},{timeout:4000,polling:40});
       }
-      const result=await p.evaluate(async({count,mixed,evolved})=>{
+      const result=await p.evaluate(async({count,mixed,evolved,autosave})=>{
         startGame('normal');resetWaveQueues();
         await new Promise(r=>setTimeout(r,400));
         const g=gameData;
@@ -58,7 +58,7 @@ const assert=require('node:assert/strict');
             ghostCooldown:(i%101)/20,healerTimer:(i%101)/101,reaperTimer:(i%103)/36,iceMageTimer:(i%107)/36};
         });
         const frames=[],logic=[],draw=[];
-        let last,peak=0;
+        let last,peak=0,saveMs=0;
         const visuals={laser:0,projectiles:0,explosions:0,particles:0,hit:0};
         const seen=new Set();
         const original=damageMonster;
@@ -68,6 +68,12 @@ const assert=require('node:assert/strict');
           const begin=performance.now();
           if(mixed && i===130)for(let j=0;j<count;j+=4)g.monsters[j].health=0;
           g.deltaTime=1/60;updateGame();
+          if(autosave&&i===80){
+            lastSaved=-20000;
+            const before=performance.now();
+            autoSaveSession();
+            saveMs=+(performance.now()-before).toFixed(2);
+          }
           if(i%3===0)createKillParticles(280,180,'255,100,10',12);
           const paint=performance.now();
           ctx.clearRect(0,0,gameCanvas.width,gameCanvas.height);renderGame();
@@ -79,12 +85,17 @@ const assert=require('node:assert/strict');
           if(i>=40){frames.push(t-last);logic.push(paint-begin);draw.push(end-paint)}
           last=t;peak=Math.max(peak,g.effects.length);
         }
+        if(autosave){
+          const saved=decodeSession(localStorage.getItem(sessionKey)).state;
+          if(saved.currentWave!==150||saved.monsters.length!==count||saved.towers.length!==60)
+            throw Error('autosave did not preserve the battle');
+        }
         const mean=a=>+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2);
         const p95=a=>+a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1].toFixed(2);
         return {audio:soundManager.context?.state,voices:soundManager.voices,visuals,casualties:g.currentGameKills,worst:+Math.max(...frames).toFixed(2),targets:seen.size,speed:g.gameSpeed,towers:g.towers.length,mobs:g.monsters.length,peakEffects:peak,
-          frameMs:mean(frames),p95:p95(frames),over33:frames.filter(t=>t>33.4).length,
+          saveMs,frameMs:mean(frames),p95:p95(frames),over33:frames.filter(t=>t>33.4).length,
           logicMs:mean(logic),drawMs:mean(draw),draw95:p95(draw),damage:Math.round(g.gameStats.totalDamage)};
-      },{count,mixed,evolved:process.env.EVOLVE==='1'});
+      },{count,mixed,evolved:process.env.EVOLVE==='1',autosave:process.env.AUTOSAVE==='1'});
       console.log(rev,JSON.stringify(result));
       assert.equal(result.speed,8);assert.equal(result.towers,60);assert.equal(result.mobs,mixed?count-Math.ceil(count/4):count);
       assert.ok(result.damage>0 && Object.values(result.visuals).every(v=>v>0));

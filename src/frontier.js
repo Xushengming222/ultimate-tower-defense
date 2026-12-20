@@ -197,7 +197,6 @@ const frontier=(()=>{
     g.rogue=null;g.currentWave=practice.wave-1;
     // 首领远征使用固定 12 波并在清场后结算，普通沙盒仍保持无尽演练。
     g.waveSettings.endlessMode=!practice.gauntlet;
-    if(practice.gauntlet)g.waveSettings.maxBaseWave=practice.waves||12;
     if(practice.trial)g.endlessMode.active=true;
     g.challengeMode='standard';
   }
@@ -205,7 +204,7 @@ const frontier=(()=>{
     const g=gameData;
     if(practice)return;
     practice=options;
-    previous={selectedMap:g.selectedMap,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
+    previous={selectedMap:g.selectedMap,difficulty:g.difficulty,rogue:g.rogue,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
     for(const k of ['waveSettings','achievements','towerSkins'])g[k]=structuredClone(g[k]);
     g.selectedMap=map;
     if(lab.open)lab.close();
@@ -327,10 +326,17 @@ const frontier=(()=>{
       simulate({wave:$('sim-wave').valueAsNumber,gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,type:$('sim-mob').value,form:$('sim-mob').value==='boss'?$('sim-form').value:''},maps.value);
     };
   }
+  const escorts=[
+    {normal:4,heavy:2},{normal:4,fast:4},{fast:6,healer:2,heavy:2},
+    {shield:3,carapace:4,heavy:4},{drone:5,fast:6,mech:2},{heavy:7,healer:4,sprinter:4},
+    {bulwark:4,shielder:4,fast:8},{teleporter:6,sprinter:8,drone:4},{splitter:6,healer:4,heavy:10},
+    {carapace:8,absorber:6,shield:4,mech:4},{drone:8,phase:8,'ice-mage':3,fast:4},
+    {bulwark:5,breaker:4,healer:4,mech:6,drone:6}
+  ];
   function gauntlet(){
     const g=gameData;
     main.innerHTML=`<div class="op-pair"><div><canvas class="op-board"></canvas><p>首领远征不写入存档、成就和历史战报。每波一名变体首领，伴随逐渐增强的护卫。清场后手动开下一波，完成 12 波即胜利。</p></div>
-      <div class="op-controls"><h3>首领远征</h3><p>灵感来自塔防游戏的 Boss Rush。每一波首领形态不同，首领伤害和护卫数量随波次提升。</p>
+      <div class="op-controls"><h3>首领远征</h3><p>六种形态轮战两轮。第 5 波起有空中护卫，第二轮加入瞬移、分裂和破盾兵。首领抵达核心即失败。</p>
       <select id="gauntlet-map" aria-label="远征地图"></select>
       <select id="gauntlet-difficulty" aria-label="远征难度"><option value="normal">普通远征</option><option value="hard">困难远征</option><option value="hell">地狱远征</option></select>
       <button id="gauntlet-play">开始首领远征</button><p role="status"></p></div></div>`;
@@ -338,14 +344,8 @@ const frontier=(()=>{
     for(const [id,map] of Object.entries(mapConfigs))if(map.routes.length)maps.add(new Option(map.name,id,false,g.selectedMap===id));
     maps.onchange=()=>drawPreview(main.querySelector('canvas'),mapConfigs[maps.value]);maps.onchange();
     $('gauntlet-play').onclick=()=>{
-      mapConfigs.random={...mapConfigs[maps.value],name:'首领远征 · '+mapConfigs[maps.value].name};
-      gameData.selectedMap='random';
-      gameData.waveSettings.endlessMode=false;
-      const toggle=$('rogue-toggle');
-      if(toggle?.getAttribute('aria-pressed')==='true')toggle.click();
-      lab.close();
       const difficulty=$('gauntlet-difficulty').value;
-      simulate({gauntlet:true,wave:1,difficulty,gold:Math.floor(gameData.difficultySettings[difficulty].initialMoney*1.35),waves:12},'random');
+      simulate({gauntlet:true,wave:1,difficulty,gold:Math.floor(gameData.difficultySettings[difficulty].initialMoney*1.35),waves:escorts.length},maps.value);
     };
   }
   function daily(){
@@ -390,6 +390,18 @@ const frontier=(()=>{
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="relic-list" name="pause-sections"><summary>首领与遗物</summary><section></section></details>');
     $('relic-list').ontoggle=()=>{
       const section=$('relic-list').querySelector('section');
+      if(practice?.gauntlet){
+        section.replaceChildren();
+        for(const wave of [gameData.currentWave,gameData.currentWave+1]){
+          if(wave>escorts.length)break;
+          const form=Object.keys(atlas.forms)[(wave-1)%Object.keys(atlas.forms).length];
+          const p=document.createElement('p');
+          const troops=Object.entries(escorts[wave-1]).map(([id,n])=>gameData.monsterTypes.find(m=>m.id===id).name+' ×'+n);
+          p.textContent='第 '+wave+' 波 · '+form+'领主。'+atlas.forms[form][1]+' 护卫有'+troops.join('、')+'。';
+          section.append(p);
+        }
+        return;
+      }
       section.textContent=gameData.rogue?'铁壁周期露出破绽，时隙半血回溯，虫母半血加速孵化。击败首领随机获得一件未持有的遗物。':'开启肉鸽模式后可遇到变体首领，击败它们可收集本局遗物。';
       if(gameData.rogue){
         const next=Math.ceil((gameData.currentWave+1)/20)*20;
@@ -407,5 +419,7 @@ const frontier=(()=>{
   }
   function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)}
   return {init,show,start,leave,simulate,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
-    validBuild,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,get practice(){return practice}};
+    validBuild,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
+    escort:()=>practice?.gauntlet?escorts[gameData.currentWave-1]:null,
+    get practice(){return practice}};
 })();

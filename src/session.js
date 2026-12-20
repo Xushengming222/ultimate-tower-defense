@@ -114,7 +114,7 @@ function sessionNotice(message) {
 function encodeSession(root) {
   const ids = new Map(), nodes = [];
   // 大批怪物共享字段名和大量相同初始值，按字段顺序只保存与模板不同的项。
-  const compact=root.state?.monsters?.length>=400 || root.state?.totalMonstersInWave>=1000;
+  const compact=root.state?.monsters?.length>=96 || root.state?.totalMonstersInWave>=192;
   const layouts=[],shapes=new Map();
   function pack(obj) {
     const keys=Object.keys(obj).filter(k=>obj[k]!==undefined);
@@ -314,22 +314,76 @@ function openSlots(mode,difficulty) {
   if(!dialog.open)dialog.showModal();
 }
 
+function sessionSnapshot() {
+  const state=Object.fromEntries(savedFields.map(k=>[k,gameData[k]]));
+  const savedAt=Date.now();
+  return {state,savedAt,map:mapConfigs[state.selectedMap],nextLane,now:pauseStarted||savedAt,
+    normal:[...spawnTimers.values()],endless:[...endlessQueues]};
+}
+
+function writeSession(slot,summary,data) {
+  localStorage.setItem(slotKey(slot),data);
+  slots.set(slot,summary);
+}
+
+// 手动保存、暂停、切换战局和结算优先，过期的异步结果不得覆盖新进度。
+let pendingAutoSave=null,saveWorker=null,workerUnavailable=false;
+function cancelAutoSave(){
+  if(!pendingAutoSave)return;
+  clearTimeout(pendingAutoSave.timer);
+  pendingAutoSave=null;
+  saveWorker?.terminate();
+  saveWorker=null;
+}
+
+function workerFailed(){
+  cancelAutoSave();
+  workerUnavailable=true;
+  // 下次检查用当前状态同步保存，避免在回调里写入旧快照。
+  lastSaved=-Infinity;
+}
+
+function backgroundSave(){
+  if(!saveWorker){
+    // 单文件离线版共用同一份编码器。Worker 只处理浏览器复制出的快照。
+    const source=[encodeSession.toString(),packLargeSave.toString(),
+      'const packedAlphabet='+JSON.stringify(packedAlphabet)+';',
+      'self.onmessage=e=>self.postMessage(packLargeSave(encodeSession(e.data)))'].join('\n');
+    const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+    try{saveWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+  }
+  const snapshot=sessionSnapshot(),slot=activeSlot,summary=slotSummary(snapshot);
+  const job=pendingAutoSave={timer:setTimeout(workerFailed,8000)};
+  saveWorker.onmessage=({data})=>{
+    if(job!==pendingAutoSave)return;
+    clearTimeout(job.timer);
+    pendingAutoSave=null;
+    if(activeSlot!==slot||frontier.practice||gameData.gameState!=='game'||
+       gameData.isGameOver||gameData.isVictory||gameData.coreHealth<=0)return;
+    try{writeSession(slot,summary,data)}
+    catch{sessionNotice('存档失败，请检查浏览器存储权限和剩余空间')}
+  };
+  saveWorker.onerror=saveWorker.onmessageerror=e=>{
+    e.preventDefault();
+    if(job===pendingAutoSave)workerFailed();
+  };
+  saveWorker.postMessage(snapshot);
+  saveAchievements();
+  lastSaved=performance.now();
+}
+
 function saveSession(manual=false,slot=activeSlot) {
   if(frontier.practice)return false;
   const g = gameData;
   if (g.gameState !== 'game' || g.isGameOver || g.isVictory || g.coreHealth <= 0) return;
+  cancelAutoSave();
   saveAchievements();
   lastSaved = performance.now();
   try {
     if(!storageAvailable){if(manual)sessionNotice('浏览器未允许本地存储');return false}
-    const state = Object.fromEntries(savedFields.map(k=>[k,g[k]]));
-    const now = pauseStarted || Date.now();
-    const snapshot = {state,savedAt:Date.now(),map:mapConfigs[g.selectedMap],nextLane,now,
-      normal:[...spawnTimers.values()],endless:[...endlessQueues]};
-    const summary=slotSummary(snapshot);
-    localStorage.setItem(slotKey(slot),packLargeSave(encodeSession(snapshot)));
+    const snapshot=sessionSnapshot();
+    writeSession(slot,slotSummary(snapshot),packLargeSave(encodeSession(snapshot)));
     activeSlot=slot;
-    slots.set(slot,summary);
     refreshSlots();
     if (manual) sessionNotice('已保存至 '+slot+' 号位 · 第 '+g.currentWave+' 波');
     return true;
@@ -338,11 +392,22 @@ function saveSession(manual=false,slot=activeSlot) {
   }
 }
 
-function autoSaveSession() {
-  if (!gameData.isPaused && performance.now()-lastSaved >= 10000) saveSession();
+function autoSaveSession(frameStart) {
+  const g=gameData;
+  if(g.isPaused||pendingAutoSave||frontier.practice||g.gameState!=='game'||g.isGameOver||
+     g.isVictory||g.coreHealth<=0)return;
+  const now=performance.now(),age=now-lastSaved;
+  // 碰到集中结算时让出当前帧，持续繁忙时最多多等一秒。
+  if(age<10000||(age<11000&&frameStart!=null&&now-frameStart>8))return;
+  if(!workerUnavailable&&storageAvailable&&(g.monsters.length+g.towers.length+g.projectiles.length+
+      Math.max(0,g.totalMonstersInWave-g.monstersSpawned)>=96)){
+    try{return backgroundSave()}catch{workerFailed()}
+  }
+  saveSession();
 }
 
 function clearSession() {
+  cancelAutoSave();
   if(frontier.practice){pauseStarted=0;return}
   try { localStorage.removeItem(slotKey(activeSlot)); slots.delete(activeSlot); } catch {}
   refreshSlots();
@@ -350,6 +415,7 @@ function clearSession() {
 }
 
 function resumeSession(slot=activeSlot) {
+  cancelAutoSave();
   try {
     const save = decodeSession(localStorage.getItem(slotKey(slot)));
     const {state,map,normal,endless,now} = save;
@@ -499,7 +565,11 @@ function foldPause(folded){
 function syncPauseTools() {
   foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
-  document.querySelector('#pause-tools strong').textContent=frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  const gauntlet=frontier.practice?.gauntlet;
+  document.querySelector('#pause-tools strong').textContent=gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  const relics=document.getElementById('relic-list');
+  relics.querySelector('summary').textContent=gauntlet?'首领与护卫':'首领与遗物';
+  if(!gameData.isPaused)relics.open=false;
   trials.pause();
   updatePauseVisibility();
   frontier.weatherNote();

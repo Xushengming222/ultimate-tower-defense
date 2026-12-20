@@ -86,14 +86,16 @@ const fieldOps=(()=>{
     b.ledger.push(row);
     if(b.ledger.length>61)b.ledger.shift();
   }
-  const monitor={on:false,frames:0,logic:0,render:0,last:0};
+  const monitor={on:false,frames:0,logic:0,render:0,last:0,peak:0};
   function frame(a,b,c){
     if(!monitor.on)return;
     monitor.logic+=b-a;monitor.render+=c-b;monitor.frames++;
+    monitor.peak=Math.max(monitor.peak,c-a);
     if(c-monitor.last<500)return;
     const g=gameData;
-    $('field-meter').textContent=`${g.fps||'—'} FPS  ·  逻辑 ${(monitor.logic/monitor.frames).toFixed(1)} ms  ·  绘制 ${(monitor.render/monitor.frames).toFixed(1)} ms\n敌人 ${g.monsters.length}  ·  弹药 ${g.projectiles.length}  ·  特效 ${g.effects.length+g.particles.length+g.explosions.length}`;
-    monitor.last=c;monitor.frames=monitor.logic=monitor.render=0;
+    const stats=`${g.fps||'—'} FPS  ·  逻辑 ${(monitor.logic/monitor.frames).toFixed(1)} ms  ·  绘制 ${(monitor.render/monitor.frames).toFixed(1)} ms\n敌人 ${g.monsters.length}  ·  弹药 ${g.projectiles.length}  ·  特效 ${g.effects.length+g.particles.length+g.explosions.length}`;
+    $('field-meter').textContent=stats+'\n单帧处理峰值 '+monitor.peak.toFixed(1)+' ms';
+    monitor.last=c;monitor.frames=monitor.logic=monitor.render=monitor.peak=0;
   }
   let dialog,body,selected,tab,sort='damage';
   function header(){
@@ -293,7 +295,7 @@ const fieldOps=(()=>{
     const prefs=log().prefs??={};
     body.innerHTML='<h3>关键事件自动暂停</h3><p>选择需要停下来处理的事件。继续战斗后，同一次事件不会反复触发。</p>';
     for(const [id,title] of Object.entries({boss:'首领入场',danger:'建筑触发紧急护盾',manual:'清场后等待手动开波',meter:'显示实时性能监控'})){
-      if(id==='manual'&&trials.active())continue;
+      if(id==='manual'&&(trials.active()||frontier.practice?.gauntlet))continue;
       const line=document.createElement('label');
       line.className='op-check';line.textContent=title;
       const input=document.createElement('input');

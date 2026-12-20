@@ -12303,6 +12303,68 @@ function healNearby({x,y}){
 function relocateWounded(m){
   if(woundedThisStep?.cells&&m.health>0&&m.health<m.maxHealth)woundedThisStep.add(m);
 }
+// 密集治疗按出手顺序分为两段。先处理本单位行动之前的治疗，影响血量技能与持续伤害。
+// 其余治疗按行动后的新坐标补齐。相同位置的医疗兵共享一次距离判断。
+function healingSweep(units){
+  const order=units.slice(),events=[],cells=new Map();
+  let firstProcessed=order.length;
+  function emit(x,y){
+    const key=Math.floor(x/2)+32*Math.floor(y/2);
+    let list=cells.get(key);
+    if(!list)cells.set(key,list=[]);
+    // 扫描上限避免大量不同坐标集中在同一格时建表退化。
+    for(let i=0;i<Math.min(8,list.length);i++){
+      const p=list[i];
+      if(p.x===x&&p.y===y){p.count++;return}
+    }
+    list.push({x,y,count:1});
+  }
+  function receive(m){
+    if(!m||m.health<=0||m.health>=m.maxHealth||m.healBlockedUntil>gameData.skillClock)return;
+    let count=0;
+    const {x,y}=m.position;
+    const center=Math.floor(x/2)+32*Math.floor(y/2);
+    for(let dy=-32;dy<=32;dy+=32)for(let dx=-1;dx<=1;dx++){
+      const list=cells.get(center+dy+dx);
+      if(!list)continue;
+      for(let j=0;j<list.length;j++){
+        const p=list[j],u=p.x-x,v=p.y-y;
+        if(u*u+v*v<=4)count+=p.count;
+      }
+    }
+    if(count){
+      const amount=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
+      // 逐次加算以保持小数生命值的舍入顺序。
+      while(count--&&m.health<m.maxHealth)m.health+=amount;
+      if(m.health>m.maxHealth)m.health=m.maxHealth;
+    }
+  }
+  return {
+    before(m,i){firstProcessed=i;if(events.length)receive(m)},
+    leave(i){order[i]=null},
+    fire(m,index){
+      const {x,y}=m.position;
+      if(m.health<m.maxHealth&&!(m.healBlockedUntil>gameData.skillClock)){
+        const amount=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
+        m.health=Math.min(m.maxHealth,m.health+amount);
+      }
+      events.push({x,y,index});emit(x,y);
+    },
+    finish(){
+      if(!events.length)return;
+      // 核心失守可能提前中止循环。尚未行动的单位也应收到已经发生的治疗。
+      for(let i=0;i<firstProcessed;i++)receive(order[i]);
+      cells.clear();
+      // 事件按倒序写入。从低下标向高下标回放，只补本单位行动之后的治疗。
+      let j=events.length-1;
+      for(let i=0;i<order.length;i++){
+        while(j>=0&&events[j].index<i){const e=events[j--];emit(e.x,e.y)}
+        if(cells.size)receive(order[i]);
+      }
+    }
+  };
+}
+
 // 死亡按原有逆序即时结算。大波次只在本步结束时整理一次数组，
 // 保留幸存者和新召唤物的相对顺序。同一逻辑步只刷新一次首领血条。
 const settledDeaths=[];
@@ -12310,7 +12372,22 @@ let bossDefeated=false;
 const detonationCells=new Set();
 function updateMonsters() {
   detonationCells.clear();
-  try { advanceMonsters(); } finally {
+  const g=gameData,large=g.monsters.length>=1024;
+  let ready=0,hurt=0;
+  // 复用护盾名单的遍历。医疗兵少或伤员稀疏时仍直接逐次治疗。
+  g.shieldMonsters.length=0;
+  for(let i=0;i<g.monsters.length;i++){
+    const m=g.monsters[i];
+    if(m.health<=0)continue;
+    if(m.type==='shield')g.shieldMonsters.push(m);
+    if(large){
+      if(m.health<m.maxHealth)hurt++;
+      if(m.type==='healer'&&m.healerTimer<=g.effectiveDeltaTime)ready++;
+    }
+  }
+  const sweep=ready>=32&&hurt>=192&&ready*hurt>=50000?healingSweep(g.monsters):null;
+  try { advanceMonsters(sweep); } finally {
+    if(sweep)sweep.finish();
     woundedThisStep=null;
     if(settledDeaths.length)compactDefeated(settledDeaths);
     if(bossDefeated){bossDefeated=false;updateBossHealthBar()}
@@ -12385,18 +12462,12 @@ function advanceDamageOverTime(monster) {
     }
   }
 }
-function advanceMonsters() {
+function advanceMonsters(sweep) {
   const abilityTime = gameData.endlessMode.active || race.active() ? gameData.effectiveDeltaTime : gameData.deltaTime;
-  // 预缓存盾牌怪物列表，提高后续查询性能
-  gameData.shieldMonsters.length = 0;
-  for (let i = 0; i < gameData.monsters.length; i++) {
-    if (gameData.monsters[i].type === 'shield' && gameData.monsters[i].health > 0) {
-      gameData.shieldMonsters.push(gameData.monsters[i]);
-    }
-  }
 
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
+    if(sweep)sweep.before(monster,i);
     if(monster.form&&monster.health>0){frontier.advanceBoss(monster);relocateWounded(monster)}
     const slowedFor=Math.min(monster.stormSlow||0,gameData.effectiveDeltaTime);
     if (slowedFor) monster.stormSlow-=slowedFor;
@@ -12585,7 +12656,8 @@ function advanceMonsters() {
       // 医疗兵治疗
       monster.healerTimer -= gameData.effectiveDeltaTime;
       if (monster.healerTimer <= 0) {
-        healNearby(monster.position);
+        if(sweep)sweep.fire(monster,i);
+        else healNearby(monster.position);
 
         monster.healerTimer = 1; // 每秒治疗一次
       }
@@ -12889,7 +12961,7 @@ function advanceMonsters() {
 
         if (distance < 0.3) {
           // 到达终点
-          resolveBreach(i,route.at(-1));
+          resolveBreach(i,route.at(-1),sweep);
           if (gameData.coreHealth<=0) return;
         } else {
           // 移动怪物 - 调整速度
@@ -12925,7 +12997,7 @@ function advanceMonsters() {
             monster.position = { ...nextPoint };
             // Boss 踏入终点当帧结算，避免下一帧被击退或补刀。
             if (monster.type==='boss' && monster.pathIndex===route.length-1) {
-              resolveBreach(i,nextPoint);
+              resolveBreach(i,nextPoint,sweep);
               return;
             }
           } else {
@@ -12937,7 +13009,7 @@ function advanceMonsters() {
           relocateWounded(monster);
         } else {
           // 到达终点
-          resolveBreach(i,route.at(-1));
+          resolveBreach(i,route.at(-1),sweep);
           if (gameData.coreHealth<=0) return;
         }
       }
@@ -13036,7 +13108,8 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
 }
 
 // 伤害核心
-function resolveBreach(index, endPoint) {
+function resolveBreach(index, endPoint, sweep) {
+  sweep?.leave(index);
   const monster=gameData.monsters[index];
   fieldOps.breach(monster);
   if(race.active())race.breach();
@@ -19220,7 +19293,7 @@ const coverage=(()=>{
 </script>
   <script>
 // 显示版本号
-console.log('终极塔防 V6.3.0');
+console.log('终极塔防 V6.3.1');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -19291,7 +19364,7 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V6.3.0';
+  versionElement.textContent = 'V6.3.1';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();

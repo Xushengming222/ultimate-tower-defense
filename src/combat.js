@@ -262,8 +262,11 @@ function updateStep() {
 let lastWaveLabel='';
 function updateWaveStatus() {
   const final=!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES;
-  const key=final?'final'+gameData.monsters.length:gameData.isWaveActive?'active'+gameData.monsters.length:
-    'wait'+Math.max(0,Math.ceil((gameData.waveDelay-Date.now()+gameData.waveStartTime)/1000));
+  const map=mapConfigs[gameData.selectedMap];
+  const switchTo=map?.rotation&&gameData.currentWave%map.rotation===0
+    ?String.fromCharCode(65+atlas.stage(map,gameData.currentWave+1)):'';
+  const key=switchTo+(final?'final'+gameData.monsters.length:gameData.isWaveActive?'active'+gameData.monsters.length:
+    'wait'+Math.max(0,Math.ceil((gameData.waveDelay-Date.now()+gameData.waveStartTime)/1000)));
   if(lastWaveLabel===key)return;
   lastWaveLabel=key;
   if(!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES) {
@@ -277,7 +280,7 @@ function updateWaveStatus() {
     waveStatus.textContent = `${gameData.monsters.length} 只`;
     nextWaveBtn.disabled = false;
     nextWaveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-    nextWaveBtn.textContent = `提前下一波`;
+    nextWaveBtn.textContent = switchTo?'提前开 '+switchTo+' 线':'提前下一波';
   } else {
     // 波次准备中
     const timeSinceWaveEnd = Date.now() - gameData.waveStartTime;
@@ -288,13 +291,13 @@ function updateWaveStatus() {
       waveStatus.textContent = `间歇 ${Math.ceil(timeUntilNextWave / 1000)}秒`;
       nextWaveBtn.disabled = false;
       nextWaveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-      nextWaveBtn.textContent = `立即开始 (${Math.ceil(timeUntilNextWave / 1000)}s)`;
+      nextWaveBtn.textContent = (switchTo?'开 '+switchTo+' 线':'立即开始')+' ('+Math.ceil(timeUntilNextWave/1000)+'s)';
     } else {
       // 可以开始下一波
       waveStatus.textContent = `准备就绪`;
       nextWaveBtn.disabled = false;
       nextWaveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-      nextWaveBtn.textContent = `开始下一波`;
+      nextWaveBtn.textContent = switchTo?'开启 '+switchTo+' 线':'开始下一波';
     }
   }
 }
@@ -568,6 +571,34 @@ const combatGrid=(()=>{
   let active=false,words=0,requests=0;
   const clampX=x=>Math.min(columns-1,Math.max(0,Math.floor(x/2)));
   const clampY=y=>Math.min(rows-1,Math.max(0,Math.floor(y/2)));
+  // 只在同一批塔击或弹药结算内复用。护盾查询不能覆写索敌的 scratch。
+  const guards=Array.from({length:columns*rows},()=>[]);
+  let guardsReady=false;
+  function inShieldRange(list,x,y){
+    for(let i=0;i<list.length;i++){
+      const m=list[i];
+      if(!m||m.health<=0)continue;
+      const dx=x-m.position.x,dy=y-m.position.y;
+      if(dx*dx+dy*dy<=1)return true;
+    }
+    return false;
+  }
+  function protectedAt(position){
+    const list=gameData.shieldMonsters;
+    if(!list?.length||!position)return false;
+    const {x,y}=position;
+    if(!active||list.length<48)return inShieldRange(list,x,y);
+    if(!guardsReady){
+      for(const bucket of guards)bucket.length=0;
+      for(const m of list)if(m?.health>0)guards[clampY(m.position.y)*columns+clampX(m.position.x)].push(m);
+      guardsReady=true;
+    }
+    const x0=clampX(x-1),x1=clampX(x+1),y0=clampY(y-1),y1=clampY(y+1);
+    for(let row=y0;row<=y1;row++)for(let col=x0;col<=x1;col++){
+      if(inShieldRange(guards[row*columns+col],x,y))return true;
+    }
+    return false;
+  }
   function mark(i,pos){
     const cell=clampY(pos.y)*columns+clampX(pos.x);
     masks[cell*words+(i>>>5)]|=1<<(i&31);
@@ -581,9 +612,14 @@ const combatGrid=(()=>{
     for(let i=0;i<list.length;i++)mark(i,list[i].position);
   }
   return {
-    begin(){active=gameData.monsters.length>=384;words=requests=0},
-    end(){active=false;scratch.length=0},
+    protectedAt,
+    begin(){active=gameData.monsters.length>=384;words=requests=0;guardsReady=false},
+    end(){
+      if(guardsReady)for(const bucket of guards)bucket.length=0;
+      guardsReady=active=false;scratch.length=0;
+    },
     moved(m){
+      if(m.type==='shield')guardsReady=false;
       // 只需补入新格。旧格中的候选仍会经过精确距离检查。
       if(!active || !words)return;
       const i=gameData.monsters.indexOf(m);
@@ -1693,7 +1729,7 @@ function advanceMonsters() {
       monster.burnTimer += gameData.effectiveDeltaTime;
       if (monster.burnTimer >= 1) {
         // 每秒造成灼烧伤害
-        damageMonster(monster,monster.burnDamage,false,monster.burnSource?.type||null,monster.burnSource);
+        damageMonster(monster,monster.burnDamage,false,monster.burnSource?.type||null,monster.burnSource,false);
         monster.burnTimer -= 1;
         monster.burnDuration -= 1;
 
@@ -2110,7 +2146,7 @@ function advanceMonsters() {
           const sprint = monster.type === 'sprinter' && monster.health < monster.maxHealth * 0.4 &&
             !monster.isSlowed && !monster.isFrozen;
           // 冲刺不改写减速的原始速度，避免两个效果先后结束时丢失移速。
-          let speed = monster.speed;
+          let speed = monster.speed*(monster.form==='熔心'&&monster.hotUntil>monster.formTime ? .75 : 1);
           if (!monster.isSlowed && monster.isCharging) speed = Math.max(6, speed);
           if (!monster.isSlowed && monster.type === 'assassin' && monster.isInvulnerable) speed = Math.max(8, speed);
           monster.progress += speed * (gameData.effectiveDeltaTime-.2*slowedFor) * 0.15 * (sprint ? 1.65 : 1);
@@ -2142,11 +2178,12 @@ function advanceMonsters() {
 }
 
 // 伤害怪物
-function damageMonster(monster, damage, isTrueDamage = false, towerType = null, source = null) {
+function damageMonster(monster, damage, isTrueDamage = false, towerType = null, source = null, direct = true) {
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
   damage *= vulnerability(monster);
+  if(monster.form&&source&&direct&&!isTrueDamage)damage*=atlas.impact(source,monster);
   if(source?.branch||source?.mastery||monster.form||gameData.rogue?.relics)damage*=frontier.impact(source,monster);
   if(monster.type==='mender' && damage>0)monster.quiet=0;
   if(!isTrueDamage){
@@ -2174,24 +2211,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
   const event = gameData.endlessMode.event;
   if (event === 'criticalBoost' && Math.random() < 0.15) damage *= 2;
 
-  // 检查是否有盾牌士兵保护 - 优化性能
-  let isProtected = false;
-  if (monster.type !== 'shield' && gameData.shieldMonsters && gameData.shieldMonsters.length > 0) {
-    // 使用预缓存的盾牌怪物列表
-    for (let i = 0; i < gameData.shieldMonsters.length; i++) {
-      const shieldMonster = gameData.shieldMonsters[i];
-      if (!shieldMonster || shieldMonster.health <= 0) continue;
-
-      const dx = monster.position.x - shieldMonster.position.x;
-      const dy = monster.position.y - shieldMonster.position.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      if (distance <= 1) {
-        isProtected = true;
-        break; // 找到一个就够了
-      }
-    }
-  }
+  const isProtected = monster.type!=='shield' && combatGrid.protectedAt(monster.position);
 
   if (monster.type === 'carapace' && towerType !== 'sniper' && (monster.plates ?? 3) > 0) {
     monster.plates = Math.max(0, (monster.plates ?? 3) - (towerType === 'rapid' ? 2 : 1));

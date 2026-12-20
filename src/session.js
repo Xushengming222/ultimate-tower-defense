@@ -437,6 +437,7 @@ function resumeSession(slot=activeSlot) {
       selectedTower:null,selectedTowerForInfo:null,selectedCell:null,hoverTower:null,hoverMonster:null,
       particles:[],floatingTexts:[],shieldMonsters:state.monsters.filter(m=>m.type==='shield'),
       waveStartTime:Date.now()-(now-state.waveStartTime)});
+    fieldOps.log().runId??='legacy-'+state.gameStats.startTime+'-'+now;
     gameData.gameStats.startTime += Date.now()-now;
     changeGameState('game');
     resizeCanvas();
@@ -545,13 +546,14 @@ function showBattleIntel(){
   };
   line('intel-total','在场 '+alive,'待入场 '+waiting,'首领 '+bosses);
   if(g.challengeMode!=='standard')line('intel-legend','挑战 · '+currentChallengeRule().name);
+  if(mapConfigs[g.selectedMap].rotation)line('intel-warning',atlas.forecast(mapConfigs[g.selectedMap],g.currentWave));
   if(g.rogue?.task)line('intel-warning',expeditionStatus());
   const airTowersReady=g.towers.some(t=>t.health>0 && !t.isFrozen && airTowers.has(t.type) && t.type!=='howitzer');
   if((air || counts.get('drone')?.waiting) && !airTowersReady)
     line('intel-warning','有无人机来袭，当前没有可自动对空的建筑');
   let focus=-1,miniMap;
   const routeRows=[];
-  if(cores.length>1){
+  if(cores.length>1||mapConfigs[g.selectedMap].rotation){
     miniMap=document.createElement('canvas');
     miniMap.className='intel-map';
     miniMap.setAttribute('role','img');
@@ -599,6 +601,7 @@ function drawIntelMap(canvas,lanes,rows,focus){
   drawPreview(canvas,map);
   const c=canvas.getContext('2d');
   canvas.setAttribute('aria-label',focus<0?'全部核心路线':'通向核心 '+(focus+1)+' 的路线');
+  if(focus<0)atlas.mark(c,map,20,gameData.currentWave,true);
   if(focus>=0){
     c.fillStyle='#081425b0';c.fillRect(0,0,360,240);
     const core=cores[focus];

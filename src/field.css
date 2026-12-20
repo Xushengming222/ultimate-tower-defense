@@ -100,3 +100,64 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
   .field-dialog button,.field-dialog select,.field-dialog input{min-height:34px;padding:5px}
   .op-controls{gap:5px}
 }
+
+/* 工坊与进化图鉴 */
+#workshop nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#workshop nav button{padding-inline:2px}
+.atlas-tabs,.catalog-head{display:flex;gap:7px}
+.atlas-tabs{margin:12px 0}
+.atlas-tabs button,.catalog-head select{min-width:0;flex:1}
+.atlas-tabs button{padding-inline:3px;font-size:13px}
+#workshop #lane-play{background:#73e1cf;color:#092f35;border-color:#95f0db}
+#workshop #lane-play:hover{background:#a9f5df}
+#lane-period{width:55%}
+#lane-detail{color:#f7d99a;text-align:center}
+#workshop .op-board:not(#edit-map){touch-action:pan-y;cursor:default}
+.catalog-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;margin-top:15px}
+.model-deck{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:15px 0 22px;
+  background:radial-gradient(ellipse at center,#1e4056,transparent 68%),linear-gradient(#112842,#0a1729);
+  border:1px solid #2c4966;border-radius:14px;text-align:center
+}
+.model-deck canvas{display:block;width:100%;height:auto;image-rendering:auto}
+#model-title{color:#f4e3b4;font-size:19px;font-weight:800;margin-top:6px}
+#model-caption{color:#9ed6d9}
+#model-level{width:min(93%,310px);margin:12px 0 0;gap:4px}
+#model-level button{justify-content:center;min-height:35px;padding:4px}
+#model-path,#model-mastery{display:grid;gap:6px}
+#model-path{margin-bottom:13px}
+.catalog-layout button{display:flex;align-items:center;text-align:left;gap:10px;padding:5px 9px}
+.catalog-layout button small,.career-item small{display:block;font-size:12px;font-weight:500;line-height:1.5}
+.catalog-layout button[aria-pressed=true] small{color:#134548}
+.catalog-layout .unit-icon,.career-item .unit-icon{width:46px;height:46px;flex:none}
+#evo-panel button .unit-icon{float:left;width:36px;height:36px;margin:0 6px 0 0}
+.career-item{display:flex;gap:12px;align-items:center;padding:10px 5px;border-top:1px solid #223a53}
+.career-item>div{min-width:0;overflow-wrap:anywhere}
+.career-item em{flex:none;font-size:13px;margin-left:auto}
+.career-item .medal{width:39px;height:42px;flex:none;color:#607e9d}
+.career-item .medal.earned{color:#efc374}
+.career-item:has(.earned) b{color:#ffe4b2}
+#career-list:empty{display:none}
+@media(max-width:620px){
+  #workshop nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+  #workshop nav button{min-height:35px;font-size:12px}
+  .catalog-layout{grid-template-columns:1fr;gap:12px;margin-top:10px}
+  .model-deck{padding:5px 0 10px}
+  .model-deck canvas{width:min(100%,210px)}
+  #model-title{font-size:16px;margin:0}
+  .catalog-head select{padding-inline:6px;font-size:13px}
+  .career-item{gap:7px;padding-inline:0}
+  .career-item .unit-icon{width:36px;height:36px}
+  .atlas-tabs{gap:4px}
+  .atlas-tabs button{font-size:12px}
+}
+@media(max-height:500px) and (min-width:621px){
+  .catalog-layout{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:14px}
+  .model-deck{position:sticky;top:0;align-self:start;padding:5px 0 8px}
+  .model-deck canvas{width:min(100%,max(95px,calc(132dvh - 369px)))}
+  #model-level{margin-top:4px}
+  #model-level button{min-height:31px}
+  #model-title{margin:0;font-size:15px}
+  .catalog-layout .unit-icon{width:37px;height:37px}
+  #workshop nav button{font-size:13px}
+}

@@ -38,7 +38,7 @@ const fieldOps=(()=>{
   function retire(t){
     if(!t.record)return;
     const list=log().retired;
-    list.push({type:t.type,position:t.position,level:t.level,invested:t.invested,record:t.record,end:gameData.skillClock});
+    list.push({type:t.type,position:t.position,level:t.level,branch:t.branch,mastery:t.mastery,invested:t.invested,record:t.record,end:gameData.skillClock});
     if(list.length>128)list.shift();
   }
   function hit(m,actual,raw,type,t){
@@ -121,7 +121,7 @@ const fieldOps=(()=>{
       const t=r.t,el=document.createElement('article');
       const aux=t.type==='beacon'?'加速命中 '+num(r.assists):t.type==='amplifier'?'增伤估算 '+fmt(r.assists):t.type==='bastion'?'减伤 '+fmt(r.prevented):t.type==='repair'?'修复 '+fmt(r.healing):t.type==='flame'?'解冻 '+num(r.assists):'溢出 '+fmt(r.over)+' · 每百金 '+(t.invested?fmt(r.value):'—');
       el.innerHTML=`<div><strong>${label(t)} · Lv.${t.level}</strong> <small>${t.position.x+1},${t.position.y+1} ${t.end!=null?'已离场':''}</small><b>${fmt(r[sort])}</b></div><i style="--fill:${100*r[sort]/top}%"></i><small>伤害 ${fmt(r.damage)} · DPS ${fmt(r.dps)} · 击杀 ${r.kills} · ${aux}</small>`;
-      el.prepend(unitArt.icon('tower',t.type,t.level));
+      el.prepend(unitArt.icon('tower',t.type,t.level,undefined,t));
       list.append(el);
     }
   }
@@ -131,6 +131,7 @@ const fieldOps=(()=>{
     const c=canvas.getContext('2d');
     c.fillStyle='#091526';c.fillRect(0,0,720,480);
     paintRoutes(c,map,40,true);
+    atlas.mark(c,map,40,gameData.currentWave,true);
     c.strokeStyle='#607d9a35';
     for(let i=0;i<216;i++)c.strokeRect(i%18*40,Math.floor(i/18)*40,40,40);
     return c;
@@ -191,7 +192,7 @@ const fieldOps=(()=>{
       const c=board(canvas);
       for(const t of g.towers){
         const x=t.position.x*40,y=t.position.y*40;
-        unitArt.drawTower(c,t.type,x+20,y+20,38,0,0,t.level);
+        unitArt.drawTower(c,t.type,x+20,y+20,38,0,0,t.level,undefined,t);
         if(selected.has(t)){c.strokeStyle='#ffd078';c.lineWidth=3;c.strokeRect(x+2,y+2,36,36)}
       }
       if(to){c.fillStyle='#62ecd748';c.fillRect(40*Math.min(to.x,from.x),40*Math.min(to.y,from.y),40*(Math.abs(to.x-from.x)+1),40*(Math.abs(to.y-from.y)+1))}
@@ -357,6 +358,8 @@ function fieldValidate(file){
     !(s.coreHealth>0&&s.coreHealth<=100)||!Number.isFinite(save.now)||!Number.isFinite(s.gameStats.startTime)||
     map.gridSize.width!==18||map.gridSize.height!==12||!(map.blockedCells instanceof Set)||!Array.isArray(map.cores))throw Error();
   for(const k of ['towers','monsters','projectiles','effects','explosions','skills','playerSkills','towerTypes','monsterTypes','pendingActions'])if(!Array.isArray(s[k]))throw Error();
+  if(map.rotation!==undefined&&![3,5,8].includes(map.rotation))throw Error();
+  if(s.monsters.some(m=>m.form&&!Object.hasOwn(atlas.forms,m.form)))throw Error();
   const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<18&&p.y>=0&&p.y<12;
   if(!Array.isArray(map.routes)||map.routes.length>32||map.path!==map.routes[0]||map.routes.some(r=>!Array.isArray(r)||r.length<2||r.length>216||!r.every(validPoint)))throw Error();
   for(const k of ['towerTypes','monsterTypes','skills','playerSkills']){

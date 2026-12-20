@@ -37,7 +37,7 @@ const frontier=(()=>{
   function panel(t){
     const el=$('evo-panel');
     if(!el)return;
-    const sig=[t.type,t.level,t.branch,t.mastery].join('-');
+    const sig=[t.type,t.level,t.branch,t.mastery,gameData.towerSkins.currentSkin].join('-');
     if(el.dataset.key===sig)return;
     el.dataset.key=sig;
     const picked=[t.branch,t.mastery].filter(Boolean);
@@ -53,6 +53,7 @@ const frontier=(()=>{
       const btn=document.createElement('button');
       btn.dataset.evolve=id;
       btn.innerHTML='<b>'+branches[id][0]+'</b>'+branches[id][1];
+      btn.prepend(unitArt.icon('tower',t.type,t.level,undefined,lv===20?{branch:id}:{branch:t.branch,mastery:id}));
       btn.onclick=()=>{
         const tower=gameData.selectedTowerForInfo;
         if(!tower||!gameData.towers.includes(tower)||tower.level<lv||tower.mastery||!!tower.branch!==(lv===40)||!paths(tower).includes(id))return;
@@ -125,7 +126,7 @@ const frontier=(()=>{
   }
   function power(t){return (t.branch==='cadence'?.94:t.branch==='aura'?1.18:1)*(weather()===3&&!supportTowers.has(t.type)?1.15:1)}
   function range(t){return (t.branch==='reach'?1.5:0)+(t.mastery==='relay'?1:0)-(weather()===2&&!supportTowers.has(t.type||t.id)?.5:0)}
-  function rate(t){return (t.branch==='cadence'?1.18:t.branch==='service'?1.25:1)*(t.mastery==='medic'?1.15:1)*(weather()===1?.92:1)}
+  function rate(t){return (t.jamUntil>gameData.skillClock ? .55 : 1)*(t.branch==='cadence'?1.18:t.branch==='service'?1.25:1)*(t.mastery==='medic'?1.15:1)*(weather()===1?.92:1)}
   function impact(t,m){
     let k=1;
     if(m.form==='铁壁'&&m.phaseHint==='装甲')k*=.65;
@@ -141,20 +142,6 @@ const frontier=(()=>{
     if(relics?.mark&&m.type==='boss')k*=1.12;
     if(relics?.toxin&&m.isPoisoned)k*=1.08;
     return k;
-  }
-  function badge(c,t,x,y,size,angle){
-    c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
-    c.lineWidth=.032;c.strokeStyle='#081828';
-    c.fillStyle=['siege','armor','reinforced','restore'].includes(t.branch)?'#d9ad6c':['cadence','swarm','service','thaw'].includes(t.branch)?'#62c9c1':'#ac9de0';
-    for(const side of [-1,1]){
-      c.save();c.scale(1,side);c.beginPath();
-      if(['siege','armor','restore'].includes(t.branch))c.rect(-.24,.25,.44,.115);
-      else if(['swarm','cadence','service','thaw'].includes(t.branch)){c.rect(-.2,.25,.52,.065);c.rect(-.18,.345,.37,.055)}
-      else{c.moveTo(-.28,.17);c.lineTo(-.41,.42);c.lineTo(.22,.27);c.closePath()}
-      c.fill();c.stroke();c.restore();
-    }
-    if(t.mastery){c.rotate(Math.PI/4);c.fillStyle='#ffe5a0';c.fillRect(-.083,-.083,.166,.166);c.strokeRect(-.083,-.083,.166,.166)}
-    c.restore();
   }
   const relics={
     frost:['凝霜透镜','对减速或冻结目标的直接攻击 +10%'],
@@ -174,15 +161,16 @@ const frontier=(()=>{
     bag[key]=true;sessionNotice('获得遗物 · '+relics[key].join('  '));
   }
   function boss(m){
-    if(!gameData.rogue)return;
-    const wave=m.spawnWave;
-    m.form=['铁壁','时隙','虫母'][wave===50?2:(Math.floor(wave/20)-1)%3];
+    if(!gameData.rogue&&!practice?.form)return;
+    const wave=m.spawnWave,forms=Object.keys(atlas.forms);
+    m.form=practice?.form||forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length];
     m.name=m.form+'领主';m.formTime=0;
     advanceBoss(m,0);
-    sessionNotice({铁壁:'铁壁 · 装甲持续 3 秒，随后暴露弱点 2 秒',时隙:'时隙 · 半血向入口回溯 3 格，随后提速 18%',虫母:'虫母 · 每 5 秒召唤，半血后每 3 秒召唤'}[m.form]);
+    sessionNotice(m.form+' · '+atlas.forms[m.form][1]);
   }
   function advanceBoss(m,dt=gameData.effectiveDeltaTime){
     m.formTime+=dt;
+    atlas.advance(m);
     if(m.form==='铁壁')m.phaseHint=m.formTime%5<3?'装甲':'破绽';
     if(m.form==='时隙'&&!m.rewound&&m.health<=m.maxHealth*.5){
       m.rewound=true;m.phaseHint='跃迁';m.speed*=1.18;
@@ -223,6 +211,7 @@ const frontier=(()=>{
     const g=gameData,b=fieldOps.log();
     if(b.recorded===g.currentWave)return;
     b.recorded=g.currentWave;
+    atlas.finish(won);
     const rows=history();
     rows.unshift({map:mapConfigs[g.selectedMap].name,wave:g.currentWave,won,kills:g.currentGameKills,
       date:Date.now(),difficulty:getDifficultyName(g.difficulty),challenge:currentChallengeRule().name,rogue:!!g.rogue});
@@ -312,14 +301,17 @@ const frontier=(()=>{
       <label class="op-line">初始金币<input id="sim-gold" type="number" min="0" max="99999999" value="200000"></label>
       <label class="op-line">每波数量<input id="sim-count" type="number" min="1" max="1000" value="50"></label>
       <select id="sim-mob" aria-label="演练敌人"><option value="">自然混编 · 保留首领波</option></select>
+      <select id="sim-form" aria-label="首领形态" hidden><option value="">普通首领</option></select>
       <button id="sim-play">开始演练 · 普通难度</button><p role="status"></p></div></div>`;
     const maps=$('sim-map');
     for(const [id,map] of Object.entries(mapConfigs))if(map.routes.length)maps.add(new Option(map.name,id,false,g.selectedMap===id));
     maps.onchange=()=>drawPreview(main.querySelector('canvas'),mapConfigs[maps.value]);maps.onchange();
     for(const m of g.monsterTypes)$('sim-mob').add(new Option(m.name+(m.id==='boss'?' · 每波一只':''),m.id));
+    for(const form of Object.keys(atlas.forms))$('sim-form').add(new Option(form+'领主',form));
+    $('sim-mob').onchange=()=>{$('sim-form').hidden=$('sim-mob').value!=='boss'};
     $('sim-play').onclick=()=>{
       if([...main.querySelectorAll('input')].some(el=>!el.value||!el.reportValidity()))return;
-      practice={wave:$('sim-wave').valueAsNumber,gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,type:$('sim-mob').value};
+      practice={wave:$('sim-wave').valueAsNumber,gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,type:$('sim-mob').value,form:$('sim-mob').value==='boss'?$('sim-form').value:''};
       previous={selectedMap:g.selectedMap,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
       for(const k of ['waveSettings','achievements','towerSkins'])g[k]=structuredClone(g[k]);
       g.selectedMap=maps.value;lab.close();startGame('normal');
@@ -343,7 +335,8 @@ const frontier=(()=>{
     };
   }
   function show(key){
-    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],daily:['每日挑战',daily],history:['历史战报',showHistory]};
+    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],lanes:['变轨防线',()=>atlas.switchboard(main)],
+      models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory]};
     const nav=lab.querySelector('nav');nav.replaceChildren();
     for(const [id,[title]] of Object.entries(tabs)){
       const button=document.createElement('button');
@@ -367,12 +360,21 @@ const frontier=(()=>{
     $('relic-list').ontoggle=()=>{
       const section=$('relic-list').querySelector('section');
       section.textContent=gameData.rogue?'铁壁周期露出破绽，时隙半血回溯，虫母半血加速孵化。击败首领随机获得一件未持有的遗物。':'开启肉鸽模式后可遇到变体首领，击败它们可收集本局遗物。';
+      if(gameData.rogue){
+        const next=Math.ceil((gameData.currentWave+1)/20)*20;
+        const wave=!gameData.waveSettings.endlessMode&&next>50?50:next;
+        const form=Object.keys(atlas.forms)[wave===50?2:(wave/20-1)%6];
+        section.textContent='第 '+wave+' 波 · '+form+'领主。'+atlas.forms[form][1];
+        for(const boss of gameData.monsters.filter(m=>m.form&&m.health>0)){
+          const p=document.createElement('p');p.textContent='在场 · '+boss.form+'领主　'+atlas.forms[boss.form][1];section.append(p);
+        }
+      }
       for(const [id,[name,desc]] of Object.entries(relics)){
         const p=document.createElement('p');p.textContent=(gameData.rogue?.relics?.[id]?'◆ ':'◇ ')+name+' · '+desc;section.append(p);
       }
     };
   }
   function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)}
-  return {init,show,start,leave,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,badge,mapFrom,
+  return {init,show,start,leave,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
     validBuild,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,get practice(){return practice}};
 })();

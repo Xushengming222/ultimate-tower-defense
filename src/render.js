@@ -237,6 +237,7 @@ function renderPath() {
   ctx.save();
   ctx.translate(gameData.gridOffset.x, gameData.gridOffset.y);
   paintRoutes(ctx, mapConfigs[gameData.selectedMap], gameData.cellSize, false);
+  atlas.mark(ctx,mapConfigs[gameData.selectedMap],gameData.cellSize,gameData.currentWave);
   ctx.restore();
 }
 
@@ -418,8 +419,11 @@ function renderTowers() {
     const progress = shot ? (now - shot.time) / shot.duration : 1;
     const active = progress >= 0 && progress < 1;
     const recoil = active && heavyGuns.has(tower.type) ? .09*size*Math.sin(Math.PI*Math.sqrt(progress)) : 0;
-    unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level);
-    if(tower.branch)frontier.badge(ctx,tower,x,y,size,angle);
+    unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level,undefined,tower);
+    if(tower.jamUntil>gameData.skillClock){
+      ctx.save();ctx.translate(x,y);ctx.strokeStyle='#dfa1ff';ctx.lineWidth=2;ctx.setLineDash([3,3]);
+      ctx.beginPath();ctx.arc(0,0,size*.45,0,Math.PI*2);ctx.stroke();ctx.restore();
+    }
     if(['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen){
       const aura={flame:'#ff9b52',beacon:'#f5c451',amplifier:'#bf7cff',bastion:'#5aa9d6'}[tower.type];
       ctx.save();ctx.beginPath();ctx.arc(x,y,attackRange(tower)*size,0,Math.PI*2);
@@ -489,6 +493,9 @@ function updateTowerReadout() {
   if (t.guardTime>0) buffs.push('濒危保护');
   if (t.isPoisoned) buffs.push('中毒 · 伤害减半');
   if (t.isFrozen) buffs.push('冻结');
+  if (t.jamUntil>g.skillClock)buffs.push('干扰 · 攻速 −45%');
+  if (t.branch)buffs.push(frontier.branches[t.branch][0]);
+  if (t.mastery)buffs.push(frontier.branches[t.mastery][0]);
   if (t.type==='hunter')buffs.push('追猎 '+(t.skillActive?5:t.focusStacks||0)+'/5');
   const eventName={towerCooldown:'射速提升',towerBonus:'炮塔强化',towerRange:'射程提升',damageBoost:'伤害提升',criticalBoost:'暴击提升'}[event];
   if (eventName) buffs.push(eventName);
@@ -617,7 +624,8 @@ function renderMonsters() {
     ctx.beginPath();
     ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);
     ctx.fill();
-    unitArt.stamp(ctx,'enemy',m.type,x,y,s);
+    unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
+    if(m.form)atlas.telegraph(ctx,m,x,y,s);
     if(m.type==='phase' && m.cycle>=3){
       ctx.strokeStyle='#cd9aff';ctx.lineWidth=2.5;
       ctx.beginPath();ctx.arc(x,y,s*.49,0,2*Math.PI);ctx.stroke();
@@ -670,7 +678,7 @@ function renderMonsters() {
         labels.push({x,y:ly,half,name,elite:false});
     }
     if ((!skipNames || boss) && !m.isGhostInvisible) {
-      const name=boss?'BOSS · '+(m.spawnWave??gameData.currentWave)+'波':m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
+      const name=boss?(m.form||'BOSS')+' · '+(m.spawnWave??gameData.currentWave)+'波':m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
       const ly=y+s*.49+font*.42, half=name.length*font*.5+2;
       if (!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half)) {
         labels.push({x,y:ly,half,name,elite:m.isElite||boss});

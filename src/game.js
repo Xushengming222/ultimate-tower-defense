@@ -845,8 +845,9 @@ function changeGameState(state) {
         if(challengeModeSelect)challengeModeSelect.value=gameData.challengeMode||'standard';
         const mission = mapConfigs[gameData.selectedMap];
         drawPreview(document.getElementById('mission-preview'),mission);
+        if(mission.rotation)atlas.mark(document.getElementById('mission-preview').getContext('2d'),mission,20,1,true);
         document.getElementById('mission-name').textContent = mission.name;
-        document.getElementById('mission-cores').textContent = mission.cores.length + ' 个核心';
+        document.getElementById('mission-cores').textContent = mission.cores.length + ' 个核心'+(mission.rotation?' · 每 '+mission.rotation+' 波换线':'');
         refreshMissionStats();
         break;
       case 'encyclopedia':
@@ -1646,6 +1647,7 @@ function startGame(difficulty) {
     ? {last:0,ranks:{},offer:null} : null;
   gameData.difficulty = difficulty;
   frontier.start();
+  atlas.start();
 
   // 设置初始金钱
   gameData.money = frontier.practice?.gold ?? Math.floor(gameData.difficultySettings[difficulty].initialMoney * currentChallengeRule().initial);
@@ -2142,6 +2144,7 @@ function reduceHealth(monster,amount) {
 }
 function updateAchievementKills(monster,defer=false) {
   const a=gameData.achievements, p=progress(), wave=monster.spawnWave??gameData.currentWave;
+  atlas.kill(monster);
   a.totalKills++;
   if(monster.type===gameData.waveSettings.bossMonster)a.bossKills++;
   a.maxCombo=Math.max(a.maxCombo,gameData.killStreak);
@@ -2702,9 +2705,9 @@ function monsterRoute(monster) {
 }
 
 let nextLane = 0;
-function spawnPosition() {
-  const routes = mapConfigs[gameData.selectedMap].routes;
-  const route = routes[nextLane++ % routes.length];
+function spawnPosition(wave=gameData.currentWave) {
+  const map=mapConfigs[gameData.selectedMap];
+  const route=map.rotation?atlas.route(map,wave):map.routes[nextLane++ % map.routes.length];
   return {route, position: {...route[0]}};
 }
 
@@ -2761,6 +2764,8 @@ function startWave() {
   fieldOps.wave();
   fieldOps.refreshUndo();
   frontier.weatherNotice();
+  const map=mapConfigs[gameData.selectedMap];
+  if(map.rotation&&(gameData.currentWave-1)%map.rotation===0)sessionNotice(atlas.forecast(map,gameData.currentWave));
   soundManager.playSound('waveStartSound');
   updateAchievementMaxWave(gameData.currentWave);
   gameData.pendingWaveGold += waveBonus(gameData.currentWave);
@@ -3367,7 +3372,7 @@ function spawnBatch(batch) {
     const group=groups[batch.tick++ % groups.length];
     if (!group.queue.length) continue;
     const monster=group.queue.shift();
-    Object.assign(monster,spawnPosition());
+    Object.assign(monster,spawnPosition(monster.spawnWave));
     gameData.monsters.push(monster);
     gameData.monstersSpawned++;
     return groups.some(g=>g.queue.length);
@@ -3469,7 +3474,9 @@ function updateBossHealthBar() {
     row.dataset.value=key;
     row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
     const repeated=bosses.some(other=>other!==boss && other.spawnWave===boss.spawnWave);
-    row.children[1].textContent=(boss.phaseHint||boss.form||'BOSS')+' · '+(boss.spawnWave??g.currentWave)+'波'+(repeated?' #'+(i+1):'');
+    const title=boss.form&&boss.phaseHint&&boss.form!==boss.phaseHint&&!boss.phaseHint.startsWith(boss.form)
+      ?boss.form+' '+boss.phaseHint:boss.phaseHint||boss.form||'BOSS';
+    row.children[1].textContent=title+' · '+(boss.spawnWave??g.currentWave)+'波'+(repeated?' #'+(i+1):'');
     row.lastChild.textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
   });
 }
@@ -4125,11 +4132,11 @@ function setAim(event) {
 // 显示炮塔信息
 function showTowerInfo(tower) {
   const header=document.querySelector('.tower-info-header');
-  const model=tower.type+'-'+tower.level+'-'+gameData.towerSkins.currentSkin;
+  const model=[tower.type,tower.level,gameData.towerSkins.currentSkin,tower.branch,tower.mastery].join('-');
   if (header.dataset.model!==model) {
     header.dataset.model=model;
     header.querySelector('.unit-icon')?.remove();
-    header.prepend(unitArt.icon('tower',tower.type,tower.level));
+    header.prepend(unitArt.icon('tower',tower.type,tower.level,undefined,tower));
   }
   // 存储当前选中的炮塔（用于查看信息）
   if (gameData.selectedTowerForInfo !== tower) {
@@ -4163,6 +4170,7 @@ function showTowerInfo(tower) {
   } else if (tower.type === 'poison') {
     towerInfoSpecial.textContent = tower.special.replace('12点', poisonDose(tower)+'点');
   } else towerInfoSpecial.textContent = gameData.towerTypes.find(t=>t.id===tower.type)?.special||tower.special;
+  if(tower.jamUntil>gameData.skillClock)towerInfoSpecial.textContent+=' · 干扰减速 '+Math.ceil((tower.jamUntil-gameData.skillClock)/1000)+' 秒';
   if(tower.supportDamageReduction>0)towerInfoSpecial.textContent+=' · 穹顶减伤 '+Math.round(100*tower.supportDamageReduction)+'%';
 
   // 显示建筑技能等级（如果该炮塔类型有对应的建筑技能）

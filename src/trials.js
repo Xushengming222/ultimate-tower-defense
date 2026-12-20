@@ -22,6 +22,27 @@ const trials=(()=>{
       hint:'四路敌人共用一座核心。让速射炮和激光炮触发过热，再用重炮抓住三秒的增伤窗口。',
       waves:[{heavy:12,fast:16},{drone:20,mech:9},{phase:12,carapace:14,shield:6},{breaker:8,healer:6,mech:10,drone:12},{boss:1}]}
   ];
+  const chapterSize=stages.length;
+  stages.push(
+    {id:'circuit',name:'霜电回路',map:'basin',tag:'超导',wave:11,gold:4600,link:0,need:6,
+      hint:'先用冰锥炮在弯道标记，再让电磁炮接力。把两塔的索敌设为同一种，留出持续攻击时间。',
+      waves:[{bulwark:12,heavy:8},{mirror:10,fast:12},{truck:8,parasite:5,shielder:8}]},
+    {id:'venom',name:'雾锁王冠',map:'crown',tag:'毒爆',wave:15,gold:6200,link:1,need:5,
+      hint:'毒气炮射程稍向入口前移，让火箭炮在后方引爆毒层。注意钻地虫短暂躲避锁定。',
+      waves:[{mender:10,heavy:10},{burrow:9,mirror:8,walker:4},{priest:6,truck:10,healer:5}]},
+    {id:'split',name:'双镜交锋',map:'relay',tag:'折射',wave:18,gold:8400,link:5,need:5,
+      hint:'激光炮和光棱塔同时瞄准路口，标记后的首次反射才会触发折射。护航舰需要额外防空火力。',
+      waves:[{heavy:14,mirror:9},{drone:16,escort:5,fast:9},{absorber:10,truck:8,jammer:5},{phase:10,healer:6,mech:12}]},
+    {id:'convoy',name:'封锁空港',map:'trident',tag:'精准防空',wave:22,gold:11800,limit:12,form:'机械母舰',
+      hint:'让防空炮优先锁定护航舰。机械母舰的装甲模块属于地面目标，集中火力先拆模块。',
+      waves:[{escort:5,drone:18},{truck:9,parasite:6,fast:8},{drone:20,escort:8,jammer:6},{boss:1}]},
+    {id:'twins',name:'双子陷阱',map:'wings',tag:'共生首领',wave:27,gold:14600,silent:true,form:'深渊双子',
+      hint:'两只首领共用生命。把主力放在双路线交汇处，利用贯穿与反射同时命中两个目标。三星要求保留玩家技能。',
+      waves:[{mirror:14,walker:8},{drone:18,escort:5},{burrow:9,truck:9,priest:7},{boss:1}]},
+    {id:'caldera',name:'火山禁区',map:'fortress',tag:'熔岩泰坦',wave:36,gold:22800,budget:24500,form:'熔岩泰坦',
+      hint:'泰坦受到连续直击会加速。狙击炮与重炮适合低频重击，优先升级单发伤害，注意留出防空预算。',
+      waves:[{truck:12,parasite:10},{priest:9,charger:16},{drone:21,escort:6},{jammer:8,healer:6,mech:12},{boss:1}]}
+  );
   let selected=0;
   const active=()=>frontier.practice?.trial;
   const number=()=>gameData.currentWave-active().wave+1;
@@ -42,6 +63,7 @@ const trials=(()=>{
     return [
       ['守住全部 '+s.waves.length+' 波',true],
       ['核心和护盾均未受伤',g.currentGameDamageTaken===0],
+      s.link!=null?['触发「'+s.tag+'」至少 '+s.need+' 次',(b.field?.links?.[s.link]?.n||0)>=s.need]:
       s.limit?['累计建造不超过 '+s.limit+' 座',b.towersBuilt<=s.limit]:
         s.silent?['不使用玩家技能',b.skillsUsed===0]:
         ['累计花费不超过 '+s.budget.toLocaleString('zh-CN')+' 金币',b.moneySpent<=s.budget]
@@ -70,10 +92,20 @@ const trials=(()=>{
       <p id="trial-hint"></p><button id="trial-play">开始试炼</button></div></div>
       <p class="trial-foot">点按敌人查看应对方法。开局暂停布防，清场后手动开波。每关记录单局最高星数，未通关不计星。试炼不写入战局存档、成就和生涯。</p>`;
     const list=main.querySelector('.trial-stages');
+    const chapters=document.createElement('div');chapters.className='atlas-tabs trial-chapters';
+    list.before(chapters);
+    ['基础防线','进阶战术'].forEach((label,i)=>{
+      const b=document.createElement('button');
+      const earned=stages.slice(i*chapterSize,(i+1)*chapterSize).reduce((sum,s)=>sum+score(data,s),0);
+      b.textContent=label+' · '+earned+' / 18';
+      b.setAttribute('aria-pressed',Math.floor(selected/chapterSize)===i);
+      b.onclick=()=>{selected=i*chapterSize;show(main)};
+      chapters.append(b);
+    });
     function select(i){
       selected=i;
       const s=stages[i],map=mapConfigs[s.map];
-      for(const [j,b] of [...list.children].entries())b.setAttribute('aria-pressed',String(i===j));
+      for(const [j,b] of [...list.children].entries())b.setAttribute('aria-pressed',String(i%chapterSize===j));
       drawPreview(main.querySelector('canvas'),map);
       $('trial-title').textContent=s.name+' · '+s.tag;
       $('trial-info').textContent=map.name+'　'+s.gold.toLocaleString('zh-CN')+' 初始金币　强度 '+s.wave+'–'+(s.wave+s.waves.length-1)+' 波';
@@ -93,9 +125,10 @@ const trials=(()=>{
       $('trial-play').onclick=()=>launch(i);
     }
     stages.forEach((s,i)=>{
+      if(Math.floor(i/chapterSize)!==Math.floor(selected/chapterSize))return;
       const b=document.createElement('button');
       b.dataset.trial=s.id;
-      b.innerHTML='<small>0'+(i+1)+'</small><b>'+s.name+'</b><span>'+stars(score(data,s))+'</span>';
+      b.innerHTML='<small>'+String(i+1).padStart(2,'0')+'</small><b>'+s.name+'</b><span>'+stars(score(data,s))+'</span>';
       b.onclick=()=>select(i);list.append(b);
     });
     select(selected);
@@ -134,12 +167,14 @@ const trials=(()=>{
     const s=active();
     if(!s||!gameData.isPaused||!$('trial-brief')?.open)return;
     const g=gameData,host=$('trial-brief').querySelector('section');
-    const stamp=[s.id,number(),g.gameStats.towersBuilt,g.gameStats.moneySpent,g.gameStats.skillsUsed,g.currentGameDamageTaken].join('/');
+    const triggered=g.gameStats.field?.links?.[s.link]?.n||0;
+    const stamp=[s.id,number(),triggered,g.gameStats.towersBuilt,g.gameStats.moneySpent,g.gameStats.skillsUsed,g.currentGameDamageTaken].join('/');
     if(host.dataset.stamp===stamp)return;
     host.dataset.stamp=stamp;
     const next=s.waves[number()];
     host.innerHTML=goals(s).map(([label,ok])=>'<div class="'+(ok?'':'missed')+'">'+(ok?'◇ ':'× ')+label+'</div>').join('')+
       '<p>已建 '+g.gameStats.towersBuilt+' 座 · 花费 '+g.gameStats.moneySpent+' 金币</p><p>'+s.hint+'</p>';
+    if(s.link!=null)host.insertAdjacentText('beforeend',s.tag+'累计 '+triggered+' / '+s.need+' 次');
     for(const [wave,name] of [[current(),'本波'],[next,'下波']]){
       if(!wave)continue;
       const list=document.createElement('div');list.className='trial-units';
@@ -173,7 +208,7 @@ const trials=(()=>{
     home.onclick=back;
     const retry=footer.lastElementChild;
     retry.textContent='重试';retry.onclick=()=>startGame('normal');
-    if(won&&selected<stages.length-1){
+    if(won&&(selected+1)%chapterSize!==0){
       const next=document.createElement('button');next.textContent='下一关';
       next.onclick=()=>{changeGameState('menu');launch(selected+1)};
       footer.append(next);

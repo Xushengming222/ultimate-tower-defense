@@ -75,9 +75,19 @@ const fieldOps=(()=>{
     if(t.rateSource)record(t.rateSource).assists++;
   }
   function breach(m){
-    const rows=log().breaches;
+    const book=log(),rows=book.breaches;
     const r=rows[m.type]??={count:0,last:0};
     r.count++;r.last=gameData.currentWave;
+    const g=gameData,map=mapConfigs[g.selectedMap],path=monsterRoute(m);
+    let lane=map.routes.indexOf(path);
+    if(lane<0)lane=map.routes.findIndex(a=>a.length===path.length&&a.every((p,i)=>p.x===path[i].x&&p.y===path[i].y));
+    const damage=m.type==='boss'?BOSS_CORE_DAMAGE:m.coreDamage;
+    const drain=m.type==='breaker'?Math.min(25,g.coreShield):0;
+    const shield=drain+Math.min(g.coreShield-drain,damage);
+    const history=book.impacts??=[];
+    history.push({id:m.type,lane,air:!!m.isFlying,form:m.form,wave:m.spawnWave??g.currentWave,
+      hp:Math.ceil(100*m.health/m.maxHealth),shield,loss:Math.min(g.coreHealth,damage+drain-shield)});
+    if(history.length>32)history.shift();
   }
   function wave(){
     const b=log(),p=progress(),stats=gameData.gameStats;
@@ -143,6 +153,11 @@ const fieldOps=(()=>{
     for(const [id,name] of Object.entries({damage:'有效伤害',dps:'平均 DPS',kills:'击杀',value:'每百金币伤害',over:'溢出伤害',healing:'修复量',prevented:'减伤量'}))$('op-sort').add(new Option(name,id,false,id===sort));
     $('op-sort').onchange=e=>{sort=e.target.value;draw()};
     links.list(body,b.links||{});
+    if(b.impacts?.length){
+      const last=b.impacts.at(-1),btn=document.createElement('button');
+      btn.className='impact-jump';btn.textContent='最近受击 · '+(last.form||g.monsterTypes.find(m=>m.id===last.id)?.name||'敌人')+'　查看路线与补防建议 ↗';
+      btn.onclick=()=>{tab='heat';draw()};body.prepend(btn);
+    }
     const list=body.querySelector('.op-list');
     if(!rows.length)list.textContent='建造第一座塔后，这里会记录它的战斗贡献。';
     for(const r of rows){
@@ -163,6 +178,36 @@ const fieldOps=(()=>{
     c.strokeStyle='#607d9a35';
     for(let i=0;i<216;i++)c.strokeRect(i%18*40,Math.floor(i/18)*40,40,40);
     return c;
+  }
+  function impacts(rows){
+    if(!rows?.length)return;
+    const map=mapConfigs[gameData.selectedMap],card=document.createElement('section');
+    card.className='op-impact';
+    card.innerHTML='<div class="op-line"><strong>核心受击</strong><select aria-label="回看最近受击"></select></div><div class="impact-body"><div><b></b><p></p><small></small></div><button>检查路线</button></div>';
+    const select=card.querySelector('select'),action=card.querySelector('button');
+    const list=rows.slice().reverse();
+    for(const r of list){
+      const unit=gameData.monsterTypes.find(m=>m.id===r.id);
+      const name=r.form?r.form+'领主':unit?.name||'敌人';
+      select.add(new Option('第 '+r.wave+' 波 · '+name+' · '+(r.air?'空中':'地面'),select.length));
+    }
+    function inspect(){
+      const r=list[select.selectedIndex],route=map.routes[r.lane],goal=route?.at(-1);
+      const core=goal&&map.cores.findIndex(p=>p.x===goal.x&&p.y===goal.y)+1;
+      const title=card.querySelector('b');
+      title.textContent=(core?String.fromCharCode(65+r.lane)+' 线 → '+core+' 号核心　':'')+'护盾 −'+Math.round(r.shield)+'　生命 −'+Math.round(r.loss);
+      const report=route&&coverage.analyze(route,r.air,gameData.towers);
+      const gap=report?Math.max(0,report.total-report.covered):0;
+      card.querySelector('p').textContent='抵达时剩余生命 '+r.hp+'%'+(report?' · 当前'+(gap>.01?'未覆盖 '+Number(gap.toFixed(1))+' 格':'射程覆盖全线'):'');
+      const [type,hint]=enemyBrief.counter(r.id)||['energy','优先加固出口。'];
+      const counter=gameData.towerTypes.find(t=>t.id===type);
+      const detail=Object.hasOwn(atlas.forms,r.form)?atlas.forms[r.form][1]:hint;
+      card.querySelector('small').textContent=(counter?.name||'补防')+' · '+detail;
+      action.disabled=!route;action.textContent=r.air?'查看航线 ↗':'查看道路 ↗';
+      action.onclick=()=>coverage.mount(body,board,review,r.air,type,undefined,r.lane);
+    }
+    select.onchange=inspect;inspect();
+    body.querySelector('.review-tabs').after(card);
   }
   function review(){
     const b=log(),g=gameData;
@@ -196,6 +241,7 @@ const fieldOps=(()=>{
       const w=552/Math.max(6,rows.length);
       chart.fillStyle=['#64ddcb','#f6bd70'][k];chart.fillRect(4+w*(i+.45*k),162,w*.42,-132*n/peak);
     }));
+    impacts(b.impacts);
     const leaks=body.querySelector('.op-leaks');
     leaks.textContent='尚无敌人抵达核心';
     for(const [id,r] of Object.entries(b.breaches)){
@@ -387,7 +433,7 @@ const fieldOps=(()=>{
       paint();$('op-count').textContent='已选 '+selected.size+' / '+g.towers.length;
       $('op-result').textContent=msg;
       const aim=$('op-aim'),units=[...selected];
-      squadStatus();evolution(units);
+      squadStatus();evolution(units);refreshOrders();
       aim.disabled=!units.some(supportsAim);
       for(const option of aim.options){
         if(!option.value)continue;
@@ -439,7 +485,7 @@ const fieldOps=(()=>{
       option.dataset.label=btn.textContent;
       $('op-aim').add(option);
     }
-    orders.group($('op-evolution'),()=>selected,sync);
+    const refreshOrders=orders.group($('op-evolution'),()=>selected,sync);
     $('op-aim').onchange=e=>{
       const towers=[...selected].filter(t=>supportsMode(t,e.target.value));
       if(guardUndo&&towers.some(isRearGuard))guardUndo=null;
@@ -583,11 +629,13 @@ function fieldValidate(file){
     if(s[k].length!==gameData[k].length||gameData[k].some(item=>!s[k].some(o=>o.id===item.id)))throw Error();
   }
   for(const t of s.towers)if(!validPoint(t.position)||!s.towerTypes.some(b=>b.id===t.type)||!Number.isInteger(t.level)||t.level<1||t.level>50||!(t.fireRate>=.001)||!frontier.validBuild(t))throw Error();
-  if(s.towers.some(t=>!validSquads(t.squadMask)||t.autoLevel!=null&&(!Number.isInteger(t.autoLevel)||t.autoLevel<0||t.autoLevel>50)||
+  if(s.towers.some(t=>!validSquads(t.squadMask)||t.guardRange!=null&&!orders.validGuard(t.guardRange)||t.autoLevel!=null&&(!Number.isInteger(t.autoLevel)||t.autoLevel<0||t.autoLevel>50)||
     t.targetMode!=null&&typeof t.targetMode!=='string'))throw Error();
   if(s.rogue?.offer&&!s.rogue.offer.every(id=>Object.hasOwn(expeditionCards,id)||contracts.some(c=>c.id===id)))throw Error();
   if(s.rogue?.task&&!Object.hasOwn(expeditionCards,s.rogue.task.id))throw Error();
   const field=s.gameStats.field;
+  if(field?.impacts&&(!Array.isArray(field.impacts)||field.impacts.length>32||field.impacts.some(r=>!r||!Number.isInteger(r.lane)||
+    r.lane< -1||r.lane>=map.routes.length||![r.loss,r.shield,r.hp,r.wave].every(Number.isFinite)||!s.monsterTypes.some(t=>t.id===r.id))))throw Error();
   if(field?.killsAt&&(!Array.isArray(field.killsAt)||field.killsAt.length!==216||!field.killsAt.every(Number.isFinite)))throw Error();
   if(field&&(!Array.isArray(field.ledger)||!Array.isArray(field.retired)||!Array.isArray(field.heat)||field.heat.length!==216||
       !field.heat.every(Number.isFinite)||field.retired.some(t=>!validPoint(t.position)||!t.record)))throw Error();

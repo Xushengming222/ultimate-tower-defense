@@ -150,7 +150,7 @@ const atlas=(()=>{
       const hot=m.hotUntil>m.formTime;
       c.fillStyle=hot?'#86ebef':'#ffb163';
       for(let i=0;i<(hot?12:m.heat||0);i++){c.fillRect(-s*.027,-s*.54,s*.054,s*.08);c.rotate(Math.PI/6)}
-    }
+    }else invasion.signal(c,m,s);
     c.restore();
   }
   function gallery(main){

@@ -6,8 +6,10 @@ function resizeCanvas() {
   const {width,height}=gameData.gridSize;
   const size=Math.min(w/width,h/height);
   const ratio=window.devicePixelRatio||1;
-  gameCanvas.width=Math.round(w*ratio);
-  gameCanvas.height=Math.round(h*ratio);
+  // 同尺寸写入也会清空画布。首次布局和方向变化可能连续触发两次观察回调。
+  const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
+  if(gameCanvas.width!==pw)gameCanvas.width=pw;
+  if(gameCanvas.height!==ph)gameCanvas.height=ph;
   gameCanvas.style.width=w+'px';
   gameCanvas.style.height=h+'px';
   gameData.gridOffset={x:(w-size*width)/2,y:(h-size*height)/2};

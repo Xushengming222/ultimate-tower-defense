@@ -22,7 +22,7 @@ const blueprints=(()=>{
     if(!plan||!Array.isArray(plan.towers)||plan.towers.length>216)return [];
     const cells=new Set();
     return plan.towers.filter(t=>{
-      if(!t||!validSquads(t.squadMask)||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=18||t.y<0||t.y>=12||!gameData.towerTypes.some(b=>b.id===t.type))return false;
+      if(!t||!orders.validGuard(t.guardRange)||!validSquads(t.squadMask)||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=18||t.y<0||t.y>=12||!gameData.towerTypes.some(b=>b.id===t.type))return false;
       const id=t.x+18*t.y;
       if(cells.has(id))return false;
       cells.add(id);return true;
@@ -111,6 +111,7 @@ const blueprints=(()=>{
           const tower=g.towers[n];
           if(supportsMode(tower,t.aim)&&modes.has(t.aim))tower.targetMode=t.aim;
           if(t.squadMask)tower.squadMask=t.squadMask;
+          if(t.guardRange)tower.guardRange=t.guardRange;
           placed.push({t:tower,voucher});
         }
         fieldOps.remember(placed);
@@ -163,7 +164,7 @@ const blueprints=(()=>{
     }
     $('bp-store').onclick=()=>{
       if(!g.towers.length||plans[slot]&&!confirm('覆盖蓝图 '+(slot+1)+' 的原布局？'))return;
-      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,aim:t.targetMode||'nearest',squadMask:t.squadMask||0}))});
+      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,aim:t.targetMode||'nearest',squadMask:t.squadMask||0,guardRange:t.guardRange||0}))});
     };
     $('bp-delete').onclick=()=>{if(plans[slot]&&confirm('删除蓝图 '+(slot+1)+'？当前战局不受影响。'))store(null)};
     $('bp-export').onclick=()=>{
@@ -182,7 +183,7 @@ const blueprints=(()=>{
         for(const route of map.routes)for(const p of route)blocked.add(p.x+','+p.y);
         if(!towers.length||towers.length!==file.towers.length||towers.some(t=>!modes.has(t.aim)||blocked.has(t.x+','+t.y)))throw Error();
         if(!confirm('将 '+towers.length+' 个塔位导入蓝图 '+(slot+1)+'？'+(plans[slot]?'原蓝图会被覆盖。':'')+'导入不会自动建造。'))return;
-        store({name:map.name,terrain:code,towers:towers.map(({x,y,type,aim,squadMask=0})=>({x,y,type,aim,squadMask}))});
+        store({name:map.name,terrain:code,towers:towers.map(({x,y,type,aim,squadMask=0,guardRange=0})=>({x,y,type,aim,squadMask,guardRange}))});
       },()=>{if(current())note.textContent='蓝图无效，原布局已保留。'});
     };
     select(slot);

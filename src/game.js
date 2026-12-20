@@ -1353,6 +1353,7 @@ function usePlayerSkill(skillId) {
     return;
   }
   gameData.skillPoints = Math.max(0,gameData.skillPoints-skill.cost);
+  voyage.replenish();
 
   executePlayerSkill(skill);
   refreshEnergy();
@@ -1744,6 +1745,8 @@ function resetGame() {
   gameData.gameStats.towersBuilt = 0;
   gameData.gameStats.skillsUsed = 0;
   gameData.gameStats.towerDamage = {};
+  delete gameData.gameStats.lastFall;
+  delete gameData.gameStats.armorAlertAt;
   delete gameData.gameStats.field;
   delete gameData.gameStats.progress;
 
@@ -3092,7 +3095,11 @@ function generateMonsters(random=Math.random) {
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  const scripted=frontier.escort()||trials.current()||race.current()||voyage.current();
+  let scripted=frontier.escort()||trials.current()||race.current()||voyage.current();
+  if((sim?.voyage?.hard||sim?.trial)&&scripted?.boss&&Object.keys(scripted).length>1){
+    generateBoss();
+    const {boss,...escorts}=scripted;scripted=escorts;
+  }
   if(sim?.gauntlet)generateBoss();
   if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
@@ -3259,7 +3266,10 @@ function generateMonsters(random=Math.random) {
     const difficulty = gameData.difficultySettings[gameData.difficulty];
     let {health, speed, coreDamage} = monsterStats(monsterData, gameData.currentWave, difficulty);
 
-    if(sim?.voyage?.elite)health=Math.round(health*sim.voyage.enemyPower);
+    if(sim?.voyage){
+      const v=sim.voyage;
+      health=Math.round(health*v.enemyPower*(v.hard?1.18+.15*v.r.land:1));
+    }
     if(sim?.voyage?.r.land===2)speed*=.92;
     if(sim?.voyage?.r.land===1&&monsterType==='drone')speed*=.85;
     // 生成精英怪物
@@ -3395,7 +3405,9 @@ function generateBoss() {
 
   // 应用难度乘数和波数加成
   const difficulty = gameData.difficultySettings[gameData.difficulty];
-  const {health, speed, coreDamage} = monsterStats(bossData, gameData.currentWave, difficulty);
+  let {health, speed, coreDamage} = monsterStats(bossData, gameData.currentWave, difficulty);
+  const expedition=voyage.active();
+  if(expedition?.hard)health=Math.round(health*(2+expedition.r.land*.75));
 
   // 创建BOSS
   const boss = {
@@ -3462,19 +3474,27 @@ function updateBossHealthBar() {
     if(!row) {
       row=document.createElement('div');
       row.className='boss-row';
-      row.innerHTML='<i></i><b></b><span></span>';
+      row.innerHTML='<i></i><b></b><span></span><small></small>';
       bossHealthBar.append(row);
     }
     const hp=Math.ceil(boss.health),max=Math.ceil(boss.maxHealth);
-    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,boss.phaseHint,repeats.has(boss.spawnWave)].join('/');
+    const hint=invasion.status(boss);
+    const route=monsterRoute(boss),end=route.at(-1),cores=mapCores();
+    const core=cores.findIndex(p=>p.x===end.x&&p.y===end.y)+1;
+    const left=Math.ceil(remainingDistance(boss));
+    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,hint,left,core,repeats.has(boss.spawnWave)].join('/');
     if(row.dataset.value===key)return;
     row.dataset.value=key;
     row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
     const repeated=repeats.has(boss.spawnWave);
-    const title=boss.form&&boss.phaseHint&&boss.form!==boss.phaseHint&&!boss.phaseHint.startsWith(boss.form)
-      ?boss.form+' '+boss.phaseHint:boss.phaseHint||boss.form||'BOSS';
+    const title=boss.form||hint||'BOSS';
     row.children[1].textContent=title+' · '+(trials.active()?trials.label(boss.spawnWave):(boss.spawnWave??g.currentWave)+'波')+(repeated?' #'+(i+1):'');
-    row.lastChild.textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
+    row.children[2].textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
+    const pathText=Number.isFinite(left)?(cores.length>1&&core?core+' 号核心 · ':'距核心 ')+left+' 格':'';
+    row.lastChild.textContent=[hint!==title?hint:'',pathText].filter(Boolean).join('　');
+    const warn=left<=5&&!row.classList.contains('imminent');
+    row.classList.toggle('imminent',left<=5);
+    if(warn&&isMobileVersion&&bosses.length>2)bossHealthBar.scrollLeft=0;
   });
 }
 

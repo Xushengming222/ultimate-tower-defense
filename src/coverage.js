@@ -14,7 +14,7 @@ const coverage=(()=>{
   }
   function analyze(route,air,towers){
     const line=air?[route[0],route.at(-1)]:route;
-    const ready=towers.filter(t=>t.health>0&&!t.isFrozen&&canFire(t.type,air)).map(t=>({pos:t.position,r:attackRange(t)}));
+    const ready=towers.filter(t=>t.health>0&&!t.isFrozen&&!(t.movingUntil>gameData.skillClock)&&canFire(t.type,air)).map(t=>({pos:t.position,r:attackRange(t)}));
     let total=0,covered=0,longest=0,run=0;
     const spans=[],gaps=[];
     for(let i=1;i<line.length;i++){
@@ -88,7 +88,7 @@ const coverage=(()=>{
     const ahead=m.isFlying?[m.position,route.at(-1)]:[m.position,...route.slice(m.pathIndex+1)];
     return {index,ahead,name:gameData.monsterTypes.find(t=>t.id===id)?.name||id};
   }
-  function mount(host,board,review,air=false,preferred,enemy){
+  function mount(host,board,review,air=false,preferred,enemy,routeIndex){
     const g=gameData,map=mapConfigs[g.selectedMap];
     const live=g.gameState==='game';
     const focus=live&&locate(enemy,map);
@@ -101,13 +101,13 @@ const coverage=(()=>{
       <div class="op-metrics"><div>覆盖率<b id="cov-percent"></b></div><div>未覆盖<b id="cov-gap"></b></div><div>最长盲区<b id="cov-longest"></b></div></div>
       <select id="cov-type" aria-label="模拟补防塔型"></select><p id="cov-advice" role="status"></p>
       <div class="op-line"><button id="cov-best">推荐位置</button><button id="cov-place">确认建造</button></div></div></div>
-      <p>${air?'无人机按入口到目标核心的直线计算。':'地面敌人按实际转弯路径计算。'}计入当前射程增益，排除冻结、支援建筑和手动发射井。覆盖率只表示射程，不考虑射速、伤害与隐身。</p>`;
+      <p>${air?'无人机按入口到目标核心的直线计算。':'地面敌人按实际转弯路径计算。'}计入当前射程增益，排除冻结、搬迁中、支援建筑和手动发射井。覆盖率只表示射程，不考虑射速、伤害与隐身。</p>`;
     const tabs=host.querySelector('.review-tabs').children;
     tabs[0].onclick=review;
     tabs[1].onclick=()=>mount(host,board,review,false);
     tabs[2].onclick=()=>mount(host,board,review,true);
     const canvas=host.querySelector('canvas'),lane=$('cov-route'),type=$('cov-type'),place=$('cov-place');
-    const active=map.rotation?atlas.stage(map,g.currentWave):0;
+    const active=routeIndex??(map.rotation?atlas.stage(map,g.currentWave):0);
     map.routes.forEach((r,i)=>{
       const to=r.at(-1),n=map.cores.findIndex(p=>p.x===to.x&&p.y===to.y)+1;
       lane.add(new Option(String.fromCharCode(65+i)+' 线 → 核心 '+n+(map.rotation&&active===i?' · 本波':'')+

@@ -21,9 +21,10 @@ function remainingDistance(m) {
   }
   return Math.max(0,rest[m.pathIndex] - (m.progress || 0));
 }
-function arrivalSeconds(m) {
-  const speed=Math.max(.1,m.speed||0);
-  return remainingDistance(m)/(speed*.15);
+function arrivalSeconds(m,distance=remainingDistance(m)) {
+  const speed=Math.max(.1,m.speed||0)*invasion.pace(m);
+  const wait=Math.max(0,(m.waitUntil||0)-gameData.skillClock)/1000;
+  return distance/(speed*.15)+wait+(m.isFrozen?m.frozenDuration||0:0)+(m.isStunned?m.stunDuration||0:0);
 }
 
 function normalSpeed() {
@@ -46,7 +47,7 @@ function coreThreat(urgent=false) {
     if(!(distance<=range))continue;
     if(!urgent)return m;
     // 只在降速时选择预计最先抵达的敌人。拖动倍速条只需判断有无威胁。
-    const eta=distance/Math.max(.1,m.speed||0);
+    const eta=arrivalSeconds(m,distance);
     if(eta<soonest){first=m;soonest=eta}
   }
   return first;
@@ -587,7 +588,7 @@ function syncPauseTools() {
   const gauntlet=frontier.practice?.gauntlet;
   document.querySelector('#pause-tools strong').textContent=voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   const relics=document.getElementById('relic-list');
-  relics.querySelector('summary').textContent=race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
+  relics.querySelector('summary').textContent=voyage.active()?'远征敌情与备用能量':race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;
   trials.pause();
   updatePauseVisibility();
@@ -670,7 +671,7 @@ const enemyBrief=(()=>{
       if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();item.click()}
     };
   }
-  return {bind};
+  return {bind,counter:id=>Object.hasOwn(tips,id)?tips[id]:null};
 })();
 
 // 只在打开情报时统计。待入场数量取自生成队列，避免重复计算提前开的波次。
@@ -697,9 +698,10 @@ function showBattleIntel(){
     const lane=lanes[cores.findIndex(c=>c.x===goal.x && c.y===goal.y)];
     if(!lane)continue;
     const key=m.isFlying?'air':'ground';
-    lane[key]=Math.min(lane[key],remainingDistance(m));
-    lane[m.isFlying?'airEta':'groundEta']=Math.min(lane[m.isFlying?'airEta':'groundEta'],arrivalSeconds(m));
-    if(m.isFlying ? alertRanges.airEnabled&&alertRanges.air&&remainingDistance(m)<=alertRanges.air : alertRanges.ground&&remainingDistance(m)<=alertRanges.ground)
+    const distance=remainingDistance(m),etaKey=m.isFlying?'airEta':'groundEta';
+    lane[key]=Math.min(lane[key],distance);
+    lane[etaKey]=Math.min(lane[etaKey],arrivalSeconds(m,distance));
+    if(m.isFlying ? alertRanges.airEnabled&&alertRanges.air&&distance<=alertRanges.air : alertRanges.ground&&distance<=alertRanges.ground)
       rowFor(m.type).near++;
     if(cores.length>1||mapConfigs[g.selectedMap].rotation){
       const x=Math.round(m.position.x*2),y=Math.round(m.position.y*2);

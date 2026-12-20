@@ -106,6 +106,46 @@ const invasion=(()=>{
     return d;
   }
   function pace(m){const n=g.skillClock;return m.rush>n?1.35:m.frenzy>n?1.25:m.haste>n?1.2:1}
+  function status(m){
+    const now=g.skillClock;
+    const secs=until=>Math.max(0,Math.ceil((until-now)/1000));
+    if(m.form==='虚空巨鲸')return (m.barrier?'盾 '+Math.ceil(m.barrier/m.maxHealth*100)+'% · ':'')+'吞噬 '+secs(m.nextPulse||now+5000)+'s';
+    if(m.modules)return '减伤 '+m.modules.filter(a=>a.health>0).length*25+'%';
+    if(m.twin)return m.waitUntil>now?'共生 · 等待 '+secs(m.waitUntil)+'s':'共生';
+    if(m.form==='熔岩泰坦')return m.rush>now?'暴走 '+secs(m.rush)+'s':'蓄热 '+(m.lastShot>now-1000?m.hits:0)+'/16';
+    return m.phaseHint;
+  }
+  function signal(c,m,s){
+    const now=g.skillClock;
+    const arc=(radius,part,color)=>{
+      if(!(part>0))return;
+      c.strokeStyle=color;c.lineWidth=Math.max(1.5,s*.045);
+      c.beginPath();c.arc(0,0,radius,-Math.PI/2,Math.PI*(2*Math.min(1,part)-.5));c.stroke();
+    };
+    if(m.form==='虚空巨鲸'){
+      arc(s*.53,1-(m.nextPulse-now)/5000,'#baa7ff');
+      arc(s*.59,m.barrier/(m.maxHealth*.15),'#71d2ff');
+      if(m.nextPulse-now<1000&&g.monsters.length<350){
+        c.setLineDash([4,5]);c.globalAlpha=.55;arc(g.cellSize*2,1,'#bfa3ff');
+      }
+    }else if(m.modules){
+      for(const [i,a] of m.modules.entries()){
+        c.fillStyle=a.health>0?'#74e0ea':'#5a677d';
+        const x=(i?1:-1)*s*.48;
+        c.fillRect(x-2,-s*.14,4,s*.28);
+      }
+    }else if(m.twin&&!m.echo&&m.twin.health>0){
+      const dx=(m.twin.position.x-m.position.x)*g.cellSize,dy=(m.twin.position.y-m.position.y)*g.cellSize;
+      c.strokeStyle='#d58cb8';c.lineWidth=1.5;c.setLineDash([3,4]);
+      c.beginPath();c.moveTo(0,0);c.lineTo(dx,dy);c.stroke();
+    }else if(m.form==='熔岩泰坦'){
+      if(m.rush>now)arc(s*.52,(m.rush-now)/3000,'#ff8867');
+      else if(m.lastShot>now-1000){
+        c.fillStyle=m.hits>=12?'#ff785d':'#eac07e';
+        for(let i=0;i<m.hits;i++){c.fillRect(-s*.025,-s*.54,s*.05,s*.075);c.rotate(Math.PI/8)}
+      }
+    }
+  }
   function paint(c,m,x,y,s){
     const n=g.skillClock;
     if(m.module||m.guarded>n||m.signal>n||m.barrier||pace(m)>1){
@@ -113,5 +153,5 @@ const invasion=(()=>{
       c.lineWidth=2;c.beginPath();if(m.module)c.rect(x-s*.44,y-s*.44,s*.88,s*.88);else c.arc(x,y,s*.49,0,6.28);c.stroke();
     }
   }
-  return {begin,step,prepare,fallen,defend,pace,paint};
+  return {begin,step,prepare,fallen,defend,pace,paint,status,signal};
 })();

@@ -11,9 +11,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await page.goto(require('node:url').pathToFileURL('dist/'+name+'.html').href);
    const press=s=>mobile?page.tap(s):page.click(s);
    await press('#home-workshop');await press('[data-tab=voyage]');
-   const battles=await page.evaluate(elite=>{
+   if(process.env.SIEGE==='1')await press('.journey-mode button:last-child');
+   const battles=await page.evaluate(({elite,siege})=>{
     const g=gameData,hp=[];let seed=962;Math.random=()=>((seed=seed*16807%2147483647)/2147483647);
     for(let i=0;i<40;i++){
+      if(siege)document.querySelector('.voyage-tech button:enabled')?.click();
       const opts=[...document.querySelectorAll('.voyage .op-controls button:enabled')];
       (elite&&opts.find(b=>b.textContent.startsWith('精英路线'))||opts[0]).click();
       if(!voyage.active())continue;
@@ -22,6 +24,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
       const score=([x,y])=>routes.reduce((s,path)=>s+path.filter(p=>Math.hypot(x-p.x,y-p.y)<=4.5).length,0);
       slots.sort((a,b)=>score(b)-score(a));
       const roster=['rapid','prism','rocket','sniper','rapid','anti-air','laser','prism','titan','sniper','amplifier','beacon'];
+      if(siege&&g.currentBoss)roster.splice(0,12,'titan','sniper','titan','prism','laser','rapid','anti-air','sniper','beacon','amplifier');
+      if(siege&&voyage.active().r.land===2&&!g.currentBoss)roster[5]='flame';
       for(const [j,type] of roster.entries())if(g.money>=g.towerTypes.find(b=>b.id===type).price){
         g.selectedTower=type;placeTower(...slots[j]);
       }
@@ -34,14 +38,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
       g.isPaused=false;
       for(let j=0;j<7000&&g.gameState==='game';j++){
         g.deltaTime=.05;updateGame();
+        if(siege&&g.gameState==='game'&&g.isWaveActive&&availablePoints()>=55&&!(g.forceUntil>g.skillClock)&&
+          (g.currentBoss&&g.currentBoss.pathIndex>2||g.monsters.length>=9))usePlayerSkill('force');
         if(!g.isWaveActive&&g.gameState==='game')startNextWave();
       }
       if(!g.isVictory)throw Error('failed node '+i+' hp '+g.coreHealth+' kills '+g.currentGameKills);
       hp.push(g.coreHealth);document.querySelector('#victory-restart').click();
     }
-    return {hp,wins:voyage.read().wins};
-   },process.env.ELITE==='1');
-   console.log(battles);assert.equal(battles.wins,1);assert.equal(battles.hp.length,25);
+    return {hp,wins:voyage.read().wins,best:voyage.read().best};
+   },{elite:process.env.ELITE==='1',siege:process.env.SIEGE==='1'});
+   console.log(battles);assert.equal(battles.wins,1);assert.ok(battles.best>=25&&battles.best<=65);assert.equal(battles.hp.length,25);
    assert.deepEqual(errors,[]);await page.close();console.log(name,'OK');
   }
  }finally{await browser.close()}

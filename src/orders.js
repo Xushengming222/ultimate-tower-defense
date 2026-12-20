@@ -10,7 +10,7 @@ const orders=(()=>{
     return !m||validLayer(t.type,{type:m.id,isFlying:m.id==='escort'||m.id==='drone'});
   }
   function score(m,id,d){
-    if(id==='eta')return arrivalSeconds(m)/invasion.pace(m)+Math.max(0,(m.waitUntil||0)-g.skillClock)/1000;
+    if(id==='eta')return arrivalSeconds(m);
     if(id==='elite')return m.isElite?0:1;
     if(id==='medic')return m.type==='healer'||m.type==='mender'?0:1;
     if(id==='fast')return -m.speed*invasion.pace(m);
@@ -20,6 +20,19 @@ const orders=(()=>{
     for(const [id,m] of units){
       const o=new Option('指定 · '+m.name,id);o.dataset.label=o.text;select.add(o);
     }
+  }
+  function addGuard(id,parent,towers,done){
+    const label=document.createElement('label');
+    label.className='ord-defense';label.textContent='自动回防';
+    const select=document.createElement('select');select.id=id;
+    select.add(new Option('关闭','0'));
+    for(let i=1;i<=15;i++)select.add(new Option('距核心 ≤ '+i+' 格',i));
+    select.onchange=()=>{
+      const list=towers().filter(t=>t&&supportsAim(t));
+      for(const t of list)t.guardRange=Number(select.value);
+      done(list.length);
+    };
+    label.append(select);parent.after(label);
   }
   function init(){
     const box=document.querySelector('.aim-options');
@@ -33,9 +46,13 @@ const orders=(()=>{
       t.targetMode=sel.value;syncAimPanel(t);$('aim-status').textContent='已指定 '+label(t.targetMode);
     };
     box.after(sel);
+    addGuard('aim-guard',sel,()=>[g.selectedTowerForInfo],()=>{
+      $('aim-status').textContent='回防条件已更新';
+    });
   }
   function sync(t){
     const sel=$('aim-unit');if(!sel)return;
+    $('aim-guard').value=String(t.guardRange||0);
     sel.value=units.has(t.targetMode)?t.targetMode:'';
     for(const o of sel.options)o.disabled=o.value?!compatible(t,o.value):true;
   }
@@ -46,26 +63,33 @@ const orders=(()=>{
     for(const t of items)t.autoLevel=level>t.level?level:0;
     return true;
   }
-  function tick(){
-    const b=g.gameStats.field;
-    if(!b?.queued||b.checkAt>g.skillClock)return;
-    b.checkAt=g.skillClock+500;
+  function next(b){
     let pick=null,cost,rank;
-    b.queued=false;
+    let count=0;
     for(const t of g.towers){
       if(!(t.autoLevel>t.level&&t.autoLevel<=50)||t.health<=0)continue;
-      b.queued=true;
+      count++;
       const fee=towerUpgradeCost(t);
       if(!(fee>0&&fee<=g.money-Math.max(0,b.reserve||0)))continue;
       const r=t.level+(t.squadMask&b.priority?-51:0);
       if(!pick||r<rank||r===rank&&fee<cost){pick=t;cost=fee;rank=r}
     }
+    return {pick,cost,count};
+  }
+  function tick(){
+    const b=g.gameStats.field;
+    if(!b?.queued||b.queuePaused||b.checkAt>g.skillClock)return;
+    b.checkAt=g.skillClock+500;
+    const {pick,cost,count}=next(b);
+    b.queued=!!count;
     if(!pick)return;
     g.money-=cost;g.gameStats.moneySpent+=cost;pick.invested=(pick.invested??pick.price)+cost;
     upgradeBy(pick,1);recordUpgrade(pick);updateGameInfo();
   }
   function group(host,get,sync){
     append($('op-aim'));
+    addGuard('ord-guard',$('op-aim'),()=>[...get()],n=>sync(n?'已为 '+n+' 座塔设置回防':'请先选择可索敌的建筑'));
+    $('ord-guard').parentNode.insertAdjacentHTML('afterend','<small>敌人进入指定距离时，优先拦截预计最先抵达的目标。地面按各自路线，空中按直线计算。危机解除后恢复原索敌。</small>');
     const b=fieldOps.log();
     const box=document.createElement('details');
     box.innerHTML='<summary>自动升级 · '+g.towers.filter(t=>t.autoLevel>t.level).length+' 座排队</summary>'+
@@ -75,6 +99,9 @@ const orders=(()=>{
       '<small>每半秒为一座塔升一级，同队优先低等级。手动消费不受留金限制。</small>'+
       '<div class="op-line"><button id="ord-go">加入队列</button><button id="ord-stop">移出选中</button></div><small id="ord-msg"></small>';
     box.className='ord-queue';host.before(box);
+    box.insertAdjacentHTML('beforeend','<div class="ord-forecast"><strong></strong><small></small><button id="ord-pause"></button><div id="ord-picks"></div></div>');
+    const pause=$('ord-pause');
+    pause.onclick=()=>{b.queuePaused=!b.queuePaused;sync(b.queuePaused?'已暂停全部自动升级':'自动升级已恢复')};
     $('ord-cash').value=b.reserve??200;$('ord-first').value=b.priority||0;
     function apply(stop){
       const level=stop?0:$('ord-level').valueAsNumber;
@@ -87,6 +114,28 @@ const orders=(()=>{
       sync('队列已更新');
     }
     $('ord-go').onclick=()=>apply(false);$('ord-stop').onclick=()=>apply(true);
+    function refresh(){
+      const units=[...get()].filter(supportsAim);
+      const guard=$('ord-guard');
+      guard.disabled=!units.length;
+      guard.value=units.every(t=>(t.guardRange||0)===(units[0]?.guardRange||0))?String(units[0]?.guardRange||0):'';
+      const {pick,cost,count}=next(b);
+      pause.disabled=!count;pause.textContent=b.queuePaused?'恢复全部':'暂停全部';
+      box.firstChild.textContent='自动升级 · '+count+' 座'+(b.queuePaused?'已暂停':'排队');
+      const list=$('ord-picks');list.replaceChildren();
+      const title=t=>g.towerTypes.find(u=>u.id===t.type).name+' ('+(t.position.x+1)+','+(t.position.y+1)+')';
+      let pending=0;
+      for(const t of g.towers){
+        if(!(t.autoLevel>t.level&&t.autoLevel<=50)||t.health<=0)continue;
+        for(let level=t.level;level<t.autoLevel;level++)pending+=towerUpgradeCost({level,price:t.price});
+        const row=document.createElement('div'),remove=document.createElement('button');
+        remove.textContent='移出';remove.onclick=()=>{t.autoLevel=0;sync('已移出 '+title(t))};
+        row.append(title(t)+'  '+t.level+' → '+t.autoLevel,remove);list.append(row);
+      }
+      pause.parentNode.querySelector('strong').textContent=count?'余下升级共 '+pending.toLocaleString()+' 金':'暂无升级任务';
+      pause.previousElementSibling.textContent=!count?'':(pick?'下一座 '+title(pick)+' · '+cost+' 金':'正在等待金币')+' ｜ 留金 '+b.reserve;
+    }
+    return refresh;
   }
   const fee=t=>Math.ceil(t.price*.3);
   function move(t,x,y){
@@ -142,5 +191,6 @@ const orders=(()=>{
     ok.onclick=()=>{if(to&&move(tower,to.x,to.y)){tower=to=null;draw();$('ord-pick').textContent='搬迁完成，恢复战斗后 3 秒重新运转。'}};
     $('ord-clear').onclick=()=>{tower=to=null;draw()};mode.onchange=()=>{$('ord-cell').textContent='';draw()};draw();
   }
-  return {init,score,label,compatible,sync,group,show,move,schedule,tick};
+  const validGuard=n=>n===undefined||Number.isInteger(n)&&n>=0&&n<=15;
+  return {init,validGuard,score,label,compatible,sync,group,show,move,schedule,tick};
 })();

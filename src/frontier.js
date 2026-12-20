@@ -422,6 +422,7 @@ const frontier=(()=>{
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="relic-list" name="pause-sections"><summary>首领与遗物</summary><section></section></details>');
     $('relic-list').ontoggle=()=>{
       const section=$('relic-list').querySelector('section');
+      if(practice?.voyage){voyage.brief(section);return}
       if(practice?.race){if($('relic-list').open)race.brief(section);return}
       if(practice?.gauntlet){
         section.replaceChildren();

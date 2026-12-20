@@ -3815,6 +3815,12 @@ canvas {
 .field-dialog button:disabled{opacity:.48;cursor:default}
 .field-dialog header button{font:500 22px/1 system-ui;width:40px;padding:0}
 #aim-unit{width:100%;border:1px solid #47647d;border-radius:7px;background:#102139;color:#dcf3ff;padding:6px;margin-top:5px}
+.ord-defense,#ord-picks>div{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
+.ord-defense{margin:5px 0;color:#c6e4fb}
+.ord-defense select{width:65%;color:#d3e6fa;background:#14283c;border-radius:7px;padding:6px}
+.ord-forecast{margin-top:10px;padding:10px 0 0;border-top:1px solid #345067}
+#ord-picks{max-height:160px;overflow:auto;margin-top:6px}
+#ord-picks button{min-height:32px;margin-block:3px;padding:3px 8px;font-size:12px}
 .ord-queue{background:#12273b;border-radius:8px;padding:10px;color:#cde9ee}
 .ord-queue summary{cursor:pointer}
 .ord-queue label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0}
@@ -3849,6 +3855,42 @@ canvas {
 .op-list article b,.field-dialog em{font-style:normal;color:#72dece;float:right}
 .op-list article i{display:block;margin:5px 0 5px 57px;height:4px;border-radius:4px;background:linear-gradient(to right,#6addce var(--fill),#263953 var(--fill))}
 .op-list canvas.unit-icon{float:left;width:48px;height:48px;margin:2px 9px 0 0}
+.op-impact{background:linear-gradient(105deg,#2a2430,#13283e);border:1px solid #61414b;border-radius:12px;padding:12px;margin-bottom:14px}
+.op-impact .op-line strong{color:#ffbd9b;white-space:nowrap}
+.op-impact select{min-width:0;max-width:75%}
+.impact-body{display:flex;gap:12px;align-items:center;margin-top:8px}
+.impact-body>div{flex:1}
+.impact-body button{flex:none}
+.impact-body p{margin:3px 0;color:#ffdca4}
+#field-ops .impact-jump{width:100%;margin-bottom:8px;color:#ffd3ad;background:#302838;border-color:#604047}
+@media(max-width:600px){.impact-body{display:grid;gap:6px}.op-impact{padding:9px}.op-impact select{font-size:12px;padding-inline:4px}}
+#boss-health-bar .boss-row{flex-wrap:wrap;column-gap:5px;row-gap:1px}
+.boss-row small{flex-basis:100%;color:#b0d9f0;font-size:11px;line-height:1.35}
+.boss-row.imminent{border-color:#f59d69}
+.boss-row.imminent small{color:#ffd497;font-weight:bold}
+@media(max-width:600px){#boss-health-bar .boss-row{font-size:10px;line-height:1.2}#boss-health-bar .boss-row small{font-size:10px}}
+#boss-health-bar.crowded .boss-row:not(.imminent) small{display:none}
+#boss-health-bar{grid-auto-rows:max-content}
+#boss-health-bar .boss-row b{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+html[data-device="mobile"] body:has(#boss-health-bar:not(.hidden)) #session-notice{
+ top:max(4px,env(safe-area-inset-top));font-size:12px;line-height:1.4;padding:6px 10px
+}
+html[data-device="mobile"] #boss-health-bar:not(.hidden){
+  top:2px;gap:3px;width:98%;grid-template-columns:none;grid-auto-flow:column;
+  grid-auto-columns:calc((100% - (var(--columns) - 1) * 3px)/var(--columns));overflow-x:auto;overflow-y:hidden;
+  overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#bc8191 transparent
+}
+html[data-device="mobile"] #boss-health-bar:has(.boss-row:nth-child(3)){pointer-events:auto;touch-action:pan-x}
+html[data-device="mobile"] #boss-health-bar .boss-row{padding:3px 5px 6px;scroll-snap-align:start;gap:0 3px}
+html[data-device="mobile"] #boss-health-bar .boss-row small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:portrait) and (min-height:660px) and (max-aspect-ratio:3/4){
+  html[data-device="mobile"] body:has(#boss-health-bar:not(.hidden)) #session-notice{top:auto;bottom:calc(194px + env(safe-area-inset-bottom))}
+}
+html[data-device="mobile"] #boss-health-bar .boss-row.imminent{order:-1}
+html[data-device="mobile"] #boss-health-bar:has(.boss-row:nth-child(3)) .boss-row b:before{content:'↔ ';color:#c3d2dd}
+@media(orientation:landscape){
+  html[data-device="mobile"] body:has(#boss-health-bar:not(.hidden)) #session-notice{top:auto;bottom:6px}
+}
 .op-leaks{color:#efbd94;line-height:1.9}
 #pause-tools .op-launch{margin:10px 0 4px;clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 #pause-tools .op-launch button{background:#1d4158;color:#b9f6ee;flex:1;padding:6px 4px;margin:0;font-size:13px}
@@ -3988,6 +4030,14 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
   #workshop nav button{font-size:13px}
 }
 
+.journey-mode{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin-bottom:14px}
+.journey-mode>span{text-align:right;color:#ffda91}
+.journey-mode button+button{margin-left:6px}
+.journey-mode>small,.journey-medals{grid-column:1/-1}
+.journey-medals{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.journey-medals span{font-size:12px;text-align:center;border-bottom:2px solid #35516a;padding:5px;color:#9fbad1}
+.journey-medals span.active{color:#92f0d8;border-color:#61d4bc;background:#153442}
+@media(max-width:600px){.journey-mode{grid-template-columns:1fr}.journey-mode>span{text-align:left;font-size:12px}.journey-medals span{font-size:11px;padding:3px}}
 .voyage-road,.voyage-tech{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .voyage-road{display:grid;grid-template-columns:repeat(4,1fr)}
 .voyage-road span{flex:auto;text-align:center;background:#142c42;padding:7px;color:#9cb5cb;border-radius:6px}
@@ -3996,8 +4046,24 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 .voyage details{padding:12px;background:#163044;border-radius:10px}
 .voyage summary{cursor:pointer;color:#ffda91}.voyage-tech small{width:100%}
 .voyage .op-board{touch-action:pan-y;cursor:default}
+.voyage .op-controls{padding:12px;background:#10253a;border:1px solid #26485b;border-radius:12px}
+.voyage .op-controls button:first-of-type{background:#194743;color:#a4fbe2;border-color:#397e75}
+.voyage .op-controls button:nth-of-type(2){color:#ffe1ac}
+.voyage .op-check input{width:22px;height:22px;min-height:22px}
+@media(max-width:690px) and (orientation:portrait){
+  .voyage .op-controls{grid-row:1}
+  .voyage .journey-mode{gap:4px;margin-bottom:8px}
+  .journey-mode>small{font-size:11px}
+  .voyage-road{margin:5px 0 10px;gap:3px}
+  .voyage-road span{padding:3px 2px;font-size:12px}
+  .voyage .op-controls button{min-height:42px}
+  .voyage .op-controls{padding:9px}
+  .voyage .op-controls small{line-height:1.45;font-size:12px}
+  .journey-medals span{padding:3px 0;word-break:keep-all}
+}
 #workshop .voyage .op-danger{color:#f7bfb1}
 /* 战术试炼 */
+.trial-chapters{margin:0 0 8px}.trial-chapters button{min-height:35px}
 .trial-heading{display:flex;align-items:baseline;justify-content:space-between}
 .trial-heading b,.trial-goals,.trial-stages span,.trial-result b{color:#f4cc82}
 .trial-stages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:16px}
@@ -5744,8 +5810,10 @@ function resizeCanvas() {
   const {width,height}=gameData.gridSize;
   const size=Math.min(w/width,h/height);
   const ratio=window.devicePixelRatio||1;
-  gameCanvas.width=Math.round(w*ratio);
-  gameCanvas.height=Math.round(h*ratio);
+  // 同尺寸写入也会清空画布。首次布局和方向变化可能连续触发两次观察回调。
+  const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
+  if(gameCanvas.width!==pw)gameCanvas.width=pw;
+  if(gameCanvas.height!==ph)gameCanvas.height=ph;
   gameCanvas.style.width=w+'px';
   gameCanvas.style.height=h+'px';
   gameData.gridOffset={x:(w-size*width)/2,y:(h-size*height)/2};
@@ -7237,6 +7305,7 @@ function usePlayerSkill(skillId) {
     return;
   }
   gameData.skillPoints = Math.max(0,gameData.skillPoints-skill.cost);
+  voyage.replenish();
 
   executePlayerSkill(skill);
   refreshEnergy();
@@ -7628,6 +7697,8 @@ function resetGame() {
   gameData.gameStats.towersBuilt = 0;
   gameData.gameStats.skillsUsed = 0;
   gameData.gameStats.towerDamage = {};
+  delete gameData.gameStats.lastFall;
+  delete gameData.gameStats.armorAlertAt;
   delete gameData.gameStats.field;
   delete gameData.gameStats.progress;
 
@@ -8976,7 +9047,11 @@ function generateMonsters(random=Math.random) {
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  const scripted=frontier.escort()||trials.current()||race.current()||voyage.current();
+  let scripted=frontier.escort()||trials.current()||race.current()||voyage.current();
+  if((sim?.voyage?.hard||sim?.trial)&&scripted?.boss&&Object.keys(scripted).length>1){
+    generateBoss();
+    const {boss,...escorts}=scripted;scripted=escorts;
+  }
   if(sim?.gauntlet)generateBoss();
   if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
@@ -9143,7 +9218,10 @@ function generateMonsters(random=Math.random) {
     const difficulty = gameData.difficultySettings[gameData.difficulty];
     let {health, speed, coreDamage} = monsterStats(monsterData, gameData.currentWave, difficulty);
 
-    if(sim?.voyage?.elite)health=Math.round(health*sim.voyage.enemyPower);
+    if(sim?.voyage){
+      const v=sim.voyage;
+      health=Math.round(health*v.enemyPower*(v.hard?1.18+.15*v.r.land:1));
+    }
     if(sim?.voyage?.r.land===2)speed*=.92;
     if(sim?.voyage?.r.land===1&&monsterType==='drone')speed*=.85;
     // 生成精英怪物
@@ -9279,7 +9357,9 @@ function generateBoss() {
 
   // 应用难度乘数和波数加成
   const difficulty = gameData.difficultySettings[gameData.difficulty];
-  const {health, speed, coreDamage} = monsterStats(bossData, gameData.currentWave, difficulty);
+  let {health, speed, coreDamage} = monsterStats(bossData, gameData.currentWave, difficulty);
+  const expedition=voyage.active();
+  if(expedition?.hard)health=Math.round(health*(2+expedition.r.land*.75));
 
   // 创建BOSS
   const boss = {
@@ -9346,19 +9426,27 @@ function updateBossHealthBar() {
     if(!row) {
       row=document.createElement('div');
       row.className='boss-row';
-      row.innerHTML='<i></i><b></b><span></span>';
+      row.innerHTML='<i></i><b></b><span></span><small></small>';
       bossHealthBar.append(row);
     }
     const hp=Math.ceil(boss.health),max=Math.ceil(boss.maxHealth);
-    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,boss.phaseHint,repeats.has(boss.spawnWave)].join('/');
+    const hint=invasion.status(boss);
+    const route=monsterRoute(boss),end=route.at(-1),cores=mapCores();
+    const core=cores.findIndex(p=>p.x===end.x&&p.y===end.y)+1;
+    const left=Math.ceil(remainingDistance(boss));
+    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,hint,left,core,repeats.has(boss.spawnWave)].join('/');
     if(row.dataset.value===key)return;
     row.dataset.value=key;
     row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
     const repeated=repeats.has(boss.spawnWave);
-    const title=boss.form&&boss.phaseHint&&boss.form!==boss.phaseHint&&!boss.phaseHint.startsWith(boss.form)
-      ?boss.form+' '+boss.phaseHint:boss.phaseHint||boss.form||'BOSS';
+    const title=boss.form||hint||'BOSS';
     row.children[1].textContent=title+' · '+(trials.active()?trials.label(boss.spawnWave):(boss.spawnWave??g.currentWave)+'波')+(repeated?' #'+(i+1):'');
-    row.lastChild.textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
+    row.children[2].textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
+    const pathText=Number.isFinite(left)?(cores.length>1&&core?core+' 号核心 · ':'距核心 ')+left+' 格':'';
+    row.lastChild.textContent=[hint!==title?hint:'',pathText].filter(Boolean).join('　');
+    const warn=left<=5&&!row.classList.contains('imminent');
+    row.classList.toggle('imminent',left<=5);
+    if(warn&&isMobileVersion&&bosses.length>2)bossHealthBar.scrollLeft=0;
   });
 }
 
@@ -11387,6 +11475,27 @@ const combatGrid=(()=>{
   let masks=new Uint32Array(0), union=new Uint32Array(0);
   const scratch=[];
   let active=false,words=0,requests=0;
+  // 同一次齐射内只有拉回和击退能改变路径进度，两者都只会增加剩余距离。
+  const threats=[];
+  let threshold=0;
+  function intercept(t,guard,limit){
+    if(!active)return;
+    if(guard>threshold){
+      threshold=guard;threats.length=0;
+      for(const m of gameData.monsters)if(m.health>0&&remainingDistance(m)<=guard)threats.push(m);
+    }
+    let best=null,time=Infinity,nearest=Infinity;
+    const {x,y}=t.position;
+    for(let i=0;i<threats.length;i++){
+      const m=threats[i],dx=m.position.x-x,dy=m.position.y-y,d=dx*dx+dy*dy;
+      if(d>limit||!canAimAt(t,m))continue;
+      const left=remainingDistance(m);
+      if(left>guard)continue;
+      const eta=arrivalSeconds(m,left);
+      if(eta<time||eta===time&&d<nearest){best=m;time=eta;nearest=d}
+    }
+    return best;
+  }
   const clampX=x=>Math.min(columns-1,Math.max(0,Math.floor(x/2)));
   const clampY=y=>Math.min(rows-1,Math.max(0,Math.floor(y/2)));
   // 只在同一批塔击或弹药结算内复用。护盾查询不能覆写索敌的 scratch。
@@ -11430,11 +11539,12 @@ const combatGrid=(()=>{
     for(let i=0;i<list.length;i++)mark(i,list[i].position);
   }
   return {
-    protectedAt,
+    protectedAt,intercept,
+    dense(){return active&&gameData.monsters.length>=1024},
     begin(){active=gameData.monsters.length>=384;words=requests=0;guardsReady=false},
     end(){
       if(guardsReady)for(const bucket of guards)bucket.length=0;
-      guardsReady=active=false;scratch.length=0;
+      guardsReady=active=false;scratch.length=0;threshold=threats.length=0;
     },
     moved(m){
       if(m.type==='shield')guardsReady=false;
@@ -11521,8 +11631,25 @@ function canAimAt(tower, m) {
 function findTarget(tower, range = attackRange(tower)) {
   const mode = tower.targetMode || 'nearest';
   const limit = range * range;
-  const nearest=mode==='nearest',x=tower.position.x,y=tower.position.y;
-  let best = null, bestScore = Infinity, bestDistance = Infinity;
+  let guard=tower.guardRange||0;
+  if(guard){
+    const first=combatGrid.intercept(tower,guard,limit);
+    if(first)return first;
+    if(first===null)guard=0;
+  }
+  const nearest=mode==='nearest'&&!guard,x=tower.position.x,y=tower.position.y;
+  // 高密度时先查近邻。仅在圆内确有合法目标时返回，平局仍按出场顺序。
+  if(nearest&&range>2&&combatGrid.dense()){
+    const local=combatGrid.query(x,y,2);
+    let closest=null,r2=4;
+    for(let i=0;i<local.length;i++){
+      const m=local[i],dx=m.position.x-x,dy=m.position.y-y,d=dx*dx+dy*dy;
+      if(d>r2||closest&&d===r2||!canAimAt(tower,m))continue;
+      closest=m;r2=d;if(!d)break;
+    }
+    if(closest)return closest;
+  }
+  let best = null, bestScore = Infinity, bestDistance = Infinity, emergency=false;
   // 使用当前帧存活列表，避免空间索引刷新前锁定已被移除的目标。
   const targets=combatGrid.query(tower.position.x,tower.position.y,range);
   for(let i=0;i<targets.length;i++) {
@@ -11530,10 +11657,14 @@ function findTarget(tower, range = attackRange(tower)) {
     const dx=m.position.x-x, dy=m.position.y-y;
     const distance=dx*dx+dy*dy;
     if (distance>limit || (nearest && distance>=bestDistance) || !canAimAt(tower,m)) continue;
-    const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
+    const left=guard?remainingDistance(m):Infinity;
+    const urgent=left<=guard;
+    if(emergency&&!urgent)continue;
+    const score = urgent?arrivalSeconds(m,left):mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
       mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) :
       mode==='boss' ? (m.type==='boss'?0:1) : mode==='air' ? (m.isFlying||m.type==='drone'?0:1) : nearest?distance:orders.score(m,mode,distance);
-    if (score < bestScore || (score === bestScore && distance < bestDistance)) {
+    if ((urgent&&!emergency)||score < bestScore || (score === bestScore && distance < bestDistance)) {
+      emergency=urgent;
       best=m;
       bestScore=score;
       bestDistance=distance;
@@ -15027,9 +15158,10 @@ function aimPreview(t){
   if(t.isFrozen)return '索敌  '+label+' · 冻结中';
   const m=readoutTarget=findTarget(t);
   if(!m)return '索敌  '+label+' · 射程内无目标';
+  const urgent=t.guardRange>0&&remainingDistance(m)<=t.guardRange;
   const fallback=(mode==='air'&&!m.isFlying&&m.type!=='drone')||(mode==='boss'&&m.type!=='boss');
   const name=m.name||gameData.monsterTypes.find(u=>u.id===m.type)?.name||'敌人';
-  return '索敌  '+label+(fallback?'（转最近）':'')+' → '+name;
+  return '索敌  '+(urgent?'紧急回防':label)+(fallback&&!urgent?'（转最近）':'')+' → '+name;
 }
 function renderAimPreview(){
   const g=gameData,m=readoutTarget,t=readoutTower;
@@ -15211,10 +15343,10 @@ function renderMonsters() {
     const boss = m.type === 'boss';
     const s = size*(boss ? 1.55 : m.isElite ? 1.04 : m.isSplit ? .65 : .9);
     ctx.globalAlpha = m.isGhostInvisible ? .34 : 1;
-    ctx.fillStyle = '#050a1688';
-    ctx.beginPath();
-    ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);
-    ctx.fill();
+    if(!crowded||boss||m.isElite){
+      ctx.fillStyle = '#050a1688';
+      ctx.beginPath();ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);ctx.fill();
+    }
     unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
     if(m.linkEnd)links.paint(ctx,m,x,y,s);
     invasion.paint(ctx,m,x,y,s);
@@ -16714,9 +16846,10 @@ function remainingDistance(m) {
   }
   return Math.max(0,rest[m.pathIndex] - (m.progress || 0));
 }
-function arrivalSeconds(m) {
-  const speed=Math.max(.1,m.speed||0);
-  return remainingDistance(m)/(speed*.15);
+function arrivalSeconds(m,distance=remainingDistance(m)) {
+  const speed=Math.max(.1,m.speed||0)*invasion.pace(m);
+  const wait=Math.max(0,(m.waitUntil||0)-gameData.skillClock)/1000;
+  return distance/(speed*.15)+wait+(m.isFrozen?m.frozenDuration||0:0)+(m.isStunned?m.stunDuration||0:0);
 }
 
 function normalSpeed() {
@@ -16739,7 +16872,7 @@ function coreThreat(urgent=false) {
     if(!(distance<=range))continue;
     if(!urgent)return m;
     // 只在降速时选择预计最先抵达的敌人。拖动倍速条只需判断有无威胁。
-    const eta=distance/Math.max(.1,m.speed||0);
+    const eta=arrivalSeconds(m,distance);
     if(eta<soonest){first=m;soonest=eta}
   }
   return first;
@@ -17280,7 +17413,7 @@ function syncPauseTools() {
   const gauntlet=frontier.practice?.gauntlet;
   document.querySelector('#pause-tools strong').textContent=voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   const relics=document.getElementById('relic-list');
-  relics.querySelector('summary').textContent=race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
+  relics.querySelector('summary').textContent=voyage.active()?'远征敌情与备用能量':race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;
   trials.pause();
   updatePauseVisibility();
@@ -17363,7 +17496,7 @@ const enemyBrief=(()=>{
       if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();item.click()}
     };
   }
-  return {bind};
+  return {bind,counter:id=>Object.hasOwn(tips,id)?tips[id]:null};
 })();
 
 // 只在打开情报时统计。待入场数量取自生成队列，避免重复计算提前开的波次。
@@ -17390,9 +17523,10 @@ function showBattleIntel(){
     const lane=lanes[cores.findIndex(c=>c.x===goal.x && c.y===goal.y)];
     if(!lane)continue;
     const key=m.isFlying?'air':'ground';
-    lane[key]=Math.min(lane[key],remainingDistance(m));
-    lane[m.isFlying?'airEta':'groundEta']=Math.min(lane[m.isFlying?'airEta':'groundEta'],arrivalSeconds(m));
-    if(m.isFlying ? alertRanges.airEnabled&&alertRanges.air&&remainingDistance(m)<=alertRanges.air : alertRanges.ground&&remainingDistance(m)<=alertRanges.ground)
+    const distance=remainingDistance(m),etaKey=m.isFlying?'airEta':'groundEta';
+    lane[key]=Math.min(lane[key],distance);
+    lane[etaKey]=Math.min(lane[etaKey],arrivalSeconds(m,distance));
+    if(m.isFlying ? alertRanges.airEnabled&&alertRanges.air&&distance<=alertRanges.air : alertRanges.ground&&distance<=alertRanges.ground)
       rowFor(m.type).near++;
     if(cores.length>1||mapConfigs[g.selectedMap].rotation){
       const x=Math.round(m.position.x*2),y=Math.round(m.position.y*2);
@@ -17708,9 +17842,19 @@ const fieldOps=(()=>{
     if(t.rateSource)record(t.rateSource).assists++;
   }
   function breach(m){
-    const rows=log().breaches;
+    const book=log(),rows=book.breaches;
     const r=rows[m.type]??={count:0,last:0};
     r.count++;r.last=gameData.currentWave;
+    const g=gameData,map=mapConfigs[g.selectedMap],path=monsterRoute(m);
+    let lane=map.routes.indexOf(path);
+    if(lane<0)lane=map.routes.findIndex(a=>a.length===path.length&&a.every((p,i)=>p.x===path[i].x&&p.y===path[i].y));
+    const damage=m.type==='boss'?BOSS_CORE_DAMAGE:m.coreDamage;
+    const drain=m.type==='breaker'?Math.min(25,g.coreShield):0;
+    const shield=drain+Math.min(g.coreShield-drain,damage);
+    const history=book.impacts??=[];
+    history.push({id:m.type,lane,air:!!m.isFlying,form:m.form,wave:m.spawnWave??g.currentWave,
+      hp:Math.ceil(100*m.health/m.maxHealth),shield,loss:Math.min(g.coreHealth,damage+drain-shield)});
+    if(history.length>32)history.shift();
   }
   function wave(){
     const b=log(),p=progress(),stats=gameData.gameStats;
@@ -17776,6 +17920,11 @@ const fieldOps=(()=>{
     for(const [id,name] of Object.entries({damage:'有效伤害',dps:'平均 DPS',kills:'击杀',value:'每百金币伤害',over:'溢出伤害',healing:'修复量',prevented:'减伤量'}))$('op-sort').add(new Option(name,id,false,id===sort));
     $('op-sort').onchange=e=>{sort=e.target.value;draw()};
     links.list(body,b.links||{});
+    if(b.impacts?.length){
+      const last=b.impacts.at(-1),btn=document.createElement('button');
+      btn.className='impact-jump';btn.textContent='最近受击 · '+(last.form||g.monsterTypes.find(m=>m.id===last.id)?.name||'敌人')+'　查看路线与补防建议 ↗';
+      btn.onclick=()=>{tab='heat';draw()};body.prepend(btn);
+    }
     const list=body.querySelector('.op-list');
     if(!rows.length)list.textContent='建造第一座塔后，这里会记录它的战斗贡献。';
     for(const r of rows){
@@ -17796,6 +17945,36 @@ const fieldOps=(()=>{
     c.strokeStyle='#607d9a35';
     for(let i=0;i<216;i++)c.strokeRect(i%18*40,Math.floor(i/18)*40,40,40);
     return c;
+  }
+  function impacts(rows){
+    if(!rows?.length)return;
+    const map=mapConfigs[gameData.selectedMap],card=document.createElement('section');
+    card.className='op-impact';
+    card.innerHTML='<div class="op-line"><strong>核心受击</strong><select aria-label="回看最近受击"></select></div><div class="impact-body"><div><b></b><p></p><small></small></div><button>检查路线</button></div>';
+    const select=card.querySelector('select'),action=card.querySelector('button');
+    const list=rows.slice().reverse();
+    for(const r of list){
+      const unit=gameData.monsterTypes.find(m=>m.id===r.id);
+      const name=r.form?r.form+'领主':unit?.name||'敌人';
+      select.add(new Option('第 '+r.wave+' 波 · '+name+' · '+(r.air?'空中':'地面'),select.length));
+    }
+    function inspect(){
+      const r=list[select.selectedIndex],route=map.routes[r.lane],goal=route?.at(-1);
+      const core=goal&&map.cores.findIndex(p=>p.x===goal.x&&p.y===goal.y)+1;
+      const title=card.querySelector('b');
+      title.textContent=(core?String.fromCharCode(65+r.lane)+' 线 → '+core+' 号核心　':'')+'护盾 −'+Math.round(r.shield)+'　生命 −'+Math.round(r.loss);
+      const report=route&&coverage.analyze(route,r.air,gameData.towers);
+      const gap=report?Math.max(0,report.total-report.covered):0;
+      card.querySelector('p').textContent='抵达时剩余生命 '+r.hp+'%'+(report?' · 当前'+(gap>.01?'未覆盖 '+Number(gap.toFixed(1))+' 格':'射程覆盖全线'):'');
+      const [type,hint]=enemyBrief.counter(r.id)||['energy','优先加固出口。'];
+      const counter=gameData.towerTypes.find(t=>t.id===type);
+      const detail=Object.hasOwn(atlas.forms,r.form)?atlas.forms[r.form][1]:hint;
+      card.querySelector('small').textContent=(counter?.name||'补防')+' · '+detail;
+      action.disabled=!route;action.textContent=r.air?'查看航线 ↗':'查看道路 ↗';
+      action.onclick=()=>coverage.mount(body,board,review,r.air,type,undefined,r.lane);
+    }
+    select.onchange=inspect;inspect();
+    body.querySelector('.review-tabs').after(card);
   }
   function review(){
     const b=log(),g=gameData;
@@ -17829,6 +18008,7 @@ const fieldOps=(()=>{
       const w=552/Math.max(6,rows.length);
       chart.fillStyle=['#64ddcb','#f6bd70'][k];chart.fillRect(4+w*(i+.45*k),162,w*.42,-132*n/peak);
     }));
+    impacts(b.impacts);
     const leaks=body.querySelector('.op-leaks');
     leaks.textContent='尚无敌人抵达核心';
     for(const [id,r] of Object.entries(b.breaches)){
@@ -18020,7 +18200,7 @@ const fieldOps=(()=>{
       paint();$('op-count').textContent='已选 '+selected.size+' / '+g.towers.length;
       $('op-result').textContent=msg;
       const aim=$('op-aim'),units=[...selected];
-      squadStatus();evolution(units);
+      squadStatus();evolution(units);refreshOrders();
       aim.disabled=!units.some(supportsAim);
       for(const option of aim.options){
         if(!option.value)continue;
@@ -18072,7 +18252,7 @@ const fieldOps=(()=>{
       option.dataset.label=btn.textContent;
       $('op-aim').add(option);
     }
-    orders.group($('op-evolution'),()=>selected,sync);
+    const refreshOrders=orders.group($('op-evolution'),()=>selected,sync);
     $('op-aim').onchange=e=>{
       const towers=[...selected].filter(t=>supportsMode(t,e.target.value));
       if(guardUndo&&towers.some(isRearGuard))guardUndo=null;
@@ -18216,11 +18396,13 @@ function fieldValidate(file){
     if(s[k].length!==gameData[k].length||gameData[k].some(item=>!s[k].some(o=>o.id===item.id)))throw Error();
   }
   for(const t of s.towers)if(!validPoint(t.position)||!s.towerTypes.some(b=>b.id===t.type)||!Number.isInteger(t.level)||t.level<1||t.level>50||!(t.fireRate>=.001)||!frontier.validBuild(t))throw Error();
-  if(s.towers.some(t=>!validSquads(t.squadMask)||t.autoLevel!=null&&(!Number.isInteger(t.autoLevel)||t.autoLevel<0||t.autoLevel>50)||
+  if(s.towers.some(t=>!validSquads(t.squadMask)||t.guardRange!=null&&!orders.validGuard(t.guardRange)||t.autoLevel!=null&&(!Number.isInteger(t.autoLevel)||t.autoLevel<0||t.autoLevel>50)||
     t.targetMode!=null&&typeof t.targetMode!=='string'))throw Error();
   if(s.rogue?.offer&&!s.rogue.offer.every(id=>Object.hasOwn(expeditionCards,id)||contracts.some(c=>c.id===id)))throw Error();
   if(s.rogue?.task&&!Object.hasOwn(expeditionCards,s.rogue.task.id))throw Error();
   const field=s.gameStats.field;
+  if(field?.impacts&&(!Array.isArray(field.impacts)||field.impacts.length>32||field.impacts.some(r=>!r||!Number.isInteger(r.lane)||
+    r.lane< -1||r.lane>=map.routes.length||![r.loss,r.shield,r.hp,r.wave].every(Number.isFinite)||!s.monsterTypes.some(t=>t.id===r.id))))throw Error();
   if(field?.killsAt&&(!Array.isArray(field.killsAt)||field.killsAt.length!==216||!field.killsAt.every(Number.isFinite)))throw Error();
   if(field&&(!Array.isArray(field.ledger)||!Array.isArray(field.retired)||!Array.isArray(field.heat)||field.heat.length!==216||
       !field.heat.every(Number.isFinite)||field.retired.some(t=>!validPoint(t.position)||!t.record)))throw Error();
@@ -18668,6 +18850,7 @@ const frontier=(()=>{
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="relic-list" name="pause-sections"><summary>首领与遗物</summary><section></section></details>');
     $('relic-list').ontoggle=()=>{
       const section=$('relic-list').querySelector('section');
+      if(practice?.voyage){voyage.brief(section);return}
       if(practice?.race){if($('relic-list').open)race.brief(section);return}
       if(practice?.gauntlet){
         section.replaceChildren();
@@ -18857,7 +19040,7 @@ const atlas=(()=>{
       const hot=m.hotUntil>m.formTime;
       c.fillStyle=hot?'#86ebef':'#ffb163';
       for(let i=0;i<(hot?12:m.heat||0);i++){c.fillRect(-s*.027,-s*.54,s*.054,s*.08);c.rotate(Math.PI/6)}
-    }
+    }else invasion.signal(c,m,s);
     c.restore();
   }
   function gallery(main){
@@ -19086,6 +19269,27 @@ const trials=(()=>{
       hint:'四路敌人共用一座核心。让速射炮和激光炮触发过热，再用重炮抓住三秒的增伤窗口。',
       waves:[{heavy:12,fast:16},{drone:20,mech:9},{phase:12,carapace:14,shield:6},{breaker:8,healer:6,mech:10,drone:12},{boss:1}]}
   ];
+  const chapterSize=stages.length;
+  stages.push(
+    {id:'circuit',name:'霜电回路',map:'basin',tag:'超导',wave:11,gold:4600,link:0,need:6,
+      hint:'先用冰锥炮在弯道标记，再让电磁炮接力。把两塔的索敌设为同一种，留出持续攻击时间。',
+      waves:[{bulwark:12,heavy:8},{mirror:10,fast:12},{truck:8,parasite:5,shielder:8}]},
+    {id:'venom',name:'雾锁王冠',map:'crown',tag:'毒爆',wave:15,gold:6200,link:1,need:5,
+      hint:'毒气炮射程稍向入口前移，让火箭炮在后方引爆毒层。注意钻地虫短暂躲避锁定。',
+      waves:[{mender:10,heavy:10},{burrow:9,mirror:8,walker:4},{priest:6,truck:10,healer:5}]},
+    {id:'split',name:'双镜交锋',map:'relay',tag:'折射',wave:18,gold:8400,link:5,need:5,
+      hint:'激光炮和光棱塔同时瞄准路口，标记后的首次反射才会触发折射。护航舰需要额外防空火力。',
+      waves:[{heavy:14,mirror:9},{drone:16,escort:5,fast:9},{absorber:10,truck:8,jammer:5},{phase:10,healer:6,mech:12}]},
+    {id:'convoy',name:'封锁空港',map:'trident',tag:'精准防空',wave:22,gold:11800,limit:12,form:'机械母舰',
+      hint:'让防空炮优先锁定护航舰。机械母舰的装甲模块属于地面目标，集中火力先拆模块。',
+      waves:[{escort:5,drone:18},{truck:9,parasite:6,fast:8},{drone:20,escort:8,jammer:6},{boss:1}]},
+    {id:'twins',name:'双子陷阱',map:'wings',tag:'共生首领',wave:27,gold:14600,silent:true,form:'深渊双子',
+      hint:'两只首领共用生命。把主力放在双路线交汇处，利用贯穿与反射同时命中两个目标。三星要求保留玩家技能。',
+      waves:[{mirror:14,walker:8},{drone:18,escort:5},{burrow:9,truck:9,priest:7},{boss:1}]},
+    {id:'caldera',name:'火山禁区',map:'fortress',tag:'熔岩泰坦',wave:36,gold:22800,budget:24500,form:'熔岩泰坦',
+      hint:'泰坦受到连续直击会加速。狙击炮与重炮适合低频重击，优先升级单发伤害，注意留出防空预算。',
+      waves:[{truck:12,parasite:10},{priest:9,charger:16},{drone:21,escort:6},{jammer:8,healer:6,mech:12},{boss:1}]}
+  );
   let selected=0;
   const active=()=>frontier.practice?.trial;
   const number=()=>gameData.currentWave-active().wave+1;
@@ -19106,6 +19310,7 @@ const trials=(()=>{
     return [
       ['守住全部 '+s.waves.length+' 波',true],
       ['核心和护盾均未受伤',g.currentGameDamageTaken===0],
+      s.link!=null?['触发「'+s.tag+'」至少 '+s.need+' 次',(b.field?.links?.[s.link]?.n||0)>=s.need]:
       s.limit?['累计建造不超过 '+s.limit+' 座',b.towersBuilt<=s.limit]:
         s.silent?['不使用玩家技能',b.skillsUsed===0]:
         ['累计花费不超过 '+s.budget.toLocaleString('zh-CN')+' 金币',b.moneySpent<=s.budget]
@@ -19134,10 +19339,20 @@ const trials=(()=>{
       <p id="trial-hint"></p><button id="trial-play">开始试炼</button></div></div>
       <p class="trial-foot">点按敌人查看应对方法。开局暂停布防，清场后手动开波。每关记录单局最高星数，未通关不计星。试炼不写入战局存档、成就和生涯。</p>`;
     const list=main.querySelector('.trial-stages');
+    const chapters=document.createElement('div');chapters.className='atlas-tabs trial-chapters';
+    list.before(chapters);
+    ['基础防线','进阶战术'].forEach((label,i)=>{
+      const b=document.createElement('button');
+      const earned=stages.slice(i*chapterSize,(i+1)*chapterSize).reduce((sum,s)=>sum+score(data,s),0);
+      b.textContent=label+' · '+earned+' / 18';
+      b.setAttribute('aria-pressed',Math.floor(selected/chapterSize)===i);
+      b.onclick=()=>{selected=i*chapterSize;show(main)};
+      chapters.append(b);
+    });
     function select(i){
       selected=i;
       const s=stages[i],map=mapConfigs[s.map];
-      for(const [j,b] of [...list.children].entries())b.setAttribute('aria-pressed',String(i===j));
+      for(const [j,b] of [...list.children].entries())b.setAttribute('aria-pressed',String(i%chapterSize===j));
       drawPreview(main.querySelector('canvas'),map);
       $('trial-title').textContent=s.name+' · '+s.tag;
       $('trial-info').textContent=map.name+'　'+s.gold.toLocaleString('zh-CN')+' 初始金币　强度 '+s.wave+'–'+(s.wave+s.waves.length-1)+' 波';
@@ -19157,9 +19372,10 @@ const trials=(()=>{
       $('trial-play').onclick=()=>launch(i);
     }
     stages.forEach((s,i)=>{
+      if(Math.floor(i/chapterSize)!==Math.floor(selected/chapterSize))return;
       const b=document.createElement('button');
       b.dataset.trial=s.id;
-      b.innerHTML='<small>0'+(i+1)+'</small><b>'+s.name+'</b><span>'+stars(score(data,s))+'</span>';
+      b.innerHTML='<small>'+String(i+1).padStart(2,'0')+'</small><b>'+s.name+'</b><span>'+stars(score(data,s))+'</span>';
       b.onclick=()=>select(i);list.append(b);
     });
     select(selected);
@@ -19198,12 +19414,14 @@ const trials=(()=>{
     const s=active();
     if(!s||!gameData.isPaused||!$('trial-brief')?.open)return;
     const g=gameData,host=$('trial-brief').querySelector('section');
-    const stamp=[s.id,number(),g.gameStats.towersBuilt,g.gameStats.moneySpent,g.gameStats.skillsUsed,g.currentGameDamageTaken].join('/');
+    const triggered=g.gameStats.field?.links?.[s.link]?.n||0;
+    const stamp=[s.id,number(),triggered,g.gameStats.towersBuilt,g.gameStats.moneySpent,g.gameStats.skillsUsed,g.currentGameDamageTaken].join('/');
     if(host.dataset.stamp===stamp)return;
     host.dataset.stamp=stamp;
     const next=s.waves[number()];
     host.innerHTML=goals(s).map(([label,ok])=>'<div class="'+(ok?'':'missed')+'">'+(ok?'◇ ':'× ')+label+'</div>').join('')+
       '<p>已建 '+g.gameStats.towersBuilt+' 座 · 花费 '+g.gameStats.moneySpent+' 金币</p><p>'+s.hint+'</p>';
+    if(s.link!=null)host.insertAdjacentText('beforeend',s.tag+'累计 '+triggered+' / '+s.need+' 次');
     for(const [wave,name] of [[current(),'本波'],[next,'下波']]){
       if(!wave)continue;
       const list=document.createElement('div');list.className='trial-units';
@@ -19237,7 +19455,7 @@ const trials=(()=>{
     home.onclick=back;
     const retry=footer.lastElementChild;
     retry.textContent='重试';retry.onclick=()=>startGame('normal');
-    if(won&&selected<stages.length-1){
+    if(won&&(selected+1)%chapterSize!==0){
       const next=document.createElement('button');next.textContent='下一关';
       next.onclick=()=>{changeGameState('menu');launch(selected+1)};
       footer.append(next);
@@ -19432,7 +19650,7 @@ const blueprints=(()=>{
     if(!plan||!Array.isArray(plan.towers)||plan.towers.length>216)return [];
     const cells=new Set();
     return plan.towers.filter(t=>{
-      if(!t||!validSquads(t.squadMask)||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=18||t.y<0||t.y>=12||!gameData.towerTypes.some(b=>b.id===t.type))return false;
+      if(!t||!orders.validGuard(t.guardRange)||!validSquads(t.squadMask)||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=18||t.y<0||t.y>=12||!gameData.towerTypes.some(b=>b.id===t.type))return false;
       const id=t.x+18*t.y;
       if(cells.has(id))return false;
       cells.add(id);return true;
@@ -19521,6 +19739,7 @@ const blueprints=(()=>{
           const tower=g.towers[n];
           if(supportsMode(tower,t.aim)&&modes.has(t.aim))tower.targetMode=t.aim;
           if(t.squadMask)tower.squadMask=t.squadMask;
+          if(t.guardRange)tower.guardRange=t.guardRange;
           placed.push({t:tower,voucher});
         }
         fieldOps.remember(placed);
@@ -19573,7 +19792,7 @@ const blueprints=(()=>{
     }
     $('bp-store').onclick=()=>{
       if(!g.towers.length||plans[slot]&&!confirm('覆盖蓝图 '+(slot+1)+' 的原布局？'))return;
-      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,aim:t.targetMode||'nearest',squadMask:t.squadMask||0}))});
+      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,aim:t.targetMode||'nearest',squadMask:t.squadMask||0,guardRange:t.guardRange||0}))});
     };
     $('bp-delete').onclick=()=>{if(plans[slot]&&confirm('删除蓝图 '+(slot+1)+'？当前战局不受影响。'))store(null)};
     $('bp-export').onclick=()=>{
@@ -19592,7 +19811,7 @@ const blueprints=(()=>{
         for(const route of map.routes)for(const p of route)blocked.add(p.x+','+p.y);
         if(!towers.length||towers.length!==file.towers.length||towers.some(t=>!modes.has(t.aim)||blocked.has(t.x+','+t.y)))throw Error();
         if(!confirm('将 '+towers.length+' 个塔位导入蓝图 '+(slot+1)+'？'+(plans[slot]?'原蓝图会被覆盖。':'')+'导入不会自动建造。'))return;
-        store({name:map.name,terrain:code,towers:towers.map(({x,y,type,aim,squadMask=0})=>({x,y,type,aim,squadMask}))});
+        store({name:map.name,terrain:code,towers:towers.map(({x,y,type,aim,squadMask=0,guardRange=0})=>({x,y,type,aim,squadMask,guardRange}))});
       },()=>{if(current())note.textContent='蓝图无效，原布局已保留。'});
     };
     select(slot);
@@ -19618,7 +19837,7 @@ const coverage=(()=>{
   }
   function analyze(route,air,towers){
     const line=air?[route[0],route.at(-1)]:route;
-    const ready=towers.filter(t=>t.health>0&&!t.isFrozen&&canFire(t.type,air)).map(t=>({pos:t.position,r:attackRange(t)}));
+    const ready=towers.filter(t=>t.health>0&&!t.isFrozen&&!(t.movingUntil>gameData.skillClock)&&canFire(t.type,air)).map(t=>({pos:t.position,r:attackRange(t)}));
     let total=0,covered=0,longest=0,run=0;
     const spans=[],gaps=[];
     for(let i=1;i<line.length;i++){
@@ -19692,7 +19911,7 @@ const coverage=(()=>{
     const ahead=m.isFlying?[m.position,route.at(-1)]:[m.position,...route.slice(m.pathIndex+1)];
     return {index,ahead,name:gameData.monsterTypes.find(t=>t.id===id)?.name||id};
   }
-  function mount(host,board,review,air=false,preferred,enemy){
+  function mount(host,board,review,air=false,preferred,enemy,routeIndex){
     const g=gameData,map=mapConfigs[g.selectedMap];
     const live=g.gameState==='game';
     const focus=live&&locate(enemy,map);
@@ -19705,13 +19924,13 @@ const coverage=(()=>{
       <div class="op-metrics"><div>覆盖率<b id="cov-percent"></b></div><div>未覆盖<b id="cov-gap"></b></div><div>最长盲区<b id="cov-longest"></b></div></div>
       <select id="cov-type" aria-label="模拟补防塔型"></select><p id="cov-advice" role="status"></p>
       <div class="op-line"><button id="cov-best">推荐位置</button><button id="cov-place">确认建造</button></div></div></div>
-      <p>${air?'无人机按入口到目标核心的直线计算。':'地面敌人按实际转弯路径计算。'}计入当前射程增益，排除冻结、支援建筑和手动发射井。覆盖率只表示射程，不考虑射速、伤害与隐身。</p>`;
+      <p>${air?'无人机按入口到目标核心的直线计算。':'地面敌人按实际转弯路径计算。'}计入当前射程增益，排除冻结、搬迁中、支援建筑和手动发射井。覆盖率只表示射程，不考虑射速、伤害与隐身。</p>`;
     const tabs=host.querySelector('.review-tabs').children;
     tabs[0].onclick=review;
     tabs[1].onclick=()=>mount(host,board,review,false);
     tabs[2].onclick=()=>mount(host,board,review,true);
     const canvas=host.querySelector('canvas'),lane=$('cov-route'),type=$('cov-type'),place=$('cov-place');
-    const active=map.rotation?atlas.stage(map,g.currentWave):0;
+    const active=routeIndex??(map.rotation?atlas.stage(map,g.currentWave):0);
     map.routes.forEach((r,i)=>{
       const to=r.at(-1),n=map.cores.findIndex(p=>p.x===to.x&&p.y===to.y)+1;
       lane.add(new Option(String.fromCharCode(65+i)+' 线 → 核心 '+n+(map.rotation&&active===i?' · 本波':'')+
@@ -19903,7 +20122,34 @@ const links=(()=>{
   <script>
 // 远征只保存已结算的节点。中途离开可从该节点重试。
 const voyage=(()=>{
-  const key=sessionKey+'.voyage.1';
+  const baseKey=sessionKey+'.voyage.1';
+  let hard=false;
+  const key=()=>baseKey+(hard?'.siege':'');
+  const commanders=['虫母','虚空巨鲸','机械母舰','深渊双子','熔岩泰坦'];
+  const reserves=[
+    {mirror:4,burrow:4,healer:2},{escort:3,drone:9,fast:6},{jammer:3,walker:4,'ice-mage':4},
+    {truck:5,parasite:4,mech:5},{priest:4,walker:5,charger:7}
+  ];
+  function describe(w){
+    return Object.entries(w).map(([id,n])=>gameData.monsterTypes.find(m=>m.id===id).name+' ×'+n).join('、');
+  }
+  function brief(section){
+    const v=active();
+    section.replaceChildren();
+    const add=text=>{const p=document.createElement('p');p.textContent=text;section.append(p)};
+    add((v.hard?'逆境 · ':'常规 · ')+lands[v.r.land][0]+' ｜ 备用能量 '+Math.round(v.energy||0)+' 点');
+    v.waves.forEach((w,i)=>{
+      if(i+v.first>=gameData.currentWave)add('第 '+(i+1)+' 批 · '+describe(w));
+    });
+    if(v.form)add(v.form+'领主 · '+atlas.forms[v.form][1]);
+    add('火力加成 '+Math.round((v.power-1)*100)+'% · 无漏怪可额外获得一星。');
+  }
+  function replenish(){
+    const v=active();
+    if(!v?.energy)return;
+    const n=Math.min(v.energy,skillCapacity-gameData.skillPoints);
+    gameData.skillPoints+=n;v.energy-=n;
+  }
   const lands=[
     ['青苔前哨','classic','铁壁','normal','林地掩护，开局获得 15 护盾'],
     ['潮汐双岸','tide','时隙','drone','逆风，无人机移速降低 15%'],
@@ -19912,42 +20158,60 @@ const voyage=(()=>{
     ['风眼堡垒','compass','熔心','charger','逆流，所有建筑射程 +0.5 格']
   ];
   const guards=[{burrow:4,mirror:3},{escort:4,drone:8},{jammer:3,walker:4},{truck:4,parasite:5},{priest:4,walker:4,mirror:4}];
-  const fresh=()=>({land:0,step:0,cash:0,cores:0,stars:0,tech:[0,0,0],wins:0,plan:[],relics:[],revision:0});
+  const fresh=()=>({land:0,step:0,cash:0,cores:0,stars:0,tech:[0,0,0],wins:0,plan:[],relics:[],revision:0,medals:Array(25).fill(0),runScore:0,best:0});
   function read(){
     try{
-      const r=JSON.parse(localStorage.getItem(key));
-      if(r&&lands[r.land]&&Number.isInteger(r.step)&&r.step>=0&&r.step<=7&&Array.isArray(r.tech)&&Array.isArray(r.plan)&&Array.isArray(r.relics))return r;
+      const r=JSON.parse(localStorage.getItem(key()));
+      if(r&&lands[r.land]&&Number.isInteger(r.step)&&r.step>=0&&r.step<=7&&Array.isArray(r.tech)&&Array.isArray(r.plan)&&Array.isArray(r.relics))return {...fresh(),...r};
     }catch{}
     return fresh();
   }
   function save(r){
     try{
       if(read().revision!==r.revision)throw Error();
-      localStorage.setItem(key,JSON.stringify({...r,revision:r.revision+1}));
+      localStorage.setItem(key(),JSON.stringify({...r,revision:r.revision+1}));
       return true;
     }catch{return false}
   }
   const active=()=>frontier.practice?.voyage;
   const names=['补给','火力','护盾'],gems=['增幅器','护盾晶片','能量罐'];
   function show(host){
-    const r=read(),[name,map,boss,enemy,weather]=lands[r.land];
+    const r=read(),[name,map,usual,enemy,weather]=lands[r.land];
+    const boss=hard?commanders[r.land]:usual;
     const stages=['遭遇','岔路','商店','险道','事件','关隘','休整','首领'];
     host.innerHTML='<div class="voyage"><h3>战区 '+(r.land+1)+' / 5　'+name+'　·　'+stages[r.step]+'</h3><div class="voyage-road"></div>'+
       '<div class="op-pair"><div><canvas class="op-board"></canvas><p></p><small></small></div><div class="op-controls"><strong></strong></div></div>'+
       '<details><summary>远征科技　·　'+r.stars+' 点可用　·　通关 '+r.wins+' 次</summary><div class="voyage-tech"></div></details>'+
       '<p>每站自动保存。失守可重试，离开战斗后从本节点重新布防。胜利继承 25% 余额，最多 1500 金。每区首领掉落遗物。科技跨轮次保留，仅限远征。</p><button class="op-danger">重开远征</button><output></output></div>';
     const $=q=>host.querySelector(q),box=$('.op-controls');
+    const banner=document.createElement('div');
+    banner.className='journey-mode';
+    banner.innerHTML='<div><button>常规远征</button><button>逆境远征</button></div><span></span><div class="journey-medals"></div>';
+    $('.voyage').prepend(banner);
+    [...banner.querySelectorAll('button')].forEach((b,i)=>{
+      b.setAttribute('aria-pressed',i===Number(hard));
+      b.onclick=()=>{hard=!!i;show(host)};
+    });
+    banner.querySelector('span').textContent='本轮 '+r.runScore+' / 65 ★　通关纪录 '+r.best+' ★';
+    const medalBox=banner.querySelector('.journey-medals');
+    for(let i=0;i<5;i++){
+      const total=r.medals.slice(i*5,i*5+5).reduce((a,b)=>a+b,0);
+      const tag=document.createElement('span');tag.textContent=lands[i][0]+' '+total+'/13';
+      if(i===r.land)tag.className='active';medalBox.append(tag);
+    }
+    const intro=document.createElement('small');intro.textContent=(hard?'逆境独立存档 · 额外增援波，首领带队出击。':'两条远征独立保存。')+' 通关、零漏怪、精英路线各得一星，战区显示各站历史最高星数。';
+    banner.append(intro);
     drawPreview($('canvas'),mapConfigs[map]);
     $('p').textContent=mapConfigs[map].name+' · '+weather;
-    $('small').textContent='遗物　'+(r.relics.map(i=>gems[i]).join('、')||'暂无');
+    $('.op-pair small').textContent='遗物　'+(r.relics.map(i=>gems[i]).join('、')||'暂无');
     $('strong').textContent='补给金 '+r.cash+'　·　远征币 '+r.cores;
     stages.forEach((s,i)=>{
       const el=document.createElement('span');el.textContent=s;el.className=i<r.step?'done':i===r.step?'here':'';
       $('.voyage-road').append(el);
     });
-    const commit=()=>{if(save(r))show(host);else{show(host);$('output').textContent='保存失败，请检查空间或其他页面的进度。'}};
+    const commit=()=>{const expanded=$('details').open;if(save(r)){show(host);$('details').open=expanded}else{show(host);$('output').textContent='保存失败，请检查空间或其他页面的进度。'}};
     $('.op-danger').onclick=()=>{if(confirm('重置本次路线和遗物？已解锁科技与科技点保留。')){
-      const {stars,tech,wins,revision}=r;Object.assign(r,fresh(),{stars,tech,wins,revision});commit();
+      const {stars,tech,wins,revision,medals,best}=r;Object.assign(r,fresh(),{stars,tech,wins,revision,medals,best});commit();
     }};
     function button(label,fn,disabled=false,parent=box){
       const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);
@@ -19958,7 +20222,7 @@ const voyage=(()=>{
     $('.voyage-tech').insertAdjacentHTML('beforeend','<small>每级消耗 1 点，先解锁补给。每守住一场获得 1 点。</small>');
     const advance=()=>{r.step++;commit()};
     if(r.step===2){
-      gems.forEach((n,i)=>button(n+' · '+['伤害 +6%','初始护盾 +18','技能点 +20'][i]+' / 2 币',()=>{r.cores-=2;r.relics.push(i);advance()},r.cores<2));
+      gems.forEach((n,i)=>button(n+' · '+['伤害 +6%','初始护盾 +18','备用能量 +20'][i]+' / 2 币',()=>{r.cores-=2;r.relics.push(i);advance()},r.cores<2));
       button('保留远征币，继续前进',advance);return;
     }
     if(r.step===4){
@@ -19973,6 +20237,11 @@ const voyage=(()=>{
     const gold=2100+3500*r.land+500*rank+150*r.tech[0]+r.cash;
     const hint=document.createElement('small');hint.textContent='开局 '+gold+' 金 · '+(gate?boss+'领主':gameData.monsterTypes.find(m=>m.id===enemy).name+' 出没');
     box.append(hint);
+    if(hard||gate){
+      const intel=document.createElement('small');
+      intel.textContent=(gate?atlas.forms[boss][1]+' ':'')+(hard?'增援 · '+describe(reserves[r.land]):'');
+      box.append(intel);
+    }
     const use=document.createElement('input');use.type='checkbox';
     if(r.plan.length){
       const label=document.createElement('label');label.className='op-check';label.append('按上次布局付费重建空位',use);box.append(label);
@@ -19982,7 +20251,8 @@ const voyage=(()=>{
       const guard=guards[r.land],power=elite?1.55+.35*r.land:1;
       const second={heavy:4+rank,[enemy]:6+rank};
       if(elite)for(const [id,n] of Object.entries({...guard,shield:4,healer:3}))second[id]=(second[id]||0)+n;
-      const waves=gate?[{boss:1}]:[{normal:8+rank,fast:4+r.land},second];
+      const waves=gate?[{boss:1,...(hard?reserves[r.land]:{})}]:[{normal:8+rank,fast:4+r.land},second];
+      if(hard&&!gate)waves.push(reserves[r.land]);
       if(elite){
         const risk=document.createElement('small');
         risk.textContent='精英路线全员生命 ×'+power.toFixed(2)+'，增援含 '+Object.keys(guard).map(id=>gameData.monsterTypes.find(m=>m.id===id).name).join('、');
@@ -19990,16 +20260,16 @@ const voyage=(()=>{
       }
       button(gate?'进入首领战':elite?'精英路线 · 2 币 · 额外护卫':'常规路线 · 1 币',()=>{
         const count=i=>r.relics.filter(k=>k===i).length;
-        const v={r,elite,waves,enemyPower:power,first:wave,power:1+.04*r.tech[1]+.06*count(0)};
+        const v={r,elite,hard,waves,form:gate?boss:null,energy:20*count(2)+(r.land===3?30:0),enemyPower:power,first:wave,power:1+.04*r.tech[1]+.06*count(0)};
         frontier.simulate({voyage:v,form:gate?boss:null,wave,waves:wave+waves.length-1,gold},map);
         const g=gameData;
         addCoreShield(10*r.tech[2]+18*count(1)+(r.rest?40:0)+(r.land===0?15:0));
-        g.skillPoints=Math.min(100,g.skillPoints+20*count(2)+(r.land===3?30:0));
+        replenish();
         if(use.checked)for(const t of r.plan){
           const base=g.towerTypes.find(b=>b.id===t.type);
           if(!base||base.price>g.money||g.blockedCells.has(t.x+','+t.y))continue;
           const n=g.towers.length;g.selectedTower=t.type;placeTower(t.x,t.y,true);
-          if(g.towers.length>n)g.towers[n].targetMode=t.aim;
+          if(g.towers.length>n){g.towers[n].targetMode=t.aim;if(orders.validGuard(t.guardRange))g.towers[n].guardRange=t.guardRange||0}
         }
         clearBuildChoice();updateSupportAuras();updateGameInfo();updateSkillSelection();refreshEnergy();
         sessionNotice(name+' · '+weather);
@@ -20015,19 +20285,24 @@ const voyage=(()=>{
     const info=screen.querySelector('.report-map');
     if(!won){info.textContent='远征失守 · 本节点可重新挑战';return}
     r.stars++;r.cores+=v.elite?2:1;r.cash=Math.min(1500,Math.floor(g.money*.25));
-    r.plan=g.towers.map(t=>({...t.position,type:t.type,aim:t.targetMode||'nearest'}));
-    info.textContent='远征胜利 · 科技 +1 · 继承 '+r.cash+' 金';
+    r.plan=g.towers.map(t=>({...t.position,type:t.type,aim:t.targetMode||'nearest',guardRange:t.guardRange||0}));
+    const index=r.land*5+[0,1,3,5,7].indexOf(r.step);
+    const clean=!Object.keys(g.gameStats.field?.breaches||{}).length;
+    const stars=1+Number(v.elite)+Number(clean);
+    r.medals[index]=Math.max(r.medals[index],stars);r.runScore+=stars;
+    info.textContent='★'.repeat(stars)+(clean?' 零漏怪':' 守住防线')+' · 科技 +1 · 继承 '+r.cash+' 金';
     if(++r.step===8){
       r.step=0;r.rest=false;r.plan=[];
       r.relics.push(r.land%3);
       if(++r.land===lands.length){
-        const {stars,tech,wins,revision}=r;Object.assign(r,fresh(),{stars,tech,wins:wins+1,revision});
-        info.textContent='五大战区全部收复 · 远征通关！科技已保留';
+        const {stars,tech,wins,revision,runScore,medals}=r;
+        Object.assign(r,fresh(),{stars,tech,wins:wins+1,revision,medals,best:Math.max(runScore,r.best)});
+        info.textContent='五大战区收复 · 本轮 '+runScore+' ★ · 最佳 '+r.best+' ★';
       }
     }
     if(!save(r))info.textContent='进度保存失败，请检查本机空间或其他页面。';
   }
-  return {show,active,report,read,current:()=>active()?.waves[gameData.currentWave-active().first]};
+  return {show,active,report,read,brief,replenish,current:()=>active()?.waves[gameData.currentWave-active().first]};
 })();
 </script>
   <script>
@@ -20139,6 +20414,46 @@ const invasion=(()=>{
     return d;
   }
   function pace(m){const n=g.skillClock;return m.rush>n?1.35:m.frenzy>n?1.25:m.haste>n?1.2:1}
+  function status(m){
+    const now=g.skillClock;
+    const secs=until=>Math.max(0,Math.ceil((until-now)/1000));
+    if(m.form==='虚空巨鲸')return (m.barrier?'盾 '+Math.ceil(m.barrier/m.maxHealth*100)+'% · ':'')+'吞噬 '+secs(m.nextPulse||now+5000)+'s';
+    if(m.modules)return '减伤 '+m.modules.filter(a=>a.health>0).length*25+'%';
+    if(m.twin)return m.waitUntil>now?'共生 · 等待 '+secs(m.waitUntil)+'s':'共生';
+    if(m.form==='熔岩泰坦')return m.rush>now?'暴走 '+secs(m.rush)+'s':'蓄热 '+(m.lastShot>now-1000?m.hits:0)+'/16';
+    return m.phaseHint;
+  }
+  function signal(c,m,s){
+    const now=g.skillClock;
+    const arc=(radius,part,color)=>{
+      if(!(part>0))return;
+      c.strokeStyle=color;c.lineWidth=Math.max(1.5,s*.045);
+      c.beginPath();c.arc(0,0,radius,-Math.PI/2,Math.PI*(2*Math.min(1,part)-.5));c.stroke();
+    };
+    if(m.form==='虚空巨鲸'){
+      arc(s*.53,1-(m.nextPulse-now)/5000,'#baa7ff');
+      arc(s*.59,m.barrier/(m.maxHealth*.15),'#71d2ff');
+      if(m.nextPulse-now<1000&&g.monsters.length<350){
+        c.setLineDash([4,5]);c.globalAlpha=.55;arc(g.cellSize*2,1,'#bfa3ff');
+      }
+    }else if(m.modules){
+      for(const [i,a] of m.modules.entries()){
+        c.fillStyle=a.health>0?'#74e0ea':'#5a677d';
+        const x=(i?1:-1)*s*.48;
+        c.fillRect(x-2,-s*.14,4,s*.28);
+      }
+    }else if(m.twin&&!m.echo&&m.twin.health>0){
+      const dx=(m.twin.position.x-m.position.x)*g.cellSize,dy=(m.twin.position.y-m.position.y)*g.cellSize;
+      c.strokeStyle='#d58cb8';c.lineWidth=1.5;c.setLineDash([3,4]);
+      c.beginPath();c.moveTo(0,0);c.lineTo(dx,dy);c.stroke();
+    }else if(m.form==='熔岩泰坦'){
+      if(m.rush>now)arc(s*.52,(m.rush-now)/3000,'#ff8867');
+      else if(m.lastShot>now-1000){
+        c.fillStyle=m.hits>=12?'#ff785d':'#eac07e';
+        for(let i=0;i<m.hits;i++){c.fillRect(-s*.025,-s*.54,s*.05,s*.075);c.rotate(Math.PI/8)}
+      }
+    }
+  }
   function paint(c,m,x,y,s){
     const n=g.skillClock;
     if(m.module||m.guarded>n||m.signal>n||m.barrier||pace(m)>1){
@@ -20146,7 +20461,7 @@ const invasion=(()=>{
       c.lineWidth=2;c.beginPath();if(m.module)c.rect(x-s*.44,y-s*.44,s*.88,s*.88);else c.arc(x,y,s*.49,0,6.28);c.stroke();
     }
   }
-  return {begin,step,prepare,fallen,defend,pace,paint};
+  return {begin,step,prepare,fallen,defend,pace,paint,status,signal};
 })();
 </script>
   <script>
@@ -20162,7 +20477,7 @@ const orders=(()=>{
     return !m||validLayer(t.type,{type:m.id,isFlying:m.id==='escort'||m.id==='drone'});
   }
   function score(m,id,d){
-    if(id==='eta')return arrivalSeconds(m)/invasion.pace(m)+Math.max(0,(m.waitUntil||0)-g.skillClock)/1000;
+    if(id==='eta')return arrivalSeconds(m);
     if(id==='elite')return m.isElite?0:1;
     if(id==='medic')return m.type==='healer'||m.type==='mender'?0:1;
     if(id==='fast')return -m.speed*invasion.pace(m);
@@ -20172,6 +20487,19 @@ const orders=(()=>{
     for(const [id,m] of units){
       const o=new Option('指定 · '+m.name,id);o.dataset.label=o.text;select.add(o);
     }
+  }
+  function addGuard(id,parent,towers,done){
+    const label=document.createElement('label');
+    label.className='ord-defense';label.textContent='自动回防';
+    const select=document.createElement('select');select.id=id;
+    select.add(new Option('关闭','0'));
+    for(let i=1;i<=15;i++)select.add(new Option('距核心 ≤ '+i+' 格',i));
+    select.onchange=()=>{
+      const list=towers().filter(t=>t&&supportsAim(t));
+      for(const t of list)t.guardRange=Number(select.value);
+      done(list.length);
+    };
+    label.append(select);parent.after(label);
   }
   function init(){
     const box=document.querySelector('.aim-options');
@@ -20185,9 +20513,13 @@ const orders=(()=>{
       t.targetMode=sel.value;syncAimPanel(t);$('aim-status').textContent='已指定 '+label(t.targetMode);
     };
     box.after(sel);
+    addGuard('aim-guard',sel,()=>[g.selectedTowerForInfo],()=>{
+      $('aim-status').textContent='回防条件已更新';
+    });
   }
   function sync(t){
     const sel=$('aim-unit');if(!sel)return;
+    $('aim-guard').value=String(t.guardRange||0);
     sel.value=units.has(t.targetMode)?t.targetMode:'';
     for(const o of sel.options)o.disabled=o.value?!compatible(t,o.value):true;
   }
@@ -20198,26 +20530,33 @@ const orders=(()=>{
     for(const t of items)t.autoLevel=level>t.level?level:0;
     return true;
   }
-  function tick(){
-    const b=g.gameStats.field;
-    if(!b?.queued||b.checkAt>g.skillClock)return;
-    b.checkAt=g.skillClock+500;
+  function next(b){
     let pick=null,cost,rank;
-    b.queued=false;
+    let count=0;
     for(const t of g.towers){
       if(!(t.autoLevel>t.level&&t.autoLevel<=50)||t.health<=0)continue;
-      b.queued=true;
+      count++;
       const fee=towerUpgradeCost(t);
       if(!(fee>0&&fee<=g.money-Math.max(0,b.reserve||0)))continue;
       const r=t.level+(t.squadMask&b.priority?-51:0);
       if(!pick||r<rank||r===rank&&fee<cost){pick=t;cost=fee;rank=r}
     }
+    return {pick,cost,count};
+  }
+  function tick(){
+    const b=g.gameStats.field;
+    if(!b?.queued||b.queuePaused||b.checkAt>g.skillClock)return;
+    b.checkAt=g.skillClock+500;
+    const {pick,cost,count}=next(b);
+    b.queued=!!count;
     if(!pick)return;
     g.money-=cost;g.gameStats.moneySpent+=cost;pick.invested=(pick.invested??pick.price)+cost;
     upgradeBy(pick,1);recordUpgrade(pick);updateGameInfo();
   }
   function group(host,get,sync){
     append($('op-aim'));
+    addGuard('ord-guard',$('op-aim'),()=>[...get()],n=>sync(n?'已为 '+n+' 座塔设置回防':'请先选择可索敌的建筑'));
+    $('ord-guard').parentNode.insertAdjacentHTML('afterend','<small>敌人进入指定距离时，优先拦截预计最先抵达的目标。地面按各自路线，空中按直线计算。危机解除后恢复原索敌。</small>');
     const b=fieldOps.log();
     const box=document.createElement('details');
     box.innerHTML='<summary>自动升级 · '+g.towers.filter(t=>t.autoLevel>t.level).length+' 座排队</summary>'+
@@ -20227,6 +20566,9 @@ const orders=(()=>{
       '<small>每半秒为一座塔升一级，同队优先低等级。手动消费不受留金限制。</small>'+
       '<div class="op-line"><button id="ord-go">加入队列</button><button id="ord-stop">移出选中</button></div><small id="ord-msg"></small>';
     box.className='ord-queue';host.before(box);
+    box.insertAdjacentHTML('beforeend','<div class="ord-forecast"><strong></strong><small></small><button id="ord-pause"></button><div id="ord-picks"></div></div>');
+    const pause=$('ord-pause');
+    pause.onclick=()=>{b.queuePaused=!b.queuePaused;sync(b.queuePaused?'已暂停全部自动升级':'自动升级已恢复')};
     $('ord-cash').value=b.reserve??200;$('ord-first').value=b.priority||0;
     function apply(stop){
       const level=stop?0:$('ord-level').valueAsNumber;
@@ -20239,6 +20581,28 @@ const orders=(()=>{
       sync('队列已更新');
     }
     $('ord-go').onclick=()=>apply(false);$('ord-stop').onclick=()=>apply(true);
+    function refresh(){
+      const units=[...get()].filter(supportsAim);
+      const guard=$('ord-guard');
+      guard.disabled=!units.length;
+      guard.value=units.every(t=>(t.guardRange||0)===(units[0]?.guardRange||0))?String(units[0]?.guardRange||0):'';
+      const {pick,cost,count}=next(b);
+      pause.disabled=!count;pause.textContent=b.queuePaused?'恢复全部':'暂停全部';
+      box.firstChild.textContent='自动升级 · '+count+' 座'+(b.queuePaused?'已暂停':'排队');
+      const list=$('ord-picks');list.replaceChildren();
+      const title=t=>g.towerTypes.find(u=>u.id===t.type).name+' ('+(t.position.x+1)+','+(t.position.y+1)+')';
+      let pending=0;
+      for(const t of g.towers){
+        if(!(t.autoLevel>t.level&&t.autoLevel<=50)||t.health<=0)continue;
+        for(let level=t.level;level<t.autoLevel;level++)pending+=towerUpgradeCost({level,price:t.price});
+        const row=document.createElement('div'),remove=document.createElement('button');
+        remove.textContent='移出';remove.onclick=()=>{t.autoLevel=0;sync('已移出 '+title(t))};
+        row.append(title(t)+'  '+t.level+' → '+t.autoLevel,remove);list.append(row);
+      }
+      pause.parentNode.querySelector('strong').textContent=count?'余下升级共 '+pending.toLocaleString()+' 金':'暂无升级任务';
+      pause.previousElementSibling.textContent=!count?'':(pick?'下一座 '+title(pick)+' · '+cost+' 金':'正在等待金币')+' ｜ 留金 '+b.reserve;
+    }
+    return refresh;
   }
   const fee=t=>Math.ceil(t.price*.3);
   function move(t,x,y){
@@ -20294,12 +20658,13 @@ const orders=(()=>{
     ok.onclick=()=>{if(to&&move(tower,to.x,to.y)){tower=to=null;draw();$('ord-pick').textContent='搬迁完成，恢复战斗后 3 秒重新运转。'}};
     $('ord-clear').onclick=()=>{tower=to=null;draw()};mode.onchange=()=>{$('ord-cell').textContent='';draw()};draw();
   }
-  return {init,score,label,compatible,sync,group,show,move,schedule,tick};
+  const validGuard=n=>n===undefined||Number.isInteger(n)&&n>=0&&n<=15;
+  return {init,validGuard,score,label,compatible,sync,group,show,move,schedule,tick};
 })();
 </script>
   <script>
 // 显示版本号
-console.log('终极塔防 V7.0.0');
+console.log('终极塔防 V7.1.0');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -20370,7 +20735,7 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V7.0.0';
+  versionElement.textContent = 'V7.1.0';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();

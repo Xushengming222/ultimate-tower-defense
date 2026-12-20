@@ -613,6 +613,27 @@ const combatGrid=(()=>{
   let masks=new Uint32Array(0), union=new Uint32Array(0);
   const scratch=[];
   let active=false,words=0,requests=0;
+  // 同一次齐射内只有拉回和击退能改变路径进度，两者都只会增加剩余距离。
+  const threats=[];
+  let threshold=0;
+  function intercept(t,guard,limit){
+    if(!active)return;
+    if(guard>threshold){
+      threshold=guard;threats.length=0;
+      for(const m of gameData.monsters)if(m.health>0&&remainingDistance(m)<=guard)threats.push(m);
+    }
+    let best=null,time=Infinity,nearest=Infinity;
+    const {x,y}=t.position;
+    for(let i=0;i<threats.length;i++){
+      const m=threats[i],dx=m.position.x-x,dy=m.position.y-y,d=dx*dx+dy*dy;
+      if(d>limit||!canAimAt(t,m))continue;
+      const left=remainingDistance(m);
+      if(left>guard)continue;
+      const eta=arrivalSeconds(m,left);
+      if(eta<time||eta===time&&d<nearest){best=m;time=eta;nearest=d}
+    }
+    return best;
+  }
   const clampX=x=>Math.min(columns-1,Math.max(0,Math.floor(x/2)));
   const clampY=y=>Math.min(rows-1,Math.max(0,Math.floor(y/2)));
   // 只在同一批塔击或弹药结算内复用。护盾查询不能覆写索敌的 scratch。
@@ -656,11 +677,12 @@ const combatGrid=(()=>{
     for(let i=0;i<list.length;i++)mark(i,list[i].position);
   }
   return {
-    protectedAt,
+    protectedAt,intercept,
+    dense(){return active&&gameData.monsters.length>=1024},
     begin(){active=gameData.monsters.length>=384;words=requests=0;guardsReady=false},
     end(){
       if(guardsReady)for(const bucket of guards)bucket.length=0;
-      guardsReady=active=false;scratch.length=0;
+      guardsReady=active=false;scratch.length=0;threshold=threats.length=0;
     },
     moved(m){
       if(m.type==='shield')guardsReady=false;
@@ -747,8 +769,25 @@ function canAimAt(tower, m) {
 function findTarget(tower, range = attackRange(tower)) {
   const mode = tower.targetMode || 'nearest';
   const limit = range * range;
-  const nearest=mode==='nearest',x=tower.position.x,y=tower.position.y;
-  let best = null, bestScore = Infinity, bestDistance = Infinity;
+  let guard=tower.guardRange||0;
+  if(guard){
+    const first=combatGrid.intercept(tower,guard,limit);
+    if(first)return first;
+    if(first===null)guard=0;
+  }
+  const nearest=mode==='nearest'&&!guard,x=tower.position.x,y=tower.position.y;
+  // 高密度时先查近邻。仅在圆内确有合法目标时返回，平局仍按出场顺序。
+  if(nearest&&range>2&&combatGrid.dense()){
+    const local=combatGrid.query(x,y,2);
+    let closest=null,r2=4;
+    for(let i=0;i<local.length;i++){
+      const m=local[i],dx=m.position.x-x,dy=m.position.y-y,d=dx*dx+dy*dy;
+      if(d>r2||closest&&d===r2||!canAimAt(tower,m))continue;
+      closest=m;r2=d;if(!d)break;
+    }
+    if(closest)return closest;
+  }
+  let best = null, bestScore = Infinity, bestDistance = Infinity, emergency=false;
   // 使用当前帧存活列表，避免空间索引刷新前锁定已被移除的目标。
   const targets=combatGrid.query(tower.position.x,tower.position.y,range);
   for(let i=0;i<targets.length;i++) {
@@ -756,10 +795,14 @@ function findTarget(tower, range = attackRange(tower)) {
     const dx=m.position.x-x, dy=m.position.y-y;
     const distance=dx*dx+dy*dy;
     if (distance>limit || (nearest && distance>=bestDistance) || !canAimAt(tower,m)) continue;
-    const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
+    const left=guard?remainingDistance(m):Infinity;
+    const urgent=left<=guard;
+    if(emergency&&!urgent)continue;
+    const score = urgent?arrivalSeconds(m,left):mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
       mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) :
       mode==='boss' ? (m.type==='boss'?0:1) : mode==='air' ? (m.isFlying||m.type==='drone'?0:1) : nearest?distance:orders.score(m,mode,distance);
-    if (score < bestScore || (score === bestScore && distance < bestDistance)) {
+    if ((urgent&&!emergency)||score < bestScore || (score === bestScore && distance < bestDistance)) {
+      emergency=urgent;
       best=m;
       bestScore=score;
       bestDistance=distance;

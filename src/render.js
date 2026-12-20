@@ -524,9 +524,10 @@ function aimPreview(t){
   if(t.isFrozen)return '索敌  '+label+' · 冻结中';
   const m=readoutTarget=findTarget(t);
   if(!m)return '索敌  '+label+' · 射程内无目标';
+  const urgent=t.guardRange>0&&remainingDistance(m)<=t.guardRange;
   const fallback=(mode==='air'&&!m.isFlying&&m.type!=='drone')||(mode==='boss'&&m.type!=='boss');
   const name=m.name||gameData.monsterTypes.find(u=>u.id===m.type)?.name||'敌人';
-  return '索敌  '+label+(fallback?'（转最近）':'')+' → '+name;
+  return '索敌  '+(urgent?'紧急回防':label)+(fallback&&!urgent?'（转最近）':'')+' → '+name;
 }
 function renderAimPreview(){
   const g=gameData,m=readoutTarget,t=readoutTower;
@@ -708,10 +709,10 @@ function renderMonsters() {
     const boss = m.type === 'boss';
     const s = size*(boss ? 1.55 : m.isElite ? 1.04 : m.isSplit ? .65 : .9);
     ctx.globalAlpha = m.isGhostInvisible ? .34 : 1;
-    ctx.fillStyle = '#050a1688';
-    ctx.beginPath();
-    ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);
-    ctx.fill();
+    if(!crowded||boss||m.isElite){
+      ctx.fillStyle = '#050a1688';
+      ctx.beginPath();ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);ctx.fill();
+    }
     unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
     if(m.linkEnd)links.paint(ctx,m,x,y,s);
     invasion.paint(ctx,m,x,y,s);

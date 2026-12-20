@@ -163,7 +163,7 @@ const frontier=(()=>{
   function boss(m){
     if(!gameData.rogue&&!practice?.form&&!practice?.gauntlet)return;
     const wave=m.spawnWave,forms=Object.keys(atlas.forms);
-    m.form=practice?.form||forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length];
+    m.form=practice?.form||(practice?.gauntlet?forms[(wave-1)%forms.length]:forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length]);
     m.name=m.form+'领主';m.formTime=0;
     advanceBoss(m,0);
     sessionNotice(m.form+' · '+atlas.forms[m.form][1]);

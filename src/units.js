@@ -15,6 +15,7 @@ const unitArt = (() => {
     assassin:'#9a63ef', reaper:'#72738d', 'ice-mage':'#59deff', ghost:'#89baca', poisoner:'#a3d640',
     summoner:'#d455ea', teleporter:'#ff67bd', splitter:'#ff9638', vampire:'#db315b',
     shielder:'#3685ef', berserker:'#ed423b', carapace:'#19bbaf', sprinter:'#ff712c', boss:'#e63b57',
+    burrow:'#ba945e',mirror:'#b3a1df',escort:'#6dbace',parasite:'#89bb68',jammer:'#cd8ed5',priest:'#e88255',truck:'#af9375',walker:'#7bcbbd',
     bulwark:'#e6b253',mender:'#53e09f',phase:'#bb8afb',absorber:'#42bdfc',breaker:'#ff5d74'
   };
 
@@ -48,6 +49,7 @@ const unitArt = (() => {
       c.restore();
       if (tier&&!build?.branch) {c.save();equipment(pen,type,tier);c.restore()}
       if (skin!=='default') fittings(pen,type,skin);
+      if(build?.branch)evolutionKit(pen,tier,build,skin);
     }
     else if(form)champion(pen,form);
     else enemy(pen,type);
@@ -439,7 +441,7 @@ const unitArt = (() => {
   // 进化炮头按塔种、分支、专精、等级与主题缓存，绘制只发生在首次组合时。
   function evolvedHead(p,type,tier,build){
     const {c,path,line,disk,glow,paint,metal,dark,color,bright}=p;
-    const {branch:b,mastery:m}=build;
+    const b=build.branch;
     const heavy=b==='siege'||b==='armor'||b==='restore';
     const twin=['cadence','swarm','aura','service'].includes(b);
     function pair(fn){for(const side of [1,-1]){c.save();c.scale(1,side);fn();c.restore()}}
@@ -479,16 +481,14 @@ const unitArt = (() => {
         path('M-33 -27L-12 -23L20 -13L5 -5L-22 -10Z',paint);
         path('M-29 -22L-5 -16L-17 -13Z',metal,ink,1.5);
       }
-      if(tier>=3)line('M-18 -23L-5 -22',metal,2.8);
-      if(tier>=4)disk(-19,-18,3.8,bright,ink,2);
-      if(tier===5)path('M-25 -16L-34 -22L-28 -7L-22 -5Z',metal);
+      if(tier>=3)path('M-23 -12L-21 -22L-9 -25L0 -19L-13 -11Z',metal,ink,1.8);
     });
     path('M-25 -9L-13 -18H8L20 -8V8L8 18H-13L-25 9Z',dark);
     if(type==='rocket'){
       if(b==='swarm'){
-        for(const y of [-15,-5,5,15])dart(y,Math.abs(y)===5?37:28);
+        for(const y of [-12,0,12])dart(y,y===0?37:28);
         path('M-21 -19H-9V19H-21Z',paint);
-        for(const y of [-14,-5,5,14])disk(-15,y,2,white,null);
+        for(const y of [-12,0,12])disk(-15,y,2,white,null);
       }else if(b==='ember'){
         pair(()=>{path('M-23 -9V-19L-12 -22H10L16 -15L8 -9Z','#b85337');dart(-13,29)});
         path('M-16 -7H21L37 0L21 7H-16Z',metal);
@@ -555,7 +555,12 @@ const unitArt = (() => {
       }else{
         if(long){
           if(type==='pierce'){pair(()=>rail(-7,32,3));path('M-9 -7L37 0L-9 7Z',paint);line('M-2 0H25',white,2)}
-          else{rail(0,37,4);pair(()=>path('M-18 -8L-2 -18L23 -9H1L-8 -4Z',paint))}
+          else{
+            if(b==='cadence')pair(()=>rail(-5,36,3));
+            else if(b==='siege'){muzzle(0,36,14);line('M22 -7V7M28 -8V8',ink,3)}
+            else{rail(0,37,4);path('M9 -6L24 -10L36 0L24 -3H13Z',paint)}
+            pair(()=>path('M-18 -8L-2 -18L23 -9H1L-8 -4Z',paint));
+          }
         }else if(type==='howitzer'){
           path('M-14 -10H25L32 -14H36V14H32L25 10H-14Z',metal);
           line('M12 -9V9M20 -9V9',dark,4);
@@ -579,13 +584,128 @@ const unitArt = (() => {
         c.restore();
       }
     }
-    if(m)pair(()=>{
-      if(m==='link'){line('M-19 -20L-7 -27L9 -24',ink,6);line('M-19 -20L-7 -27L9 -24','#84e5d4',2.5);disk(9,-24,3,white)}
-      if(m==='opening')path('M-16 -19L10 -26L30 -21L7 -18Z','#f3c974');
-      if(m==='relay'){line('M-11 -13L-22 -29H-12',metal,3);disk(-22,-29,4,bright)}
-      if(m==='reinforced')path('M-25 -13L-25 -25L-13 -30H10L23 -22L17 -17H-9Z',metal);
-      if(m==='medic')line('M12 -22H22M17 -27V-17','#b4f8e7',4);
-      if(m==='reserve')path('M-24 -12L-20 -26H-1V-18L-13 -12Z','#85c3a2');
+  }
+
+  // 分支独占后舱，专精使用两侧挂架，中央保留武器的原有标志。
+  function evolutionKit(p,tier,{branch,mastery},skin){
+    const {c,path,line,disk,paint,metal,dark,bright}=p;
+    const trim=skin==='gold'?'#ffdf94':skin==='shadow'?'#cfb6fa':skin==='dragon'?'#ffd799':
+      skin==='galaxy'?'#ded9ff':skin==='mech'?'#c2d1da':skin==='cyber'?'#bcf4b1':rim;
+    const max=tier===5;
+    function pair(fn){for(const side of [-1,1]){c.save();c.scale(1,side);fn();c.restore()}}
+    function conduit(d,col,w=3){line(d,ink,w+3);line(d,col,w)}
+    c.save();
+    if(tier===2){c.translate(2,0);c.scale(.91,.92)}
+    switch(branch){
+      case 'cadence':
+        // 外露的并联电容和两条独立供能线。
+        pair(()=>{
+          path('M-35 -5V-16L-29 -20L-17 -16L-14 -5Z',dark);
+          path('M-34 -14H-20L-17 -9H-34Z',paint,ink,1.6);
+          line('M-32 -12H-23',trim,2.3);
+        });
+        path('M-38 -5L-34 -8H-21L-17 0L-21 8H-34L-38 5Z',metal);
+        line('M-32 -4L-28 0L-32 4M-25 -4L-21 0L-25 4',ink,2.6);
+        break;
+      case 'siege':
+        path('M-37 -14L-32 -19L-17 -16V16L-32 19L-37 14Z',metal);
+        path('M-34 -11H-26L-21 -6V6L-26 11H-34Z',dark,ink,2);
+        line('M-31 -6V6','#efb879',4);
+        pair(()=>path('M-21 -12L-18 -19L-4 -14L-9 -9Z',paint,ink,1.7));
+        break;
+      case 'stalk':
+        pair(()=>{
+          path('M-15 -5Q-37 -9 -37 -28L-27 -19L-9 -14Z',paint);
+          path('M-36 -26L-26 -16L-16 -13Q-30 -13 -36 -26Z',trim,null);
+        });
+        path('M-36 0L-24 -9L-13 0L-24 9Z',dark);
+        path('M-31 0L-23 -4L-18 0L-23 4Z','#ff987e',null);
+        break;
+      case 'reach':
+        conduit('M-21 0H-35',metal,4);
+        path('M-18 -19Q-36 0 -18 19Q-3 0 -18 -19Z',paint);
+        line('M-18 -14Q-29 0 -18 14',trim,3);
+        disk(-34,0,4,'#a3ebff');
+        pair(()=>line('M-30 -8Q-28 -14 -24 -16',trim,2));
+        break;
+      case 'swarm':
+        path('M-33 -16L-23 -21L-19 -13V13L-23 21L-33 16Z',dark);
+        for(const y of [-12,0,12]){disk(-26,y,5,metal);disk(-26,y,2.7,'#ffc478',ink,1)}
+        break;
+      case 'ember':
+        path('M-14 -10L-27 -16L-24 -8L-37 -12L-32 -3L-38 0L-32 3L-37 12L-24 8L-27 16L-14 10Z','#b34a30');
+        path('M-29 0Q-18 -4 -22 -9Q-10 -3 -15 5L-22 9L-21 4Z','#ffcd77',null);
+        break;
+      case 'aura':
+        disk(-24,0,13,dark);disk(-24,0,9,paint,trim,2);disk(-24,0,5,ink);
+        line('M-28 0H-20M-24 -4V4',bright,2.6);
+        pair(()=>conduit('M-26 -12L-23 -17H-12',bright,2.5));
+        break;
+      case 'armor':
+        pair(()=>path('M-36 0V-13L-29 -21L-18 -18L-21 -9L-15 0Z',metal));
+        path('M-34 -8L-28 -13L-21 -8V8L-28 13L-34 8Z',dark);
+        line('M-30 -7L-26 -4V4L-30 7',trim,3);
+        break;
+      case 'service':
+        pair(()=>{
+          conduit('M-12 -12L-26 -17L-33 -8',metal,6);
+          disk(-26,-17,4,paint);path('M-36 -10L-37 -3L-31 -6L-25 -4L-28 -11Z',trim);
+        });
+        break;
+      case 'restore':
+        path('M-35 -13L-28 -18H-19V18H-28L-35 13Z',dark);
+        path('M-32 -10H-21V10H-32Z','#66cba9');
+        line('M-27 -6V6M-31 0H-23',white,2.8);
+        break;
+      case 'thaw':
+        disk(-25,0,12,'#24435c',metal,3);
+        c.translate(-25,0);
+        for(let i=0;i<6;i++){line('M0 0V-8M-3 -6L0 -4L3 -6','#a8edff',2);c.rotate(Math.PI/3)}
+        break;
+    }
+    c.restore();
+    if(!mastery)return;
+    pair(()=>{
+      if(!max){c.translate(0,2);c.scale(.91,.94)}
+      switch(mastery){
+        case 'link':
+          // 闭合的双节点导轨，与先发制人的向前刀翼区分。
+          path('M-17 -19L-11 -31H10L20 -23L14 -17L6 -21H-6L-10 -16Z',dark);
+          conduit('M-11 -22L-7 -27H7L14 -22','#78dcca',3);
+          for(const x of [-12,14]){disk(x,-22,5,metal);disk(x,-22,2.7,'#8bf7dc',ink,1)}
+          if(max)path('M-6 -29L0 -36L6 -29L0 -25Z','#91e5d1');
+          break;
+        case 'opening':
+          path('M-14 -20L-4 -29L34 -23L15 -17L2 -18Z','#d69344');
+          path('M-5 -26L31 -23L9 -21Z','#ffe2a0',null);
+          line('M-5 -21L2 -24',ink,2);
+          if(max)path('M-12 -25L-7 -35L20 -29L-1 -28Z',metal,ink,2);
+          break;
+        case 'relay':
+          conduit('M-13 -16L-4 -26H8',metal,5);
+          path('M-6 -34Q13 -36 19 -18Q-2 -16 -6 -34Z',paint);
+          line('M-2 -31L14 -21',trim,2.5);
+          disk(13,-32,4,'#96ece4');
+          if(max)line('M18 -33Q23 -31 23 -26',trim,2.6);
+          break;
+        case 'reinforced':
+          path('M-21 -20L-13 -32H14L24 -24L18 -16L5 -20H-8L-14 -16Z',metal);
+          path('M-11 -29H12L17 -24H-14Z',dark,ink,1.5);
+          for(const x of [-8,0,8])disk(x,-26,1.7,trim,null);
+          if(max)path('M-11 -31L-7 -37H9L13 -31Z',paint,ink,2);
+          break;
+        case 'medic':
+          path('M-17 -23L-5 -30H13L23 -22L13 -16H-4Z',dark);
+          line('M-10 -23H-4L0 -30L4 -17L8 -23H15','#91f2cd',3);
+          if(max)path('M-7 -30L0 -37L11 -31Z',metal);
+          break;
+        case 'reserve':
+          path('M-17 -20V-28L-11 -33H13L20 -27V-20L13 -16H-11Z',metal);
+          path('M-11 -30H12V-20H-11Z',dark,ink,1.5);
+          for(const x of [-7,0,7])line('M'+x+' -27v4','#80e6ad',4);
+          if(max)line('M-6 -35H8',trim,3);
+          break;
+      }
     });
   }
 
@@ -607,6 +727,14 @@ const unitArt = (() => {
         path('M-5 -12L-19 -32L-30 -12L-19 18L-5 12Z',paint);
         path('M-19 -28L-26 -12L-16 -4Z',metal,null);
         line('M-19 -28L-16 -4L-19 12',white,1.5);
+      }else if(form==='虚空巨鲸'){
+        path('M-7 -10Q-42 -34 -30 -2Q-23 23 -11 20Z',paint);line('M-26 -8Q-24 6 -12 10',bright,3);
+      }else if(form==='机械母舰'){
+        path('M-12 -25H-26L-32 17L-21 25L-11 11Z',metal);for(let y=-14;y<=8;y+=7)line('M-24 '+y+'h8',bright,3);
+      }else if(form==='深渊双子'){
+        disk(-21,-8,13,dark,bright);disk(-22,-8,6,bright);line('M-30 5Q-27 23 -10 24',paint,5);
+      }else if(form==='熔岩泰坦'){
+        path('M-9 -11L-20 -30L-31 -8L-28 18L-16 23Z',metal);line('M-20 -20L-23 -3L-15 4L-22 15',bright,4);
       }else if(form==='静默'){
         line('M-13 -3L-26 -13V-28',metal,5);
         disk(-26,-27,5,bright);
@@ -847,6 +975,14 @@ const unitArt = (() => {
       line('M-10 0H-4',white,2);
     } else eyes(type==='boss'||type==='reaper'?'#ff535a':white);
     switch(type) {
+      case 'burrow':mirror(()=>path('M-4 -12L-22 -26L-17 4L-9 9Z',metal));break;
+      case 'mirror':mirror(()=>path('M-13 -18L-29 0L-13 18L-19 0Z',bright));break;
+      case 'escort':mirror(()=>{path('M-4 -16L-30 -21L-18 15L-7 23Z',metal);line('M-22 -11L-13 10',bright,4)});break;
+      case 'parasite':mirror(()=>line('M-8 -9Q-31 -22 -19 -27M-12 9Q-25 5 -22 24',bright,4));break;
+      case 'jammer':mirror(()=>line('M-14 -26Q-30 -14 -16 -4M-19 -30Q-39 -14 -21 0',bright,3));break;
+      case 'priest':path('M-18 -10L-23 -23L-8 -17L0 -30L8 -17L23 -23L18 -10Z',bright);break;
+      case 'truck':mirror(()=>{path('M-12 -19H-24V19H-12Z',metal);for(let i=-12;i<=12;i+=8)line('M-22 '+i+'h9',ink,4)});break;
+      case 'walker':line('M-9 -22H9L-9 -7H9Z',white,3);break;
       case 'bulwark':
         mirror(()=>path('M-3 -23L-22 -17L-27 8L-14 22L-9 12L-14 1Z',metal));
         line('M0 -21V-10',bright,5);break;

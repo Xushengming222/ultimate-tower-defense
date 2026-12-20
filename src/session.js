@@ -55,7 +55,7 @@ function threatLabel(m){
   const end=monsterRoute(m).at(-1),cores=mapCores();
   const index=cores.findIndex(c=>c.x===end.x&&c.y===end.y);
   const target=cores.length>1&&index>=0?(index+1)+' 号核心':'核心';
-  const name=m.type==='boss'?'首领':m.isFlying?'无人机':gameData.monsterTypes.find(t=>t.id===m.type)?.name||'地面怪';
+  const name=m.type==='boss'?'首领':m.type==='escort'?'护航舰':m.isFlying?'无人机':gameData.monsterTypes.find(t=>t.id===m.type)?.name||'地面怪';
   return name+'距'+target+' '+Number(remainingDistance(m).toFixed(1))+' 格';
 }
 function checkCoreAlert() {
@@ -585,7 +585,7 @@ function syncPauseTools() {
   foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
   const gauntlet=frontier.practice?.gauntlet;
-  document.querySelector('#pause-tools strong').textContent=race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  document.querySelector('#pause-tools strong').textContent=voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   const relics=document.getElementById('relic-list');
   relics.querySelector('summary').textContent=race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;
@@ -633,6 +633,7 @@ const enemyBrief=(()=>{
     mender:['poison','两秒未受伤便开始再生。叠毒持续扣血，阻止它在火力空隙回血。'],
     phase:['rapid','紫环亮起时普通伤害降低 65%。用持续火力覆盖相位结束后的窗口。'],
     absorber:['rapid','单次非真实伤害最多扣除 30% 最大生命。多次快速命中更有效。'],
+    ...Object.fromEntries(invasionTypes.map(m=>[m.id,[m.id==='escort'?'anti-air':'sniper',m.special]])),
     breaker:['titan','抵达核心会先摧毁最多 25 点护盾。在末段设置离核心最近优先。']
   };
   function bind(item,id,form){
@@ -657,8 +658,8 @@ const enemyBrief=(()=>{
       }
       if(gameData.gameState==='game'&&gameData.isPaused){
         const open=document.createElement('button');
-        open.textContent=id==='drone'?'检查对空覆盖 ↗':'检查地面覆盖 ↗';
-        open.onclick=()=>fieldOps.openCoverage(id==='drone',type,id);
+        open.textContent=(id==='drone'||id==='escort')?'检查对空覆盖 ↗':'检查地面覆盖 ↗';
+        open.onclick=()=>fieldOps.openCoverage(id==='drone'||id==='escort',type,id);
         box.append(open);
       }
       if(row.classList.contains('trial-units'))row.append(box);

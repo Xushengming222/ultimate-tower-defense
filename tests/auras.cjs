@@ -26,7 +26,7 @@ const assert=require('node:assert/strict');
    createLaserEffect(beam,m);
    check(m.health===49990 && m.healBlockedUntil===g.skillClock+1500 && other.health===50000,'laser suppression');
    createLaserEffect({...beam,type:'prism'},m);
-   check(other.health===49994,'prism chain');
+   check(Math.abs(other.health-(50000-6*1.45))<1e-6,'marked prism chain');
    m.health=30000;
    handleProjectileHit({type:'normal',towerType:'titan',damage:100,position:m.position},m);
    check(m.health===29850,'titan finishing');

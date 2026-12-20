@@ -1,7 +1,7 @@
-// 蓝图只描述位置和索敌偏好。部署必须经由正常建造流程，由当前版本结算费用。
+// 蓝图只描述布阵和指挥偏好。部署必须经由正常建造流程，由当前版本结算费用。
 const blueprints=(()=>{
   const key=sessionKey+'.blueprints.v1';
-  const modes=new Set(['nearest','farthest','highest','lowest','core','boss','air']);
+  const modes=new Set(['nearest','farthest','highest','lowest','core','boss','air','eta','elite','medic','fast',...initialMonsterTypes.map(m=>'unit-'+m.id)]);
   const $=id=>document.getElementById(id);
   let slot=0;
   function read(){
@@ -22,7 +22,7 @@ const blueprints=(()=>{
     if(!plan||!Array.isArray(plan.towers)||plan.towers.length>216)return [];
     const cells=new Set();
     return plan.towers.filter(t=>{
-      if(!t||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=18||t.y<0||t.y>=12||!gameData.towerTypes.some(b=>b.id===t.type))return false;
+      if(!t||!validSquads(t.squadMask)||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=18||t.y<0||t.y>=12||!gameData.towerTypes.some(b=>b.id===t.type))return false;
       const id=t.x+18*t.y;
       if(cells.has(id))return false;
       cells.add(id);return true;
@@ -42,7 +42,7 @@ const blueprints=(()=>{
       <label class="op-check">允许使用免费建造额度<input id="bp-vouchers" type="checkbox"></label>
       <p id="bp-summary"></p><div class="op-line"><button id="bp-reset">全选</button><button id="bp-apply"></button></div>
       <p id="bp-note" role="status"></p><button id="bp-undo" hidden>撤销本次部署</button></div></div>
-      <p>蓝图仅保存塔位、塔型与索敌。按原建造顺序补齐所选空位，已有建筑保持原样。新塔从 1 级起，免费建造沿用额度等级。同一路线的战局可复用。</p>`;
+      <p>蓝图保存塔位、塔型、索敌与编队。按原建造顺序补齐所选空位，已有建筑保持原样。新塔从 1 级起，免费建造沿用额度等级。同一路线的战局可复用。</p>`;
     const canvas=host.querySelector('canvas');
     const tabs=$('bp-tabs'),budget=$('bp-budget'),useFree=$('bp-vouchers');
     const apply=$('bp-apply'),note=$('bp-note');
@@ -110,6 +110,7 @@ const blueprints=(()=>{
           if(g.towers.length!==n+1)break;
           const tower=g.towers[n];
           if(supportsMode(tower,t.aim)&&modes.has(t.aim))tower.targetMode=t.aim;
+          if(t.squadMask)tower.squadMask=t.squadMask;
           placed.push({t:tower,voucher});
         }
         fieldOps.remember(placed);
@@ -162,7 +163,7 @@ const blueprints=(()=>{
     }
     $('bp-store').onclick=()=>{
       if(!g.towers.length||plans[slot]&&!confirm('覆盖蓝图 '+(slot+1)+' 的原布局？'))return;
-      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,aim:t.targetMode||'nearest'}))});
+      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,aim:t.targetMode||'nearest',squadMask:t.squadMask||0}))});
     };
     $('bp-delete').onclick=()=>{if(plans[slot]&&confirm('删除蓝图 '+(slot+1)+'？当前战局不受影响。'))store(null)};
     $('bp-export').onclick=()=>{
@@ -181,7 +182,7 @@ const blueprints=(()=>{
         for(const route of map.routes)for(const p of route)blocked.add(p.x+','+p.y);
         if(!towers.length||towers.length!==file.towers.length||towers.some(t=>!modes.has(t.aim)||blocked.has(t.x+','+t.y)))throw Error();
         if(!confirm('将 '+towers.length+' 个塔位导入蓝图 '+(slot+1)+'？'+(plans[slot]?'原蓝图会被覆盖。':'')+'导入不会自动建造。'))return;
-        store({name:map.name,terrain:code,towers:towers.map(({x,y,type,aim})=>({x,y,type,aim}))});
+        store({name:map.name,terrain:code,towers:towers.map(({x,y,type,aim,squadMask=0})=>({x,y,type,aim,squadMask}))});
       },()=>{if(current())note.textContent='蓝图无效，原布局已保留。'});
     };
     select(slot);

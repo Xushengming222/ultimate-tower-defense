@@ -443,11 +443,12 @@ function renderTowers() {
     const active = progress >= 0 && progress < 1;
     const recoil = active && heavyGuns.has(tower.type) ? .09*size*Math.sin(Math.PI*Math.sqrt(progress)) : 0;
     unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level,undefined,tower);
-    if(tower.jamUntil>gameData.skillClock){
+    drawSquadBadge(tower,x,y,size);
+    if(tower.jamUntil>gameData.skillClock||tower.silenceUntil>gameData.skillClock){
       ctx.save();ctx.translate(x,y);ctx.strokeStyle='#dfa1ff';ctx.lineWidth=2;ctx.setLineDash([3,3]);
       ctx.beginPath();ctx.arc(0,0,size*.45,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
-    if(['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen){
+    if(['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen && !(tower.movingUntil>gameData.skillClock)){
       const aura={flame:'#ff9b52',beacon:'#f5c451',amplifier:'#bf7cff',bastion:'#5aa9d6'}[tower.type];
       ctx.save();ctx.beginPath();ctx.arc(x,y,attackRange(tower)*size,0,Math.PI*2);
       ctx.strokeStyle=aura+(tower.skillActive?'88':'32');ctx.lineWidth=tower.skillActive?2:1;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore();
@@ -491,6 +492,27 @@ function renderTowers() {
   ctx.restore();
 }
 
+// 编队标记固定在炮塔左上角，避免遮住等级、炮口和生命条。多编队建筑显示多个小标记。
+const squadLabels=Array.from({length:8},(_,mask)=>[0,1,2].filter(i=>mask&(1<<i)).map(i=>String.fromCharCode(65+i)));
+function squadLetters(mask){return squadLabels[mask&7]}
+function drawSquadBadge(tower,x,y,size){
+  const letters=squadLetters(tower.squadMask||0);
+  if(!letters.length)return;
+  const colors=['#69e7d4','#ffd276','#ef8fc1'];
+  const radius=Math.max(5,size*.105),gap=Math.max(1,size*.025);
+  const total=letters.length*radius*2+(letters.length-1)*gap;
+  ctx.save();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold '+Math.max(7,radius*1.18)+'px system-ui';
+  letters.forEach((letter,i)=>{
+    const cx=x-size*.43+radius+i*(radius*2+gap),cy=y-size*.43+radius;
+    ctx.fillStyle='#071522e8';ctx.beginPath();ctx.arc(cx,cy,radius+1.5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=colors[letter.charCodeAt(0)-65];ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#082032';ctx.fillText(letter,cx,cy+.4);
+  });
+  ctx.restore();
+}
+
 // 绘制塔的攻击范围预览
 let readout, readoutTower, readoutTarget, nextReadout=0;
 let aimLabels;
@@ -498,7 +520,7 @@ function aimPreview(t){
   readoutTarget=null;
   if(!supportsAim(t))return '';
   aimLabels??=new Map([...document.querySelectorAll('[data-aim]')].map(b=>[b.dataset.aim,b.textContent]));
-  const mode=t.targetMode||'nearest',label=aimLabels.get(mode)||'最近';
+  const mode=t.targetMode||'nearest',label=aimLabels.get(mode)||orders.label(mode)||'最近';
   if(t.isFrozen)return '索敌  '+label+' · 冻结中';
   const m=readoutTarget=findTarget(t);
   if(!m)return '索敌  '+label+' · 射程内无目标';
@@ -545,6 +567,8 @@ function updateTowerReadout() {
   if(t.supportDamageReduction>0)buffs.push('穹顶减伤 '+Math.round(t.supportDamageReduction*100)+'%');
   if (t.guardTime>0) buffs.push('濒危保护');
   if (t.isPoisoned) buffs.push('中毒 · 伤害减半');
+  if(t.silenceUntil>g.skillClock)buffs.push(t.movingUntil>g.skillClock?'搬迁中':'技能干扰');
+  if(t.autoLevel>t.level)buffs.push('自动升级至 '+t.autoLevel);
   if (t.isFrozen) buffs.push('冻结');
   if (t.jamUntil>g.skillClock)buffs.push('干扰 · 攻速 −45%');
   if (t.branch)buffs.push(frontier.branches[t.branch][0]);
@@ -648,7 +672,7 @@ const crowdSlots=new Map(),crowdUnits=[],crowdCounts=[],crowdBosses=[];
 const crowdTypeIds=new Map(gameData.monsterTypes.map((t,i)=>[t.id,i+1]));
 function visibleCrowd(monsters) {
   crowdSlots.clear();crowdUnits.length=crowdCounts.length=crowdBosses.length=0;
-  const resolution=monsters.length>=1000?2:4;
+  const resolution=monsters.length>=8000?1:monsters.length>=1000?2:4;
   for(const m of monsters){
     if(m.type==='boss'){crowdBosses.push(m);continue}
     const x=Math.round(m.position.x*resolution),y=Math.round(m.position.y*resolution);
@@ -689,6 +713,8 @@ function renderMonsters() {
     ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);
     ctx.fill();
     unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
+    if(m.linkEnd)links.paint(ctx,m,x,y,s);
+    invasion.paint(ctx,m,x,y,s);
     if(m.form)atlas.telegraph(ctx,m,x,y,s);
     if(m.type==='phase' && m.cycle>=3){
       ctx.strokeStyle='#cd9aff';ctx.lineWidth=2.5;
@@ -812,9 +838,44 @@ function decorateAmmo(c,f,style,skin,paint) {
   f.fill(new Path2D('M48 -4L-20 0L48 4Z'));
 }
 
-function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
+// 弹体和尾迹与进化炮头一起换装。额外几何只在生成贴图时绘制。
+function evolveAmmo(c,f,branch,mastery,shell){
+  const ink='#0b192f';
+  const fins={
+    cadence:['M-26 -5L-36 -15H-18L-8 -6Z','#87dce3'],
+    siege:['M-6 -8L0 -17H15L28 -8L12 -5Z','#e5b179'],
+    stalk:['M-3 -5Q-20 -21 -40 -23L-25 -12L-33 -8Z','#f4917d'],
+    reach:['M-24 -6L-20 -18L14 -8L-2 -5Z','#a3ddf6'],
+    swarm:['M-9 -6L-32 -14L-15 -4Z',shell],
+    ember:['M-11 -3L-39 -18L-30 -7L-42 -2Z','#ff8b49']
+  };
+  const fin=fins[branch];
+  if(!fin)return;
+  const wing=new Path2D(fin[0]);
+  for(const side of [-1,1]){
+    c.save();f.save();c.scale(1,side);f.scale(1,side);
+    c.lineWidth=2.5;c.strokeStyle=ink;c.stroke(wing);c.fillStyle=fin[1];c.fill(wing);
+    f.fillStyle=fin[1];f.globalAlpha=.58;
+    if(branch==='cadence')for(let x=-18;x<=30;x+=16)f.fillRect(x,-9,9,4);
+    else if(branch==='siege')f.fill(new Path2D('M48 -1L48 -12L-16 -3Z'));
+    else if(branch==='stalk')f.fill(new Path2D('M45 -2Q-10 -25 -37 -9Q-8 -14 45 -2Z'));
+    else if(branch==='reach')f.fillRect(-20,-8,65,2);
+    f.globalAlpha=1;
+    if(mastery==='link'){
+      c.fillStyle='#82ebd3';c.fill(new Path2D('M-23 -9H-16L-10 -4H0V-1H-12Z'));
+      f.strokeStyle='#9de9d6b3';f.lineWidth=2.5;
+      f.stroke(new Path2D('M46 -6Q26 -20 8 -7T-31 -8'));
+    }else if(mastery==='opening'){
+      c.fillStyle='#ffe3a1';c.fill(new Path2D('M-11 -5L12 -10L29 -3L10 -5Z'));
+      f.fillStyle='#ffcf7caa';f.fill(new Path2D('M47 -3L34 -13L-22 -4L29 -7Z'));
+    }
+    c.restore();f.restore();
+  }
+}
+function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null) {
   if (kind==='hostile') skin='default';
-  const key = skin+'/'+kind+'/'+paint;
+  const evolved=kind!=='hostile'&&build?.branch;
+  const key = skin+'/'+kind+'/'+paint+(evolved?'/'+evolved+'/'+(build.mastery||''):'');
   if (ammoSprites.has(key)) return ammoSprites.get(key);
   const hostile = kind === 'hostile';
   const nuke = kind === 'howitzer';
@@ -937,7 +998,10 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin) {
   f.bezierCurveTo(25,-18,4,-3,-48,0);f.bezierCurveTo(-6,4,27,17,48,10);f.fill();
   f.fillStyle='#fffde4';f.beginPath();f.moveTo(48,-5);f.lineTo(3,0);f.lineTo(48,5);f.fill();
   if (ammoStyles[skin]) decorateAmmo(c,f,ammoStyles[skin],skin,paint);
+  if(evolved)evolveAmmo(c,f,evolved,build.mastery,shell);
   const sprite={body:c.canvas,trail:f.canvas,missile};
+  // 保留原有的 256 项上限，避免高波战斗不断生成贴图，同时让首领弹在换皮肤检查时保持稳定引用。
+  if(ammoSprites.size>=256)ammoSprites.delete(ammoSprites.keys().next().value);
   ammoSprites.set(key,sprite);
   return sprite;
 }
@@ -950,7 +1014,7 @@ function renderProjectiles() {
   const colors=towerSkins.availableSkins[towerSkins.currentSkin].colors;
   for (const p of gameData.projectiles) {
     const kind=p.isBossRocket?'hostile':p.towerType || p.type;
-    const sprite=ammoSprite(kind,colors[kind]);
+    const sprite=ammoSprite(kind,colors[kind],towerSkins.currentSkin,p.tower);
     const dest=p.target?.position || p.target;
     const dx=p.direction?.x ?? (dest ? dest.x-p.position.x : 1);
     const dy=p.direction?.y ?? (dest ? dest.y-p.position.y : 0);
@@ -969,10 +1033,6 @@ function renderProjectiles() {
     }
     if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
     ctx.drawImage(sprite.body,-48,-40,96,80);
-    if(p.tower?.branch&&gameSpeed<8){
-      ctx.fillStyle=p.tower.branch==='ember'?'#ff7744':p.tower.branch==='siege'?'#ffcf88':'#8eefe0';
-      ctx.fillRect(-11,-7,4,14);if(p.tower.mastery)ctx.fillRect(-18,-6,4,12);
-    }
     ctx.restore();
   }
 }
@@ -1212,8 +1272,8 @@ function renderEffects() {
         ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);
         ctx.strokeStyle='rgba('+glowColor+','+laserAlpha*.32+')';ctx.lineWidth=4;ctx.stroke();
         ctx.strokeStyle='rgba('+laserColor+','+laserAlpha+')';ctx.lineWidth=1.4;ctx.stroke();
-        if (ammoStyles[gameData.towerSkins.currentSkin] && length>0) {
-          const beam=ammoSprite(effect.towerType,towerColor);
+        if ((ammoStyles[gameData.towerSkins.currentSkin]||effect.branch) && length>0) {
+          const beam=ammoSprite(effect.towerType,towerColor,gameData.towerSkins.currentSkin,effect);
           ctx.translate(x,y);
           ctx.rotate(effect.angle);
           ctx.globalAlpha=laserAlpha*.85;

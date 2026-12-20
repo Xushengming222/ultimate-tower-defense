@@ -96,10 +96,10 @@ const assert=require('node:assert/strict');
         }
         clearBuildChoice();check(g.towers.length===5,'test towers');
         g.rogue={last:0,ranks:{}};g.shieldMonsters=[];
-        for(const [wave,form] of [[80,'棱甲'],[100,'静默'],[120,'熔心'],[140,'铁壁']]){
+        for(const [wave,form] of [[80,'棱甲'],[100,'静默'],[120,'熔心'],[140,'虚空巨鲸'],[160,'机械母舰'],[180,'深渊双子'],[200,'熔岩泰坦'],[220,'铁壁']]){
           g.currentWave=wave;generateBoss();check(g.currentBoss.form===form,'boss rotation '+wave);
         }
-        const [prism,jam,heat]=g.monsters.slice(-4);
+        const [prism,jam,heat]=['棱甲','静默','熔心'].map(form=>g.monsters.find(m=>m.form===form));
         const t=g.towers[0];
         prism.route=map.routes[0];prism.pathIndex=2;prism.position={...prism.route[2]};
         const hit=(m,source,trueDamage=false)=>{

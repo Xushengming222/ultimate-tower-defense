@@ -34,6 +34,27 @@ const frontier=(()=>{
     return (!t.branch?!t.mastery:t.level>=20&&paths({type:t.type}).includes(t.branch)&&
       (!t.mastery||t.level>=40&&paths(t).includes(t.mastery)));
   }
+  function canEvolve(t,id){
+    return !t.mastery&&t.level>=(t.branch?40:20)&&paths(t).includes(id);
+  }
+  // 单塔与整队共用一次校验和结算，强化基座保留受损比例。
+  function evolve(towers,id){
+    if(!towers.length||new Set(towers).size!==towers.length||
+       towers.some(t=>!gameData.towers.includes(t)||!canEvolve(t,id)))return false;
+    for(const t of towers){
+      t[t.branch?'mastery':'branch']=id;
+      if(id==='reinforced'){
+        const ratio=t.health/t.maxHealth;
+        t.maxHealth=Math.round(t.maxHealth*1.35);
+        t.health=t.maxHealth*ratio;
+      }
+    }
+    updateSupportAuras();
+    fieldOps.refreshUndo();
+    soundManager.playSound('towerUpgradeSound');
+    saveSession();
+    return true;
+  }
   function panel(t){
     const el=$('evo-panel');
     if(!el)return;
@@ -56,16 +77,9 @@ const frontier=(()=>{
       btn.prepend(unitArt.icon('tower',t.type,t.level,undefined,lv===20?{branch:id}:{branch:t.branch,mastery:id}));
       btn.onclick=()=>{
         const tower=gameData.selectedTowerForInfo;
-        if(!tower||!gameData.towers.includes(tower)||tower.level<lv||tower.mastery||!!tower.branch!==(lv===40)||!paths(tower).includes(id))return;
+        if(!tower||!gameData.towers.includes(tower)||!!tower.branch!==(lv===40)||!canEvolve(tower,id))return;
         if(!confirm('确定进化为「'+branches[id][0]+'」？本局无法更换。'))return;
-        tower[lv===20?'branch':'mastery']=id;
-        if(id==='reinforced'){
-          const ratio=tower.health/tower.maxHealth;
-          tower.maxHealth=Math.round(tower.maxHealth*1.35);
-          tower.health=tower.maxHealth*ratio;
-        }
-        updateSupportAuras();showTowerInfo(tower);saveSession();
-        soundManager.playSound('towerUpgradeSound');
+        if(evolve([tower],id))showTowerInfo(tower);
       };
       el.append(btn);
     }
@@ -88,8 +102,14 @@ const frontier=(()=>{
   function detail(){
     const g=gameData,quality=g.displaySettings.particleQuality;
     if(quality==='low'||g.monsters.length>=1000)return 0;
+    if(quality==='auto'&&g.frameBudgetEma>28)return 0;
     if(g.gameSpeed>=8||g.monsters.length>=400)return 1;
-    if(quality==='auto')return g.fps&&g.fps<34?0:g.fps&&g.fps<52?1:2;
+    if(quality==='auto'){
+      // FPS 每秒才刷新一次，突发大波敌人时用短时帧耗时提前降档。
+      const budget=g.frameBudgetEma||0;
+      if(budget>18)return 1;
+      return g.fps&&g.fps<34?0:g.fps&&g.fps<52?1:2;
+    }
     return quality==='ultra'?3:quality==='medium'?1:2;
   }
   function ambient(c){
@@ -163,8 +183,9 @@ const frontier=(()=>{
   function boss(m){
     if(!gameData.rogue&&!practice?.form&&!practice?.gauntlet)return;
     const wave=m.spawnWave,forms=Object.keys(atlas.forms);
-    m.form=practice?.form||(practice?.gauntlet?forms[(wave-1)%forms.length]:forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length]);
+    m.form=practice?.form||(practice?.gauntlet?forms[(wave-1)%6]:forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length]);
     m.name=m.form+'领主';m.formTime=0;
+    invasion.prepare(m);
     advanceBoss(m,0);
     sessionNotice(m.form+' · '+atlas.forms[m.form][1]);
   }
@@ -202,6 +223,7 @@ const frontier=(()=>{
       waveStatus.parentElement.dataset.label='竞速用时';
       waveStatus.parentElement.title='暂停并查看分段成绩和敌情';
     }
+    if(practice.voyage)g.waveSettings.endlessMode=false;
     if(practice.trial)g.endlessMode.active=true;
     g.challengeMode='standard';
   }
@@ -377,7 +399,7 @@ const frontier=(()=>{
   }
   function show(key){
     const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],gauntlet:['首领远征',gauntlet],trials:['战术试炼',()=>trials.show(main)],race:['竞速防线',()=>race.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
-      models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory]};
+      models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory],voyage:['远征战役',()=>voyage.show(main)]};
     const nav=lab.querySelector('nav');nav.replaceChildren();
     for(const [id,[title]] of Object.entries(tabs)){
       const button=document.createElement('button');
@@ -405,7 +427,7 @@ const frontier=(()=>{
         section.replaceChildren();
         for(const wave of [gameData.currentWave,gameData.currentWave+1]){
           if(wave>escorts.length)break;
-          const form=Object.keys(atlas.forms)[(wave-1)%Object.keys(atlas.forms).length];
+          const form=Object.keys(atlas.forms)[(wave-1)%6];
           const p=document.createElement('p');
           const troops=Object.entries(escorts[wave-1]).map(([id,n])=>gameData.monsterTypes.find(m=>m.id===id).name+' ×'+n);
           p.textContent='第 '+wave+' 波 · '+form+'领主。'+atlas.forms[form][1]+' 护卫有'+troops.join('、')+'。';
@@ -417,7 +439,7 @@ const frontier=(()=>{
       if(gameData.rogue){
         const next=Math.ceil((gameData.currentWave+1)/20)*20;
         const wave=!gameData.waveSettings.endlessMode&&next>50?50:next;
-        const form=Object.keys(atlas.forms)[wave===50?2:(wave/20-1)%6];
+        const form=Object.keys(atlas.forms)[wave===50?2:(wave/20-1)%Object.keys(atlas.forms).length];
         section.textContent='第 '+wave+' 波 · '+form+'领主。'+atlas.forms[form][1];
         for(const boss of gameData.monsters.filter(m=>m.form&&m.health>0)){
           const p=document.createElement('p');p.textContent='在场 · '+boss.form+'领主　'+atlas.forms[boss.form][1];section.append(p);
@@ -430,7 +452,7 @@ const frontier=(()=>{
   }
   function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)}
   return {init,show,start,leave,simulate,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
-    validBuild,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
+    validBuild,canEvolve,evolve,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
     escort:()=>practice?.gauntlet?escorts[gameData.currentWave-1]:null,
     get practice(){return practice}};
 })();

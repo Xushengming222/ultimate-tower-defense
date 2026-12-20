@@ -376,6 +376,17 @@ const reinforcements = [
   {id:'absorber',name:'脉冲吞噬者',from:15,health:185,speed:2.3,coreDamage:9,reward:26,special:'单次非真实伤害最多扣除 30% 最大生命，速射炮和持续伤害更有效。'},
   {id:'breaker',name:'破盾先锋',from:18,health:210,speed:2.6,coreDamage:12,reward:30,special:'触及核心时先额外摧毁最多 25 点护盾，额外损失不会扣除生命。'}
 ];
+const invasionTypes=[
+  ['burrow','钻地虫',26,120,3.6,'每 5 秒钻地 1 秒，短暂脱离锁定。用持续伤害追击。'],
+  ['mirror','镜像兽',29,150,2.8,'首次进入战斗 3 秒后生成两个低血量幻象。'],
+  ['escort','护航舰',32,175,2.7,'空中单位。为两格内最多四架无人机提供 30% 减伤。'],
+  ['parasite','寄生体',35,110,3.2,'每两秒使附近一名地面友军加速 20%，持续两秒。'],
+  ['jammer','干扰车',38,185,2.5,'每 6 秒干扰附近两座塔 2 秒，使其无法开启技能。'],
+  ['priest','狂热祭司',41,160,2.9,'附近单位阵亡时提速 25%，持续 3 秒。'],
+  ['truck','重装运输车',44,260,2,'被击毁后放出两名步兵。'],
+  ['walker','时间行者',47,165,3.2,'首次半血时后退两格，恢复 20% 生命。禁疗可以阻止回复。']
+].map(([id,name,from,health,speed,special])=>({id,name,from,health,speed,special,reward:25,coreDamage:8}));
+reinforcements.push(...invasionTypes);
 gameData.monsterTypes.push(...reinforcements);
 const initialMonsterTypes = JSON.parse(JSON.stringify(gameData.monsterTypes));
 
@@ -717,8 +728,8 @@ function repairAmount(level) {
 const endlessTuning={
   easy:{horizon:500,pressure:.88,stipend:3},
   normal:{horizon:300,pressure:1.55,stipend:3},
-  hard:{horizon:150,pressure:1.02,stipend:1.5},
-  hell:{horizon:115,pressure:1.8,stipend:0}
+  hard:{horizon:150,pressure:1.55,stipend:1.5},
+  hell:{horizon:110,pressure:1.25,stipend:1}
 };
 const challengeRules={
   standard:{name:'标准规则',initial:1,reward:1,health:1,speed:1,coreDamage:1,towerDamage:1},
@@ -741,7 +752,8 @@ function monsterStats(base, wave, difficulty) {
   // 简单模式满级阵容的余量较大，300 波以后逐渐提高压力，不改变前期或其他难度。
   const lateEasy=tuning===endlessTuning.easy ? Math.max(0,wave-300)/200 : 0;
   const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2
-    + .78*lateEasy*lateEasy : 1;
+    + 1.08*lateEasy*lateEasy
+    + (tuning===endlessTuning.normal ? 1.9*(Math.max(0,wave-210)/100)**2 : 0) : 1;
   // 肉鸽仅在无尽中后段追加压力，弥补多轮强化和遗物带来的持续增幅。
   const roguePressure=tuning&&gameData.rogue?1+Math.min(2.4,1.25*(Math.max(0,wave-100)/Math.max(100,tuning.horizon-100))**1.65):1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :

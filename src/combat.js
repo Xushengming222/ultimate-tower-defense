@@ -22,6 +22,8 @@ function gameLoop(timestamp) {
     requestAnimationFrame(gameLoop);
     return;
   }
+  const adaptiveQuality=gameData.displaySettings.particleQuality==='auto';
+  const frameBegin=adaptiveQuality?performance.now():0;
   ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
 
   // 根据游戏状态更新
@@ -35,6 +37,12 @@ function gameLoop(timestamp) {
       renderGame();
       if(measuring)fieldOps.frame(a,b,performance.now());
       break;
+  }
+  if(adaptiveQuality){
+    const cost=performance.now()-frameBegin;
+    gameData.frameBudgetEma=gameData.frameBudgetEma
+      ? gameData.frameBudgetEma*.88+cost*.12
+      : cost;
   }
 
   // 继续游戏循环
@@ -120,6 +128,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
   gameData.effectiveDeltaTime = fixedStep || gameData.deltaTime * gameData.gameSpeed;
 
   gameData.skillClock += 1000 * gameData.effectiveDeltaTime;
+  orders.tick();
   recoverPoints(gameData.effectiveDeltaTime);
   advanceEndlessSpawns(gameData.effectiveDeltaTime);
 
@@ -217,7 +226,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `波次完成: +${waveReward}`, '#10B981', 2);
 
     // 检查是否是最后一波
-    const gauntletFinal=frontier.practice?.gauntlet && gameData.currentWave>=frontier.practice.waves;
+    const gauntletFinal=(frontier.practice?.gauntlet||voyage.active()) && gameData.currentWave>=frontier.practice.waves;
     if (race.final()||trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
@@ -274,7 +283,7 @@ let lastWaveLabel='';
 function updateWaveStatus() {
   if(race.active()){lastWaveLabel='';race.status();return}
   if(trials.active()){lastWaveLabel='';trials.status();return}
-  if(frontier.practice?.gauntlet){
+  if(frontier.practice?.gauntlet||voyage.active()){
     lastWaveLabel='';
     const g=gameData;
     hudText(waveStatus,g.isWaveActive?g.monsters.length+' 只':'等待开波');
@@ -336,12 +345,12 @@ function shotDamage(tower) {
   const boost = event === 'damageBoost' ? 1.25 : event === 'towerBonus' ? 1.1 : 1;
   const factor=tower.type==='hunter'?1+.2*(tower.skillActive?5:tower.focusStacks||0):
     tower.type==='pierce' && tower.pierceCount?2:1;
-  return tower.damage * frontier.power(tower) * factor * force * boost * (gameData.rogue?.task?.id==='trial'?1.18:1) * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
+  return tower.damage * (voyage.active()?.power||1) * frontier.power(tower) * factor * force * boost * (gameData.rogue?.task?.id==='trial'?1.18:1) * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
     (tower.isPoisoned ? 0.5 : 1) * (tower.supportDamageMultiplier || 1);
 }
 
 function attackRange(tower) {
-  return tower.range + frontier.range(tower) + .5*contractRank("scope")+contractRank("focus") + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
+  return tower.range + (voyage.active()?.r.land===4?.5:0) + frontier.range(tower) + .5*contractRank("scope")+contractRank("focus") + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
 }
 
 // 每次修复到半血后可再次触发濒危保护。按实际游玩秒数计时，暂停时冻结。
@@ -356,6 +365,11 @@ function hitTower(tower, amount) {
   const contract=1-.12*contractRank("armor")+.2*contractRank("focus");
   amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0))) * currentChallengeRule().towerDamage;
   if(tower.guardSource && tower.supportDamageReduction>0)fieldOps.record(tower.guardSource).prevented+=Math.min(tower.health,amount/(1-tower.supportDamageReduction))-Math.min(tower.health,amount);
+  const critical=tower.maxHealth*.25;
+  if(tower.health>critical&&tower.health-amount<=critical&&!(gameData.gameStats.armorAlertAt>gameData.skillClock)){
+    gameData.gameStats.armorAlertAt=gameData.skillClock+5000;
+    soundManager.playSound('armorAlert');
+  }
   tower.health = Math.max(0, tower.health - amount);
   if (!tower.guardUsed && tower.health <= tower.maxHealth * 0.25) {
     tower.health = Math.max(1,tower.health);
@@ -377,7 +391,7 @@ function hitTower(tower, amount) {
 
 // 按等级分配治疗位，平级按建造顺序。冻结时由下一座自动补位。
 function repairTeam() {
-  return gameData.towers.filter(t=>t.type==='repair' && !t.isFrozen).sort((a,b)=>b.level-a.level);
+  return gameData.towers.filter(t=>t.type==='repair' && !(t.movingUntil>gameData.skillClock) && !t.isFrozen).sort((a,b)=>b.level-a.level);
 }
 
 function repairCore(tower,rank) {
@@ -469,7 +483,7 @@ function updateTowers() {
       }
     }
 
-    if (tower.isFrozen) {
+    if (tower.isFrozen||tower.movingUntil>gameData.skillClock) {
       if (tower.type === 'repair') tower.chargeTime = 0;
       return;
     }
@@ -527,7 +541,7 @@ function updateTowers() {
 
 // 处理烈火炮的防冻保护效果
 function handleFlameTowerProtection() {
-  const flames=gameData.towers.filter(t=>t.type==='flame' && !t.isFrozen && t.health>0);
+  const flames=gameData.towers.filter(t=>t.type==='flame' && !(t.movingUntil>gameData.skillClock) && !t.isFrozen && t.health>0);
   const radii=flames.map(t=>attackRange(t)**2);
   for(const tower of gameData.towers){
     const heater=flames.find((flame,i)=>flame.skillActive || (flame!==tower &&
@@ -563,7 +577,7 @@ function auraBonus(type,level=1,active=false){
 }
 
 function updateSupportAuras(){
-  const supports=gameData.towers.filter(t=>['beacon','amplifier','bastion'].includes(t.type)&&t.health>0&&!t.isFrozen);
+  const supports=gameData.towers.filter(t=>['beacon','amplifier','bastion'].includes(t.type)&&t.health>0&&!t.isFrozen&&!(t.movingUntil>gameData.skillClock));
   for(const tower of gameData.towers){
     tower.rateSource=tower.guardSource=tower.ampSource=null;
     tower.supportHasteMultiplier=1;tower.supportDamageMultiplier=1;tower.supportDamageReduction=0;
@@ -589,7 +603,7 @@ function updateSupportAuras(){
 const airTowers=new Set(['prism','rocket','howitzer','sniper','anti-air']);
 function validLayer(type,m) {
   const air=m.isFlying || m.type==='drone';
-  return type==='anti-air' ? m.type==='drone' : !air || airTowers.has(type);
+  return type==='anti-air' ? air : !air || airTowers.has(type);
 }
 
 // 同一批攻击共用 2×2 格的空间索引。每位对应原数组下标，按出场顺序
@@ -744,7 +758,7 @@ function findTarget(tower, range = attackRange(tower)) {
     if (distance>limit || (nearest && distance>=bestDistance) || !canAimAt(tower,m)) continue;
     const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
       mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) :
-      mode==='boss' ? (m.type==='boss'?0:1) : mode==='air' ? (m.isFlying||m.type==='drone'?0:1) : distance;
+      mode==='boss' ? (m.type==='boss'?0:1) : mode==='air' ? (m.isFlying||m.type==='drone'?0:1) : nearest?distance:orders.score(m,mode,distance);
     if (score < bestScore || (score === bestScore && distance < bestDistance)) {
       best=m;
       bestScore=score;
@@ -937,7 +951,7 @@ function createLaserEffect(tower, target) {
   const endX = gameData.gridOffset.x + target.position.x * gameData.cellSize + gameData.cellSize / 2;
   const endY = gameData.gridOffset.y + target.position.y * gameData.cellSize + gameData.cellSize / 2;
 
-  createLaser(startX, startY, endX, endY, tower.type);
+  createLaser(startX, startY, endX, endY, tower.type,tower);
 
   // 激光只锁定单体，阻断医疗兵和再生体的回复。
   const before=target.health;
@@ -971,7 +985,10 @@ function createPrismLaserEffect(tower, firstTarget) {
     if (damage < 1) break;
 
     // 对目标造成伤害
-    damageMonster(nextTarget,damage,false,'prism',tower);
+    const refract=i===0&&!race.active()&&firstTarget.rayMark>gameData.skillClock&&links.react(firstTarget,5);
+    const old=nextTarget.health,factor=refract?(nextTarget.type==='boss'?1.225:1.45):1;
+    damageMonster(nextTarget,damage*factor,false,'prism',tower);
+    if(refract)refract.damage+=(old-nextTarget.health)*(1-1/factor);
 
     // 创建激光视觉效果
     const startX = gameData.gridOffset.x + currentTarget.position.x * gameData.cellSize + gameData.cellSize / 2;
@@ -979,7 +996,7 @@ function createPrismLaserEffect(tower, firstTarget) {
     const endX = gameData.gridOffset.x + nextTarget.position.x * gameData.cellSize + gameData.cellSize / 2;
     const endY = gameData.gridOffset.y + nextTarget.position.y * gameData.cellSize + gameData.cellSize / 2;
 
-    createLaser(startX, startY, endX, endY, tower.type);
+    createLaser(startX, startY, endX, endY, tower.type,tower);
 
     // 更新当前目标和已反射目标列表
     currentTarget = nextTarget;
@@ -992,7 +1009,7 @@ function createPrismLaserEffect(tower, firstTarget) {
   const endX = gameData.gridOffset.x + firstTarget.position.x * gameData.cellSize + gameData.cellSize / 2;
   const endY = gameData.gridOffset.y + firstTarget.position.y * gameData.cellSize + gameData.cellSize / 2;
 
-  createLaser(startX, startY, endX, endY, tower.type);
+  createLaser(startX, startY, endX, endY, tower.type,tower);
 }
 
 // 寻找光棱塔的下一个反射目标
@@ -1119,6 +1136,7 @@ function createMagneticEffect(tower) {
     if (damage>0) damageMonster(m,damage,false,tower.type,tower);
     if (m.health>0 && m.type!=='mech') {
       pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
+      if(before.x!==m.position.x||before.y!==m.position.y)m.pullMark=gameData.skillClock+1500;
       m.originalSpeed ??= m.speed;
       m.isSlowed=true;
       m.speed=Math.min(m.speed,m.originalSpeed*slowedSpeed(m,tower.skillActive ? .9 : .45));
@@ -1154,7 +1172,7 @@ function interceptRocket(rocket) {
     recordShot(tower, rocket.position);
     const cell = gameData.cellSize;
     const ox = gameData.gridOffset.x + cell/2, oy = gameData.gridOffset.y + cell/2;
-    createLaser(ox+p.x*cell, oy+p.y*cell, ox+x*cell, oy+y*cell, tower.type);
+    createLaser(ox+p.x*cell, oy+p.y*cell, ox+x*cell, oy+y*cell, tower.type,tower);
     createExplosion(x,y,0.45);
     showFloatingText(x,y,'拦截','#64f8ef');
     return true;
@@ -1531,10 +1549,10 @@ function handleProjectileHit(projectile, targetMonster = null) {
 
     case 'anti-air': {
       const primary = projectile.lock;
-      if (!primary || primary.type !== 'drone') break;
+      if (!primary || !primary.isFlying && primary.type !== 'drone') break;
       const {x,y} = primary.position;
       for (const m of nearbyHits('anti-air',primary.position,.85,3,primary)) {
-        if (m.type !== 'drone' || m.health <= 0) continue;
+        if ((!m.isFlying && m.type !== 'drone') || m.health <= 0) continue;
         if ((m.position.x-x)**2 + (m.position.y-y)**2 > 1.5**2) continue;
         const damage = projectile.damage * (m === primary ? 1 : .35);
         damageMonster(m,damage,false,'anti-air',projectile.tower);
@@ -1597,6 +1615,7 @@ function healWounded(group,x,y){
     if(dx*dx+dy*dy>4||m.healBlockedUntil>gameData.skillClock)continue;
     const amount=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
     m.health=Math.min(m.maxHealth,m.health+amount);
+    if(m.twin)m.twin.health=m.health;
     if(m.health===m.maxHealth)woundedThisStep.delete(m);
   }
 }
@@ -1647,6 +1666,7 @@ function healingSweep(units){
       // 逐次加算以保持小数生命值的舍入顺序。
       while(count--&&m.health<m.maxHealth)m.health+=amount;
       if(m.health>m.maxHealth)m.health=m.maxHealth;
+      if(m.twin)m.twin.health=m.health;
     }
   }
   return {
@@ -1682,6 +1702,7 @@ let bossDefeated=false;
 const detonationCells=new Set();
 function updateMonsters() {
   detonationCells.clear();
+  invasion.begin();
   const g=gameData,large=g.monsters.length>=1024;
   let ready=0,hurt=0;
   // 复用护盾名单的遍历。医疗兵少或伤员稀疏时仍直接逐次治疗。
@@ -1778,6 +1799,7 @@ function advanceMonsters(sweep) {
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
     if(sweep)sweep.before(monster,i);
+    if(monster.waitUntil>gameData.skillClock&&monster.health>0)continue;
     if(monster.form&&monster.health>0){frontier.advanceBoss(monster);relocateWounded(monster)}
     const slowedFor=Math.min(monster.stormSlow||0,gameData.effectiveDeltaTime);
     if (slowedFor) monster.stormSlow-=slowedFor;
@@ -1860,6 +1882,8 @@ function advanceMonsters(sweep) {
         }
       }
 
+      invasion.fallen(monster);
+      if(monster.echo){if(gameData.monsters.length>=256)settledDeaths.push(monster);else gameData.monsters.splice(i,1);continue}
       // 无尽模式统计击杀数
       if (gameData.endlessMode.active) {
         gameData.endlessMode.totalKills++;
@@ -2262,6 +2286,7 @@ function advanceMonsters(sweep) {
 
     // 移动怪物
     if (!monster.isStunned) {
+      if(invasion.step(monster))continue;
       if (monster.isFlying) {
         // 飞行怪物直接飞向终点
         const endPoint = route[route.length - 1];
@@ -2295,7 +2320,7 @@ function advanceMonsters(sweep) {
           const sprint = monster.type === 'sprinter' && monster.health < monster.maxHealth * 0.4 &&
             !monster.isSlowed && !monster.isFrozen;
           // 冲刺不改写减速的原始速度，避免两个效果先后结束时丢失移速。
-          let speed = monster.speed*(monster.form==='熔心'&&monster.hotUntil>monster.formTime ? .75 : 1);
+          let speed = monster.speed*invasion.pace(monster)*(monster.form==='熔心'&&monster.hotUntil>monster.formTime ? .75 : 1);
           if (!monster.isSlowed && monster.isCharging) speed = Math.max(6, speed);
           if (!monster.isSlowed && monster.type === 'assassin' && monster.isInvulnerable) speed = Math.max(8, speed);
           monster.progress += speed * (gameData.effectiveDeltaTime-.2*slowedFor) * 0.15 * (sprint ? 1.65 : 1);
@@ -2332,6 +2357,13 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
+  if(!isTrueDamage)damage=invasion.defend(monster,damage,direct&&source);
+  if(damage<=0)return;
+  const baseHit=damage;
+  if(source&&direct&&towerType&&!isTrueDamage&&!race.active())damage=links.hit(monster,source,damage);
+  if(monster.health<=0)return;
+  const extraShare=1-baseHit/damage;
+  const conduction=extraShare>0&&monster.conductUntil>gameData.skillClock?(monster.type==='boss'?.075:.15)*baseHit/damage:0;
   damage *= vulnerability(monster);
   if(monster.form&&source&&direct&&!isTrueDamage)damage*=atlas.impact(source,monster);
   if(source?.branch||source?.mastery||monster.form||gameData.rogue?.relics)damage*=frontier.impact(source,monster);
@@ -2376,7 +2408,14 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
     if (!monster.shieldHealth) monster.shieldRegenTimer = 5;
     soundManager.playSound('shieldHitSound');
   }
-  fieldOps.hit(monster,reduceHealth(monster,incoming),incoming,towerType,source);
+  const effective=reduceHealth(monster,incoming);
+  fieldOps.hit(monster,effective,incoming,towerType,source);
+  if(extraShare>0){
+    const stats=gameData.gameStats.field?.links;
+    if(conduction&&stats?.[0])stats[0].damage+=effective*conduction;
+    const stat=stats?.[monster.linkBonus];
+    if(stat&&monster.linkHit===gameData.skillClock)stat.damage+=effective*Math.max(0,extraShare-conduction);
+  }
 
   // 播放敌人被击中音效
   playHitSound();

@@ -88,6 +88,12 @@ const atlas=(()=>{
     静默:['#c385ed','锁定附近最多 3 座攻击塔，预警 2 秒后使其攻速降低 45%，持续 3 秒。摧毁首领可取消预警。'],
     熔心:['#fc805b','每 12 次塔击后过热 3 秒，移速降低 25%，受到的建筑直击伤害增加 35%。']
   };
+  Object.assign(forms,{
+    虚空巨鲸:['#8b91df','每 5 秒吞噬一只附近小怪，获得 5% 生命值的护盾，最多 15%。'],
+    机械母舰:['#84cedb','携带两座可独立击破的装甲模块，每座提供 25% 减伤。'],
+    深渊双子:['#dc8cbb','双体共享生命，后方分身稍后起步。任一抵达即失败。'],
+    熔岩泰坦:['#ef9156','连续遭受 16 次直击后加速 35%，持续 3 秒。停火一秒可重置蓄热。']
+  });
   function facing(m,t){
     const r=monsterRoute(m),p=r[m.pathIndex],q=r[m.pathIndex+1];
     if(!q||!p||!t.position)return 1;
@@ -150,13 +156,45 @@ const atlas=(()=>{
   function gallery(main){
     const g=gameData;
     main.innerHTML=`<div class="catalog-head"><select id="model-type" aria-label="建筑类型"></select><select id="model-skin" aria-label="皮肤预览"></select></div>
-      <div class="catalog-layout"><div class="model-deck"><canvas width="500" height="330" aria-label="进化效果预览"></canvas><div id="model-title"></div><small id="model-caption"></small><div id="model-level" class="atlas-tabs" aria-label="等级预览"></div></div>
+      <div class="catalog-layout"><div class="model-deck">
+        <div class="atlas-tabs" id="model-view"><button>整塔</button><button>分支对比</button><button>专精对比</button></div>
+        <canvas width="500" height="330" aria-label="进化效果预览"></canvas><div id="model-title"></div><small id="model-caption"></small><div id="model-level" class="atlas-tabs" aria-label="等级预览"></div></div>
       <div><h3>Lv.20　选择分支</h3><div id="model-path"></div><h3>Lv.40　选择专精</h3><div id="model-mastery"></div></div></div>
       <p>图鉴仅供预览。每座塔可在战斗中独立选择进化，未解锁皮肤不会被装备。</p>`;
+    links.list(main);
     const type=$('model-type'),skin=$('model-skin'),canvas=main.querySelector('canvas'),c=canvas.getContext('2d');
     for(const t of g.towerTypes)type.add(new Option(t.name,t.id,false,t.id==='rocket'));
     for(const s of Object.values(g.towerSkins.availableSkins))skin.add(new Option(s.name,s.id,false,s.id===g.towerSkins.currentSkin));
-    let branch,mastery,level=50;
+    let branch,mastery,level=50,mode=0;
+    for(const [i,btn] of [...$('model-view').children].entries()){
+      btn.onclick=()=>{mode=i;level=Math.max(level,20*i);paint()};
+    }
+    function compare(t){
+      const second=mode===2;
+      const ids=frontier.paths({type:t.type,branch:second?branch:null});
+      const width=500/ids.length;
+      const ammo=!supportTowers.has(t.type);
+      const beam=['laser','prism','magnetic'].includes(t.type);
+      for(const [i,id] of ids.entries()){
+        const x=width*(i+.5),build=second?{branch,mastery:id}:{branch:id};
+        const active=id===(second?mastery:branch);
+        c.fillStyle=active?'#173d49':'#0c1d32';c.strokeStyle=active?'#75e3cc':'#304d68';
+        c.beginPath();c.roundRect(i*width+6,13,width-12,304,16);c.fill();c.stroke();
+        unitArt.drawTower(c,t.type,x,ammo?112:135,ids.length>2?114:150,-.44,0,level,skin.value,build);
+        if(ammo){
+          const color=g.towerSkins.availableSkins[skin.value].colors[t.type];
+          const s=ammoSprite(t.type,color,skin.value,build);
+          if(beam){
+            c.fillStyle=color||'#b6ebff';c.fillRect(x-56,222,112,3);
+            c.drawImage(s.trail,x-56,204,112,38);
+          }else{
+            c.drawImage(s.trail,x-65,205,58,34);c.drawImage(s.body,x-19,192,72,60);
+          }
+        }
+        c.textAlign='center';c.font='bold 22px system-ui';c.fillStyle=active?'#9cf5df':'#c7daea';
+        c.fillText(frontier.branches[id][0],x,290,width-20);
+      }
+    }
     for(const n of [1,10,20,30,40,50]){
       const button=document.createElement('button');
       button.textContent=n;button.setAttribute('aria-label','预览 '+n+' 级');
@@ -165,13 +203,19 @@ const atlas=(()=>{
     }
     function paint(){
       const t={type:type.value,branch:level>=20?branch:null,mastery:level>=40?mastery:null};
+      if(level<20*mode)mode=0;
+      for(const [i,b] of [...$('model-view').children].entries())b.setAttribute('aria-pressed',String(i===mode));
       for(const b of $('model-level').children)b.setAttribute('aria-pressed',String(+b.textContent===level));
       c.clearRect(0,0,500,330);c.lineWidth=1.5;c.strokeStyle='#335676';
-      for(const r of [109,127,142]){c.beginPath();c.setLineDash(r===142?[3,10]:[]);c.arc(250,165,r,0,Math.PI*2);c.stroke()}
-      c.setLineDash([]);
-      unitArt.drawTower(c,t.type,250,165,235,-.44,0,level,skin.value,t);
+      if(mode)compare(t);
+      else{
+        for(const r of [109,127,142]){c.beginPath();c.setLineDash(r===142?[3,10]:[]);c.arc(250,165,r,0,Math.PI*2);c.stroke()}
+        c.setLineDash([]);
+        unitArt.drawTower(c,t.type,250,165,224,-.44,0,level,skin.value,t);
+      }
       $('model-title').textContent=g.towerTypes.find(o=>o.id===t.type).name+' · Lv.'+level;
-      $('model-caption').textContent=[t.branch,t.mastery].filter(Boolean).map(k=>frontier.branches[k][0]).join('  /  ')||'基础形态 · 20 级解锁分支';
+      $('model-caption').textContent=mode===1?'同级分支 · 不含专精挂件':mode===2?frontier.branches[branch][0]+' · 同级专精':
+        [t.branch,t.mastery].filter(Boolean).map(k=>frontier.branches[k][0]).join('  /  ')||'基础形态 · 20 级解锁分支';
       for(const [id,second] of [['model-path',false],['model-mastery',true]]){
         const list=$(id);list.replaceChildren();
         for(const key of frontier.paths({type:t.type,branch:second?branch:null})){
@@ -181,7 +225,7 @@ const atlas=(()=>{
           btn.innerHTML='<span><b>'+name+'</b><small>'+desc+'</small></span>';
           const view=second?{branch,mastery:key}:{branch:key};
           btn.prepend(unitArt.icon('tower',t.type,second?40:20,skin.value,view));
-          btn.onclick=()=>{if(second)mastery=key;else branch=key;level=Math.max(level,second?40:20);paint()};
+          btn.onclick=()=>{if(second){mastery=key;if(mode===1)mode=2}else branch=key;level=Math.max(level,second?40:20);paint()};
           list.append(btn);
         }
       }

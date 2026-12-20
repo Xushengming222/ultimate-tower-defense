@@ -2,6 +2,7 @@
 const scores={
   menu:{step:.36,bass:[50,46,53,48],lead:[69,0,72,74,0,76,72,0,65,69,0,72,0,69,65,0,69,72,77,0,76,0,72,69,67,0,64,67,72,0,0,0]},
   battle:{step:.235,bass:[38,41,34,36],lead:[62,69,65,69,74,0,72,69,65,72,69,72,77,0,76,72,58,65,62,65,70,0,69,65,60,67,64,67,72,74,72,67]},
+  danger:{step:.2,bass:[38,38,34,33],lead:[62,0,57,0,65,0,57,60,62,0,57,0,65,0,69,0,58,0,53,0,62,0,65,0,57,0,52,0,61,0,64,0]},
   boss:{step:.18,bass:[38,39,34,33],lead:[50,50,0,57,50,62,0,57,51,51,0,58,51,63,62,58,46,46,0,53,46,58,0,53,45,52,57,0,61,0,57,52]},
   draft:{step:.42,bass:[46,48,50,53],lead:[74,77,81,0,0,77,0,0,76,79,84,0,0,79,0,0,77,81,86,0,84,81,0,0,72,77,81,0,79,0,77,0]}
 };
@@ -11,6 +12,7 @@ const soundPatterns={
   towerUpgradeSound:[[392,.08,'triangle',.15,0,120],[587,.1,'triangle',.16,.07,180],[784,.13,'sine',.13,.14,220]],
   enemyHitSound:[[150,.035,'square',.045,0,-50]], enemyDieSound:[[360,.08,'triangle',.08,0,-160]],
   shieldHitSound:[[95,.12,'sawtooth',.1,0,45]], unfreezeSound:[[300,.08,'sine',.08,0,180],[600,.12,'sine',.06,.07,220]],
+  armorAlert:[[294,.08,'triangle',.17,0,-80],[196,.17,'triangle',.13,.1,-65]],
   alertSound:[[330,.13,'square',.08,0,100],[660,.17,'square',.06,.16,120]],
   waveStartSound:[[392,.12,'triangle',.08,0,120],[523,.16,'triangle',.07,.11,160]],
   bossAlertSound:[[110,.2,'sawtooth',.1,0,35],[165,.22,'sawtooth',.08,.17,55],[220,.3,'square',.06,.35,80]],
@@ -113,7 +115,7 @@ const soundManager={
   track(){
     if(['victory','game-over'].includes(gameData.gameState))return '';
     if(gameData.gameState!=='game')return 'menu';
-    return gameData.rogue?.offer?'draft':gameData.currentBoss?'boss':'battle';
+    return gameData.rogue?.offer?'draft':gameData.currentBoss?'boss':gameData.coreHealth<=25?'danger':'battle';
   },
   playBackgroundMusic(){
     if(!this.unlocked||!this.musicEnabled||this.muted||document.hidden||this.musicTimer||!this.track())return;
@@ -127,7 +129,7 @@ const soundManager={
       if(!scene){this.pauseBackgroundMusic();return}
       if(c.state!=='running')return;
       if(scene!==this.scene){this.scene=scene;this.nextBeat=c.currentTime;this.beat=0}
-      const {step,bass,lead}=scores[scene],combat=scene==='battle'||scene==='boss';
+      const {step,bass,lead}=scores[scene],combat=scene==='battle'||scene==='boss'||scene==='danger';
       // 后台或卡顿恢复后跳过过期音符，禁止积压后集中播放。
       if(this.nextBeat<c.currentTime-.1)this.nextBeat=c.currentTime;
       while(this.nextBeat<c.currentTime+.12){

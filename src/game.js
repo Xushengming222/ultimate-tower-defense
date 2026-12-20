@@ -709,6 +709,7 @@ function showBattleReport(won) {
   } else action.onclick=()=>startGame(g.difficulty);
   if(trials.active())trials.report(screen,won);
   if(race.active())race.report(screen,won);
+  if(voyage.active())voyage.report(screen,won);
   screen.classList.remove('hidden');
 }
 
@@ -2145,6 +2146,7 @@ function reduceHealth(monster,amount) {
   const health=Number.isFinite(monster.health)?Math.max(0,monster.health):0;
   const actual=Math.min(health,safe);
   monster.health=health-actual;
+  if(monster.twin)monster.twin.health=monster.health;
   if(actual>0 && monster.eliteAffix==='regenerator')monster.eliteAffixTimer=0;
   if(actual>0 && monster.health>0)woundedThisStep?.add(monster);
   gameData.gameStats.totalDamage+=actual;
@@ -2439,7 +2441,7 @@ function upgradeTowerSkill(skillId) {
 
 // 激活技能
 function autoCastSkills(tower) {
-  if (!tower || tower.isFrozen || tower.health<=0 || gameData.skillCooldowns[tower.type]>0) return;
+  if (!tower || tower.silenceUntil>gameData.skillClock || tower.isFrozen || tower.health<=0 || gameData.skillCooldowns[tower.type]>0) return;
   const s=gameData.skills.find(s=>s.id===tower.type);
   if (!s?.auto || !gameData.towers.includes(tower)) return;
   if (!gameData.towers.some(t=>t.type===s.id && t.skillActive)) activateSkill(s.id);
@@ -2455,7 +2457,7 @@ function activateSkill(skillId) {
   const skill = gameData.skills.find(s => s.id === skillId);
   if (!skill) return;
 
-  if (!gameData.towers.some(t=>t.type===skillId && t.health>0 && !t.isFrozen)) {
+  if (!gameData.towers.some(t=>t.type===skillId && !(t.silenceUntil>gameData.skillClock) && t.health>0 && !t.isFrozen)) {
     sessionNotice('没有可用的'+(gameData.towerTypes.find(t=>t.id===skillId)?.name||'建筑'));
     return;
   }
@@ -2487,7 +2489,7 @@ function activateSkill(skillId) {
 // 激活技能效果
 function activateSkillEffect(skillId) {
   // 获取所有该类型的炮塔
-  const towers = gameData.towers.filter(tower => tower.type === skillId);
+  const towers = gameData.towers.filter(tower => tower.type === skillId && !(tower.silenceUntil>gameData.skillClock));
 
   switch (skillId) {
     case 'beacon':
@@ -2762,7 +2764,7 @@ function startWaveEarly() {
 }
 
 function startWave() {
-  if(race.final())return;
+  if(race.final()||voyage.active()&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
   if(frontier.practice?.gauntlet&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
@@ -3090,7 +3092,7 @@ function generateMonsters(random=Math.random) {
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  const scripted=frontier.escort()||trials.current()||race.current();
+  const scripted=frontier.escort()||trials.current()||race.current()||voyage.current();
   if(sim?.gauntlet)generateBoss();
   if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
@@ -3257,6 +3259,9 @@ function generateMonsters(random=Math.random) {
     const difficulty = gameData.difficultySettings[gameData.difficulty];
     let {health, speed, coreDamage} = monsterStats(monsterData, gameData.currentWave, difficulty);
 
+    if(sim?.voyage?.elite)health=Math.round(health*sim.voyage.enemyPower);
+    if(sim?.voyage?.r.land===2)speed*=.92;
+    if(sim?.voyage?.r.land===1&&monsterType==='drone')speed*=.85;
     // 生成精英怪物
     let isElite = false, eliteAffix = null;
     if (gameData.waveSettings.endlessMode && random() < eliteMonsterChance) {
@@ -3281,7 +3286,7 @@ function generateMonsters(random=Math.random) {
       baseCoreDamage: coreDamage,
       pathIndex: 0,
       progress: 0,
-      isFlying: monsterType === 'drone',
+      isFlying: monsterType === 'drone'||monsterType==='escort',
       isStunned: false,
       isSlowed: false,
       isKnockedBack: false,
@@ -3345,7 +3350,7 @@ function generateMonsters(random=Math.random) {
   if (monsterQueues.length) {
     const batch = {groups:monsterQueues, tick:0, time:0};
     if (spawnBatch(batch)) {
-      if (gameData.endlessMode.active||sim?.gauntlet||sim?.race) endlessQueues.add(batch);
+      if (gameData.endlessMode.active||sim?.gauntlet||sim?.race||sim?.voyage) endlessQueues.add(batch);
       else scheduleBatch(batch);
     }
   }
@@ -3560,6 +3565,8 @@ function strikeGroup(batch,monster,damage,color,meteor=false){
     if(meteor)createHitEffect(x,y,'sky');
   }
   if(monster.health>0)return;
+  if(monster.echo){monster.twin.playerKill=true;batch.dead.push(monster);return}
+  invasion.fallen(monster);
   if(gameData.endlessMode.active)gameData.endlessMode.totalKills++;
   batch.dead.push(monster);
   if(monster.type===gameData.waveSettings.bossMonster){batch.boss=true;frontier.relic(monster)}
@@ -4094,7 +4101,7 @@ function supportsAim(tower) {
 
 // 防空炮只能攻击无人机，双用途炮塔才需要在空中与地面之间取舍。
 function supportsMode(tower,mode) {
-  if(!supportsAim(tower))return false;
+  if(!supportsAim(tower)||!orders.compatible(tower,mode))return false;
   if(mode==='boss')return tower.type!=='anti-air';
   if(mode==='air')return tower.type!=='anti-air'&&airTowers.has(tower.type);
   return true;
@@ -4105,7 +4112,8 @@ function syncAimPanel(tower) {
   panel.hidden = !supportsAim(tower);
   if (panel.hidden) return;
   const mode = tower.targetMode || 'nearest';
-  document.getElementById('aim-hint').hidden=mode!=='boss'&&mode!=='air';
+  orders.sync(tower);
+  document.getElementById('aim-hint').hidden=mode!=='boss'&&mode!=='air'&&mode!=='medic'&&mode!=='elite'&&!mode.startsWith('unit-');
   for (const button of panel.querySelectorAll('[data-aim]')) {
     const hidden=!supportsMode(tower,button.dataset.aim);
     if(button.hidden!==hidden)button.hidden=hidden;
@@ -4176,9 +4184,12 @@ function showTowerInfo(tower) {
   } else if (tower.type === 'poison') {
     towerInfoSpecial.textContent = tower.special.replace('12点', poisonDose(tower)+'点');
   } else towerInfoSpecial.textContent = gameData.towerTypes.find(t=>t.id===tower.type)?.special||tower.special;
+  if(tower.silenceUntil>gameData.skillClock)towerInfoSpecial.textContent+=tower.movingUntil>gameData.skillClock?' · 搬迁中':' · 技能受干扰';
   if(tower.jamUntil>gameData.skillClock)towerInfoSpecial.textContent+=' · 干扰减速 '+Math.ceil((tower.jamUntil-gameData.skillClock)/1000)+' 秒';
   if(tower.supportDamageReduction>0)towerInfoSpecial.textContent+=' · 穹顶减伤 '+Math.round(100*tower.supportDamageReduction)+'%';
 
+  const synergy=links.hints(tower);
+  if(synergy)towerInfoSpecial.textContent+=' · 可协同 '+synergy;
   // 显示建筑技能等级（如果该炮塔类型有对应的建筑技能）
   const skill = gameData.skills.find(s => s.id === tower.type);
   const skillLevelContainer = document.getElementById('tower-skill-level-container');
@@ -4604,7 +4615,7 @@ function createExplosion(gridX, gridY, radius) {
 }
 
 // 创建激光效果
-function createLaser(startX, startY, endX, endY, towerType) {
+function createLaser(startX, startY, endX, endY, towerType,build) {
   const startGridX = Math.floor((startX - gameData.gridOffset.x) / gameData.cellSize);
   const startGridY = Math.floor((startY - gameData.gridOffset.y) / gameData.cellSize);
   const endGridX = Math.floor((endX - gameData.gridOffset.x) / gameData.cellSize);
@@ -4617,6 +4628,7 @@ function createLaser(startX, startY, endX, endY, towerType) {
 
   const laser = {
     type: 'laser',
+    branch:build?.branch,mastery:build?.mastery,
     gridX:(startX-gameData.gridOffset.x)/gameData.cellSize,
     gridY:(startY-gameData.gridOffset.y)/gameData.cellSize,
     gridLength:length/gameData.cellSize,

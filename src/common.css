@@ -2262,3 +2262,12 @@ html[data-device="desktop"] #game-canvas {flex:none}
   #slot-dialog b {font-size:16px}
   #slot-dialog button {min-height:42px}
 }
+
+#new-player-guide {clear:both;width:min(300px,78vw);margin-top:6px}
+#new-player-guide article {padding:10px 12px;background:#142f47;border-left:3px solid #59d5bf;border-radius:6px;font-size:14px;line-height:1.6}
+#new-player-guide b {color:#7ce5ce}
+#new-player-guide footer {display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+#new-player-guide footer button {margin:0;min-height:40px;padding-inline:14px}
+#new-player-guide button:disabled {opacity:.45}
+
+.tower-role {display:inline-block;margin-left:6px;font:500 11px/1.5 system-ui;color:#88dccc;white-space:nowrap}

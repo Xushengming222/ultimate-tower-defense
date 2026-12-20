@@ -127,7 +127,10 @@ function handleCanvasTouchEnd(event){
   const touch=event.changedTouches[0];
   if(touchId===null || !touch || touch.identifier!==touchId)return;
   touchId=null;
-  if(!inspected)handleCanvasClick(touch);
+  if(!inspected){
+    // 某些模拟器的 touchend 对象没有继承 canvas target，显式传递坐标和目标。
+    handleCanvasClick({clientX:touch.clientX,clientY:touch.clientY,target:gameCanvas,preventDefault(){}});
+  }
   stopInspect();
   gameData.selectedCell=null;
   syncMobileChoice();

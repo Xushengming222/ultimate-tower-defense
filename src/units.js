@@ -6,7 +6,8 @@ const unitArt = (() => {
     energy:'#398aff', rapid:'#0dd59d', ice:'#5fd5ff', pierce:'#9268ff', laser:'#fb518f',
     rocket:'#ff5549', electro:'#ffbe29', titan:'#d47d44', sniper:'#93adbc', 'anti-air':'#31b8bc',
     flame:'#ff781f', howitzer:'#ffd13f', storm:'#04caec', magnetic:'#aa64ff', prism:'#db74ff',
-    poison:'#97de38', shockwave:'#6b83ff', repair:'#32db85'
+    poison:'#97de38', shockwave:'#6b83ff', repair:'#32db85',
+    beacon:'#f5c451', amplifier:'#bf7cff', bastion:'#5aa9d6'
   };
   const enemyPaint = {
     normal:'#92a9c4', fast:'#13d4a3', heavy:'#6a809d', shield:'#387dff', healer:'#ad7aff',
@@ -169,7 +170,8 @@ const unitArt = (() => {
     electro:[16,12,.4], titan:[-7,19,0], sniper:[-17,11,Math.PI],
     'anti-air':[17,15,-.25], flame:[12,14,-.45], howitzer:[10,18,0],
     repair:[0,22,-Math.PI/2], storm:[-18,9,Math.PI], magnetic:[21,8,0],
-    prism:[-12,15,-2.3], poison:[-16,12,Math.PI], shockwave:[-18,10,2.8]
+    prism:[-12,15,-2.3], poison:[-16,12,Math.PI], shockwave:[-18,10,2.8],
+    beacon:[0,20,-Math.PI/2], amplifier:[0,20,-Math.PI/2], bastion:[0,20,-Math.PI/2]
   };
   function fittings(p,type,skin) {
     const {c,path,line,disk,paint,metal,dark}=p;
@@ -229,6 +231,20 @@ const unitArt = (() => {
     function rail(d,w,fill=metal) {line(d,ink,w+3);line(d,fill,w)}
     const hot=t===5?'#ffe58c':bright;
     switch(type) {
+      case 'beacon':
+        radial(3,0,()=>{
+          for(let j=0;j<t;j++)line('M-6 '+(-14-3*j)+'l6 -3 6 3',hot,2);
+        });
+        if(t>=3)disk(0,0,10,null,metal,3);
+        break;
+      case 'amplifier':
+        radial(t+1,0,()=>path('M-4 -21L0 -31L4 -21L0 -17Z',paint,hot,1.6));
+        if(t>=4)disk(0,0,15,null,hot,2);
+        break;
+      case 'bastion':
+        radial(t+2,0,()=>path('M-8 -20L-6 -27H6L8 -20Z',metal,hot,2));
+        if(t>=3)line('M-12 2V8L0 18L12 8V2',hot,3);
+        break;
       case 'hunter':
         pair(()=>{
           rail('M-17 -13L-9 -19H8L'+(14+t*3)+' -9',4,paint);
@@ -450,6 +466,21 @@ const unitArt = (() => {
       case 'repair':
         disk(0,0,20,paint);
         path('M-6 -15H6V-6H15V6H6V15H-6V6H-15V-6H-6Z',white,'#095e4c',2);
+        break;
+      case 'beacon':
+        disk(0,0,20,dark,bright,2);
+        for(let i=0;i<3;i++){c.save();c.rotate(i*2*Math.PI/3);path('M-4 -5L0 -27L4 -5Z',paint);c.restore()}
+        disk(0,0,7,white,bright,2);
+        break;
+      case 'amplifier':
+        disk(0,0,20,dark,bright,2);
+        path('M-16 12L0 -22L16 12Z',paint,bright,2);
+        path('M-7 7L0 -10L7 7Z',white,null);
+        break;
+      case 'bastion':
+        disk(0,0,20,dark,bright,2);
+        path('M-16 -10L0 -20L16 -10V6L0 20L-16 6Z',paint,bright,2);
+        line('M0 -12V12M-10 0H10',white,3);
         break;
       case 'magnetic':
         disk(0,0,18,dark);

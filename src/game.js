@@ -579,7 +579,7 @@ const buildingSkillKeyMap = {
   'b': 'prism',
   'n': 'poison',
   'm': 'shockwave',
-  'k': 'hunter'
+  'k': 'hunter', 'o':'beacon', 'l':'amplifier', 'a':'bastion'
 };
 
 // 键盘事件处理
@@ -812,6 +812,7 @@ function changeGameState(state) {
         break;
       case 'game':
         gameScreen.classList.remove('hidden');
+        showNewPlayerGuide();
         if(isMobileVersion){toggleMobilePanel();syncMobileChoice()}
         resizeCanvas();
         const playerSkillsContainer = document.getElementById('player-skills-container');
@@ -1483,6 +1484,43 @@ function showContracts() {
   if(!dialog.open)dialog.showModal();
 }
 
+function showNewPlayerGuide(){
+  const key='td.guide.'+document.documentElement.dataset.device;
+  let guide=document.getElementById('new-player-guide');
+  if(!guide){
+    guide=document.createElement('details');
+    guide.id='new-player-guide';
+    guide.setAttribute('name','pause-sections');
+    guide.innerHTML='<summary>新手引导</summary><article></article><footer><button>上一步</button><span></span><button>下一步</button></footer>';
+    document.getElementById('pause-tools').append(guide);
+    const steps=[
+      ['放置建筑',isMobileVersion?'点「建筑」选择炮塔，再点道路旁的空地。长按已建炮塔查看范围，点取消建造退出。':'在右栏选择炮塔，再点道路旁的空地。右键取消，悬停两秒查看射程和增益。'],
+      ['建筑技能','建塔后在建筑技能栏点按释放，或开启自动。信标加快射速，棱镜提高伤害，穹顶保护邻塔。同种光环只取最强。'],
+      ['无人机与幽灵','用防空炮守核心，火箭炮也能对空。幽灵隐身期间无法锁定，在后半段补塔拦截现身的敌人。'],
+      ['护盾与援军','用电磁炮破盾拆甲，激光炮阻断治疗，泰坦炮收割残血。把穹顶建在易遭爆破的前排后方。'],
+      ['保护建筑','烈焰解冻塔可解冻附近建筑。优先击杀爆破兵，防空炮能拦截首领火箭。暂停时展开战场情报，查看敌人还要走多少格。']
+    ];
+    let i=0;
+    const [prev,next]=guide.querySelectorAll('button');
+    function render(){
+      guide.querySelector('article').innerHTML='<b>'+steps[i][0]+'</b><p>'+steps[i][1]+'</p>';
+      guide.querySelector('span').textContent=(i+1)+' / '+steps.length;
+      prev.disabled=i===0;
+      next.textContent=i===steps.length-1?'完成':'下一步';
+    }
+    prev.onclick=()=>{if(i>0)i--;render()};
+    next.onclick=()=>{if(++i===steps.length){guide.open=false;i=0}render()};
+    guide.ontoggle=()=>{if(guide.open)guide.scrollIntoView({block:'nearest'})};
+    render();
+  }
+  try{
+    if(gameData.currentWave<=1 && !localStorage.getItem(key)){
+      sessionNotice(isMobileVersion?'点建筑选塔，再点空地 · 暂停查看引导':'选塔后点击空地 · 暂停查看新手引导');
+      localStorage.setItem(key,'done');
+    }
+  }catch{}
+}
+
 function startGame(difficulty) {
   // 重置游戏数据
   hideAbilityTip();
@@ -1966,11 +2004,15 @@ function recordWaveClear() {
   saveAchievements();
 }
 function reduceHealth(monster,amount) {
-  const actual=Math.min(Math.max(0,monster.health),Math.max(0,amount));
-  monster.health-=actual;
+  // 并发伤害统一经过有限数值保护，避免一发异常值把后续伤害变成 NaN。
+  const safe=Number.isFinite(amount)?Math.max(0,amount):0;
+  const health=Number.isFinite(monster.health)?Math.max(0,monster.health):0;
+  const actual=Math.min(health,safe);
+  monster.health=health-actual;
   if(actual>0 && monster.health>0)woundedThisStep?.add(monster);
   gameData.gameStats.totalDamage+=actual;
   gameData.achievements.totalDamage+=actual;
+  return actual;
 }
 function updateAchievementKills(monster,defer=false) {
   const a=gameData.achievements, p=progress(), wave=monster.spawnWave??gameData.currentWave;
@@ -2032,7 +2074,7 @@ function generatePath() {
 
 // 生成炮塔选择界面
 function layerLabel(type) {
-  return type==='anti-air'?'仅对空':type==='repair'?'支援':airTowers.has(type)?'空地':'仅对地';
+  return type==='anti-air'?'仅对空':['repair','flame','beacon','amplifier','bastion'].includes(type)?'支援':airTowers.has(type)?'空地':'仅对地';
 }
 // 面板只切换已有卡片的可见性，保留自动开关、等级、快捷键和礼盒额度。
 function buildFilters(panel,skills=false){
@@ -2041,7 +2083,7 @@ function buildFilters(panel,skills=false){
   bar.setAttribute('aria-label',skills?'建筑技能筛选':'建筑筛选');
   panel.dataset.filter='all';
   const choices=skills?[['all','全部'],['built','已建']]:
-    [['all','全部'],['ground','对地'],['air','对空'],['control','控制'],['gift','免费']];
+    [['all','全部'],['ground','对地'],['air','对空'],['control','控制'],['support','支援'],['gift','免费']];
   for(const [key,label] of choices){
     const button=document.createElement('button');
     button.dataset.filter=key;
@@ -2079,6 +2121,7 @@ function buildFilters(panel,skills=false){
   refreshFilters(panel);
 }
 const controlTowers=new Set(['ice','storm','shockwave','magnetic']);
+const supportTowers=new Set(['repair','flame','beacon','amplifier','bastion']);
 function refreshFilters(panel,built){
   const skills=panel.id==='skill-selection';
   if(!panel.querySelector('.combat-filter'))return;
@@ -2100,11 +2143,25 @@ function refreshFilters(panel,built){
     const id=card.dataset.id;
     const show=mode==='all' || (mode==='built' && built.has(id)) ||
       (mode==='air' && airTowers.has(id)) || (mode==='ground' && !['anti-air','repair'].includes(id)) ||
-      (mode==='control' && controlTowers.has(id)) || (mode==='gift' && bestVoucher(id));
+      (mode==='control' && controlTowers.has(id)) || (mode==='support' && supportTowers.has(id)) || (mode==='gift' && bestVoucher(id));
     card.hidden=!show;
     if(show)visible++;
   }
   panel.querySelector('.filter-empty').hidden=visible!==0;
+}
+
+const towerRoles={
+  energy:'低价开局',rapid:'速射剥甲',ice:'长效减速',pierce:'直线贯穿',laser:'单体禁疗',
+  rocket:'爆炸溅射',electro:'破盾拆甲',titan:'残血收割',sniper:'远程暴击','anti-air':'拦截火箭',
+  flame:'范围解冻',howitzer:'手动核打击',repair:'维修充盾',storm:'沿路击退',magnetic:'牵引聚怪',
+  prism:'连锁折射',poison:'叠毒易伤',shockwave:'范围眩晕',beacon:'攻速光环',amplifier:'伤害光环',
+  bastion:'减伤光环',hunter:'连续追猎'
+};
+function supportLabel(type,level=1,active=false){
+  if(type==='flame')return active?'全图解冻':'持续解冻';
+  if(type==='repair')return '治疗 +'+repairAmount(level);
+  const bonus=auraBonus(type,level,active);
+  return bonus?({beacon:'攻速 +',amplifier:'伤害 +',bastion:'减伤 '})[type]+Number((100*bonus).toFixed(1))+'%':'';
 }
 
 function generateTowerSelection() {
@@ -2125,6 +2182,15 @@ function generateTowerSelection() {
     `;
 
     towerOption.querySelector('p:last-child').textContent+=' · '+layerLabel(tower.id);
+    const role=document.createElement('small');
+    role.className='tower-role';
+    role.textContent=towerRoles[tower.id];
+    towerOption.querySelector('h3').append(role);
+    if(supportTowers.has(tower.id)){
+      const lines=towerOption.querySelectorAll('p');
+      lines[1].textContent=supportLabel(tower.id);
+      lines[2].hidden=tower.id!=='repair';
+    }
     towerOption.prepend(unitArt.icon('tower',tower.id));
     towerOption.addEventListener('click', () => {
       // 取消之前的选择
@@ -2153,28 +2219,7 @@ function generateSkillSelection() {
   // 清空技能选择界面
   skillSelection.innerHTML = '';
 
-  // 技能快捷键映射
-  const skillKeyMap = {
-    'energy': 'w',
-    'rapid': 'e',
-    'ice': 'r',
-    'pierce': 't',
-    'laser': 'y',
-    'rocket': 'u',
-    'electro': 's',
-    'titan': 'd',
-    'sniper': 'f',
-    'anti-air': 'g',
-    'flame': 'h',
-    'howitzer': 'j',
-    'repair': 'x',
-    'storm': 'c',
-    'magnetic': 'v',
-    'prism': 'b',
-    'poison': 'n',
-    'shockwave': 'm',
-    'hunter': 'k'
-  };
+  const skillKeyMap=Object.fromEntries(Object.entries(buildingSkillKeyMap).map(([key,id])=>[id,key]));
 
   // 添加技能选项
   gameData.skills.forEach(skill => {
@@ -2307,6 +2352,12 @@ function activateSkillEffect(skillId) {
   const towers = gameData.towers.filter(tower => tower.type === skillId);
 
   switch (skillId) {
+    case 'beacon':
+    case 'amplifier':
+    case 'bastion':
+      for(const t of towers){t.skillActive=true;t.skillEndTime=gameData.skillClock+10000}
+      updateSupportAuras();
+      break;
     case 'hunter':
       for(const t of towers){t.skillActive=true;t.skillEndTime=gameData.skillClock+8000}
       break;
@@ -2348,7 +2399,6 @@ function activateSkillEffect(skillId) {
         tower.skillEndTime = gameData.skillClock + 8000;
         tower.originalDamage = tower.damage;
         tower.damage *= 3;
-        tower.reflectionCount = 2;
       });
       break;
     case 'rocket':
@@ -2397,9 +2447,11 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.burnDamage = 15;
-        tower.burnRange = 1.5;
-        tower.burnDuration = 3;
+        // 技能期间全图解冻，普通状态仍受攻击范围限制。
+        for(const target of gameData.towers){
+          target.isProtectedByFlame=true;
+          if(target.isFrozen){target.isFrozen=false;target.frozenTimer=0;createHitEffect(target.position.x,target.position.y,'flame')}
+        }
       });
       break;
     case 'howitzer':
@@ -2433,7 +2485,6 @@ function activateSkillEffect(skillId) {
       towers.forEach(tower => {
         tower.skillActive = true;
         tower.skillEndTime = gameData.skillClock + 10000;
-        tower.reflectionCount = 7;
         tower.originalDamage = tower.damage;
         tower.damage *= 1.5;
       });
@@ -2633,7 +2684,7 @@ function updateVoucherLabels(){
     const type=gameData.towerTypes.find(t=>t.id===el.dataset.id);
     const stats=list.length?levelStats(type,list[0].level):type;
     const lines=el.querySelectorAll('p');
-    lines[1].textContent='伤害: '+stats.damage;
+    lines[1].textContent=supportLabel(type.id,list[0]?.level)||'伤害: '+stats.damage;
     lines[2].textContent='攻击间隔: '+stats.fireRate+' 秒';
     lines[3].textContent='射程: '+stats.range+' 格 · '+layerLabel(type.id);
     if(list.length)text.title='优先使用最高等级 · '+list.map(v=>'Lv.'+v.level).join('、');
@@ -3648,6 +3699,8 @@ function handleHowitzerTargetSelection(gridX, gridY) {
 function fireHowitzer(tower, targetX, targetY) {
   recordShot(tower, { x: targetX, y: targetY });
   // 设置冷却时间
+  if(tower.supportDamageMultiplier>1)autoAuraFor(tower,'amplifier');
+  if(tower.supportHasteMultiplier>1)autoAuraFor(tower,'beacon');
   tower.cooldown = tower.fireRate;
   autoCastSkills(tower);
 
@@ -3847,6 +3900,7 @@ function placeTower(x, y) {
 
   // 添加炮塔
   gameData.towers.push(tower);
+  updateSupportAuras();
   updateSkillSelection();
   if(gameData.isPaused)showBattleIntel();
 
@@ -3936,7 +3990,11 @@ function showTowerInfo(tower) {
     : tower.level;
   towerInfoRange.textContent = attackRange(tower);
   towerInfoDamage.textContent = tower.type === 'repair' ? '治疗 +' + repairAmount(tower.level) : Number(shotDamage(tower).toFixed(2));
-  towerInfoFireRate.textContent = Number(tower.fireRate.toFixed(3));
+  const passive=supportTowers.has(tower.type)&&tower.type!=='repair';
+  towerInfoDamage.parentElement.querySelector('strong').textContent=supportTowers.has(tower.type)?'效果':'伤害';
+  if(passive)towerInfoDamage.textContent=supportLabel(tower.type,tower.level,tower.skillActive);
+  towerInfoFireRate.parentElement.hidden=passive;
+  towerInfoFireRate.textContent=Number((tower.fireRate/(tower.supportHasteMultiplier||1)).toFixed(3));
   if (tower.type === 'repair') {
     const rank = repairTeam().indexOf(tower);
     const role = rank<0 ? '冻结中' : rank>2 ? '建筑维修' : '核心治疗效率 ' + [100,50,25][rank] + '%';
@@ -3946,7 +4004,8 @@ function showTowerInfo(tower) {
     towerInfoSpecial.textContent='追猎 '+(tower.skillActive?5:tower.focusStacks||0)+'/5 · '+tower.special;
   } else if (tower.type === 'poison') {
     towerInfoSpecial.textContent = tower.special.replace('12点', poisonDose(tower)+'点');
-  } else towerInfoSpecial.textContent = tower.special;
+  } else towerInfoSpecial.textContent = gameData.towerTypes.find(t=>t.id===tower.type)?.special||tower.special;
+  if(tower.supportDamageReduction>0)towerInfoSpecial.textContent+=' · 穹顶减伤 '+Math.round(100*tower.supportDamageReduction)+'%';
 
   // 显示建筑技能等级（如果该炮塔类型有对应的建筑技能）
   const skill = gameData.skills.find(s => s.id === tower.type);

@@ -417,6 +417,11 @@ function renderTowers() {
     const active = progress >= 0 && progress < 1;
     const recoil = active && heavyGuns.has(tower.type) ? .09*size*Math.sin(Math.PI*Math.sqrt(progress)) : 0;
     unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level);
+    if(['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen){
+      const aura={flame:'#ff9b52',beacon:'#f5c451',amplifier:'#bf7cff',bastion:'#5aa9d6'}[tower.type];
+      ctx.save();ctx.beginPath();ctx.arc(x,y,attackRange(tower)*size,0,Math.PI*2);
+      ctx.strokeStyle=aura+(tower.skillActive?'88':'32');ctx.lineWidth=tower.skillActive?2:1;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore();
+    }
     if (tower.guardTime > 0 || tower.isFrozen || tower.isPoisoned || tower.skillActive) {
       const color = tower.guardTime > 0 ? '#60eaff' : tower.isFrozen ? '#83eaff' : tower.isPoisoned ? '#a8ee45' : '#ffda58';
       ctx.beginPath();
@@ -475,6 +480,9 @@ function updateTowerReadout() {
   const buffs=[],event=g.endlessMode.event;
   if (t.skillActive) buffs.push(g.skills.find(s=>s.id===t.type).name+' '+Math.ceil((t.skillEndTime-g.skillClock)/1000)+'秒');
   if (g.forceUntil>g.skillClock) buffs.push('力之涌现 ×'+g.forceMultiplier);
+  if(t.supportHasteMultiplier>1)buffs.push('攻速 +'+Math.round((t.supportHasteMultiplier-1)*100)+'%');
+  if(t.supportDamageMultiplier>1)buffs.push('伤害 +'+Math.round((t.supportDamageMultiplier-1)*100)+'%');
+  if(t.supportDamageReduction>0)buffs.push('穹顶减伤 '+Math.round(t.supportDamageReduction*100)+'%');
   if (t.guardTime>0) buffs.push('濒危保护');
   if (t.isPoisoned) buffs.push('中毒 · 伤害减半');
   if (t.isFrozen) buffs.push('冻结');
@@ -485,8 +493,8 @@ function updateTowerReadout() {
   const hit=t.type==='repair'?'维修 '+repairAmount(t.level)*(t.repairMultiplier||1):'伤害 '+(+shotDamage(t).toFixed(1));
   const lines=[t.name+'  Lv.'+t.level+'  ·  '+layerLabel(t.type),
     '耐久 '+Math.ceil(t.health)+' / '+t.maxHealth,
-    hit+'    射程 '+attackRange(t)+' 格',
-    '攻速 '+(haste/t.fireRate).toFixed(2)+' 次/秒',
+    (supportLabel(t.type,t.level,t.skillActive)||hit)+'    射程 '+attackRange(t)+' 格',
+    supportTowers.has(t.type)&&t.type!=='repair'?'持续生效':'攻速 '+(haste*(t.supportHasteMultiplier||1)/t.fireRate).toFixed(2)+' 次/秒',
     '状态  '+(buffs.join(' · ')||'正常')];
   readout.textContent=lines.join('\n');
   readout.hidden=false;

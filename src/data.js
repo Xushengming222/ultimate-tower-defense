@@ -266,17 +266,20 @@ const gameData = {
     { id: 'laser', name: '激光炮', range: 6, damage: 8, fireRate: 0.16, price: 500, special: '发射激光，用穿透性激光击中怪物' },
     { id: 'rocket', name: '火箭炮', range: 6, damage: 86, fireRate: 1.55, price: 600, special: '爆炸半径 1.2 格，可同时命中多个敌人' },
     { id: 'electro', name: '电磁炮', range: 6, damage: 68, fireRate: 1.8, price: 700, special: '单体追踪，先击碎护盾者的护盾或甲壳卫士的全部甲片，再造成伤害。对重甲士兵、机械士兵和 Boss 伤害翻倍' },
-    { id: 'titan', name: '泰坦炮', range: 7, damage: 255, fireRate: 1.65, price: 1000, special: '超高伤害，毁灭每一个击中的怪物' },
+    { id: 'titan', name: '泰坦炮', range: 7, damage: 210, fireRate: 1.65, price: 1000, special: '对地重炮，命中时目标生命不超过30%则额外造成50%伤害。推荐低血量优先' },
     { id: 'sniper', name: '狙击炮', range: 24, damage: 260, fireRate: 2.25, price: 1200, special: '高速追踪，穿透甲壳，25%概率造成双倍伤害' },
     { id: 'anti-air', name: '防空炮', range: 9, damage: 80, fireRate: 0.5, price: 250, special: '对空追踪，命中后对1.5格内其他无人机造成50%溅射伤害。每4秒可额外拦截1枚射程内的Boss火箭' },
-    { id: 'flame', name: '烈火炮', range: 5, damage: 26, fireRate: 0.95, price: 350, special: '溶解溶解，自身被寒冰法师冻结一秒后解冻，并且在自己没被冻住时，可保护全图范围内的炮塔不被冻住，并能主动解冻全图被冻结的炮塔' },
+    { id: 'flame', name: '烈焰解冻塔', range: 5, damage: 0, fireRate: 0.95, price: 350, special: '攻击范围内的建筑会被解冻。自身被冻住时停止工作，技能可扩大解冻范围并立即唤醒范围内的建筑' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: 2000, special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
     { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: 1200, special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限' + CORE_SHIELD_CAP },
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: 800, special: '击退目标1格，Boss免疫击退，改为减速20%持续0.1秒' },
     { id: 'magnetic', name: '磁力炮', range: 5, damage: 9, fireRate: 1.4, price: 900, special: '向塔附近的路径牵引最多0.8格，减速45%持续1.6秒。同一目标每3秒最多被拉一次，Boss与空中单位只减速，机械士兵免疫控制' },
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: 1100, special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: 750, special: '中毒5秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
-    { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' }
+    { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: 850, special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' },
+    { id: 'beacon', name: '速率信标', range: 4, damage: 0, fireRate: 2, price: 900, special: '为范围内其他建筑提供攻速光环，基础提升18%，随等级成长，不能攻击' },
+    { id: 'amplifier', name: '增幅棱镜', range: 4, damage: 0, fireRate: 2, price: 1100, special: '为范围内其他建筑提供伤害光环，基础提升16%，随等级成长，不能攻击' },
+    { id: 'bastion', name: '护卫穹顶', range: 4, damage: 0, fireRate: 2, price: 1050, special: '为范围内其他建筑提供减伤光环，基础减少18%受击伤害，随等级成长，不能攻击' }
   ],
 
   // 技能数据（炮塔技能）
@@ -285,20 +288,23 @@ const gameData = {
     { id: 'rapid', name: '极速射击', description: '所有速射炮在8秒内攻速提升100%', cooldown: 25, level: 1, upgradeCostBase: 400 },
     { id: 'ice', name: '冰霜风暴', description: '所有冰锥炮在10秒内攻击会对小范围（1.5格）内的敌人造成冻结2秒', cooldown: 35, level: 1, upgradeCostBase: 500 },
     { id: 'pierce', name: '穿透强化', description: '10秒内首击伤害翻倍，每发最多命中10个目标，后续逐个减半', cooldown: 30, level: 1, upgradeCostBase: 600 },
-    { id: 'laser', name: '激光聚焦', description: '所有激光炮在8秒内伤害提升200%且可以折射两次', cooldown: 40, level: 1, upgradeCostBase: 750 },
+    { id: 'laser', name: '激光聚焦', description: '8秒内单体光束伤害变为3倍，持续压制治疗', cooldown: 40, level: 1, upgradeCostBase: 750 },
     { id: 'rocket', name: '火箭齐射', description: '所有火箭炮立即依次发射9枚火箭弹', cooldown: 20, level: 1, upgradeCostBase: 1000 },
     { id: 'electro', name: '电磁过载', description: '10秒内电磁炮发射的炮弹伤害翻倍，可与重型目标加成叠加', cooldown: 35, level: 1, upgradeCostBase: 700 },
-    { id: 'titan', name: '泰坦之力', description: '所有泰坦炮在15秒内伤害提升150%，且每次发射平行的两颗子弹', cooldown: 45, level: 1, upgradeCostBase: 1250 },
+    { id: 'titan', name: '泰坦之力', description: '15秒内双发平行弹，每发伤害提升50%，分别判断收割加成', cooldown: 45, level: 1, upgradeCostBase: 1250 },
     { id: 'sniper', name: '狙击锁定', description: '所有狙击炮在10秒内暴击率提升至50%，射速提升100%', cooldown: 30, level: 1, upgradeCostBase: 1500 },
     { id: 'anti-air', name: '防空网络', description: '所有防空炮在10秒内射程提升50%，射速提高50%', cooldown: 25, level: 1, upgradeCostBase: 500 },
-    { id: 'flame', name: '烈火焚天', description: '所有烈火炮在10秒内发射的子弹会造成范围灼烧伤害', cooldown: 30, level: 1, upgradeCostBase: 700 },
+    { id: 'flame', name: '烈焰解冻', description: '10秒内烈焰解冻塔的解冻范围扩大至全图，立即唤醒被冻结的建筑', cooldown: 30, level: 1, upgradeCostBase: 700 },
     { id: 'howitzer', name: '核弹打击', description: '立即刷新所有核弹发射井的发射冷却，需手动选择目标', cooldown: 60, level: 1, upgradeCostBase: 2500 },
     { id: 'repair', name: '紧急修复', description: '5秒内核心治疗和建筑维修量×4，核心每秒上限12点、本轮45点。充盾速度不变', cooldown: 40, level: 1, upgradeCostBase: 1000 },
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: 800 },
     { id: 'magnetic', name: '磁力强化', description: '10秒内磁力炮减速提升至90%，牵引距离提升至1.6格', cooldown: 35, level: 1, upgradeCostBase: 900 },
     { id: 'prism', name: '光棱折射', description: '所有光棱塔在10秒内反射次数增加7次，伤害提升50%', cooldown: 35, level: 1, upgradeCostBase: 1100 },
     { id: 'poison', name: '剧毒扩散', description: '10秒内毒气扩散至1.5格，新增毒层伤害翻倍，附带2秒易伤', cooldown: 30, level: 1, upgradeCostBase: 750 },
-    { id: 'shockwave', name: '震荡冲击', description: '所有震荡炮在10秒内眩晕范围提升70%', cooldown: 35, level: 1, upgradeCostBase: 850 }
+    { id: 'shockwave', name: '震荡冲击', description: '所有震荡炮在10秒内眩晕范围提升70%', cooldown: 35, level: 1, upgradeCostBase: 850 },
+    { id: 'beacon', name: '信标超频', description: '10秒内信标光环攻速加成提高至基础的两倍', cooldown: 35, level: 1, upgradeCostBase: 900 },
+    { id: 'amplifier', name: '棱镜过载', description: '10秒内增幅棱镜伤害光环提高至基础的两倍', cooldown: 35, level: 1, upgradeCostBase: 1100 },
+    { id: 'bastion', name: '穹顶护盾', description: '10秒内护卫穹顶减伤光环提高至基础的两倍', cooldown: 40, level: 1, upgradeCostBase: 1050 }
   ],
 
   // 玩家技能数据
@@ -396,7 +402,7 @@ const gameData = {
     { id: 'fast', name: '极速士兵', health: 70, speed: 5.4, coreDamage: 3, reward: 15, special: '快如闪电，直逼防线' },
     { id: 'heavy', name: '重甲士兵', health: 220, speed: 1.7, coreDamage: 6, reward: 19, special: '移动坦克，坚不可摧' },
     { id: 'shield', name: '盾牌士兵', health: 190, speed: 2.1, coreDamage: 6, reward: 19, special: '保护保护，保护自身半径一格以内的怪物，让他们拥有45%的免伤效果（自己没有）' },
-    { id: 'healer', name: '医疗兵', health: 135, speed: 2.6, coreDamage: 5, reward: 18, special: '治疗治疗，每秒为两格内的怪物恢复8点生命，无尽阶段至少恢复最大生命的0.4%' },
+    { id: 'healer', name: '医疗兵', health: 135, speed: 2.6, coreDamage: 5, reward: 18, special: '每秒为两格内的怪物恢复8点生命，无尽阶段至少恢复最大生命的0.4%' },
     { id: 'drone', name: '无人机', health: 110, speed: 6, coreDamage: 7, reward: 18, special: '极速飞跃，无视地形飞向核心' },
     { id: 'bomber', name: '爆破兵', health: 130, speed: 2.7, coreDamage: 10, reward: 20, special: '倒计时结束后自爆，半径1.5格内炮塔损失240耐久。提前击杀可阻止爆炸' },
     { id: 'mech', name: '机械士兵', health: 270, speed: 2.1, coreDamage: 12, reward: 22, special: '机械之心，免疫眩晕效果和减速效果' },
@@ -736,9 +742,11 @@ const baseTowerHealth = 2000;
     price:900,special:'只对地。连续射击同一目标，每发增加20%基础伤害，最多5层。更换目标后重新积累。'});
   gameData.skills.push({id:'hunter',name:'猎手直觉',description:'8秒内追猎炮直接以满层伤害射击，切换目标时也生效。',cooldown:30,level:1,upgradeCostBase:800});
   for(const skin of Object.values(gameData.towerSkins.availableSkins))skin.colors.hunter=skin.colors.sniper||'#d99c67';
+  const supportPalette={default:['#f5c451','#bf7cff','#5aa9d6'],gold:['#f4c95d','#d3a64a','#87b7c9'],neon:['#f8e16c','#ff78dd','#62f5ff'],crystal:['#ffe6a6','#d9b8ff','#a6e3ff'],shadow:['#8f7130','#60428f','#315b78'],rainbow:['#f59e0b','#c084fc','#22d3ee'],cyber:['#d8ee55','#8cf7ff','#57a5ff'],dragon:['#f29b38','#9a63e8','#4b9bd5'],phoenix:['#ffb347','#f36aff','#68d8ff'],galaxy:['#e8b4ff','#a78bfa','#67e8f9'],mech:['#d2b46a','#8c8aa8','#6c9bb5'],elemental:['#f7b267','#b084eb','#6bc9c8']};
+  for(const skin of Object.values(gameData.towerSkins.availableSkins)){const p=supportPalette[skin.id]||supportPalette.default;skin.colors.beacon??=p[0];skin.colors.amplifier??=p[1];skin.colors.bastion??=p[2];}
   const info={
     storm:'沿路径击退0.5格，Boss免疫击退，改为减速20%持续0.1秒',
-    ice:'命中减速25%，持续5秒',laser:'直线最多额外命中2个目标，各受25%伤害',
+    ice:'命中减速25%，持续5秒',laser:'对地单体瞬时命中，造成伤害后禁止目标接受治疗和再生1.5秒',
     pierce:'直线最多命中5个目标，后续伤害逐个减半',
     rocket:'半径0.65格，最多溅射2个目标，各受25%伤害。对重甲、机械和Boss仅造成55%伤害',
     'anti-air':'仅对空，半径0.85格，最多2个邻近无人机各受35%伤害。每4秒拦截1枚Boss火箭',
@@ -749,7 +757,7 @@ const baseTowerHealth = 2000;
   };
   const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮同时发射5枚火箭弹',
     magnetic:'10秒内减速提升至45%，牵引距离提升至1.6格',prism:'10秒内最多折射4次，伤害提升50%',
-    poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标',flame:'10秒内灼烧0.75格内最多3个目标'};
+    poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标',flame:'10秒内全图解冻建筑，普通状态按攻击范围解冻'};
   for (const t of gameData.towerTypes) if (info[t.id]) t.special=info[t.id];
   for (const s of gameData.skills) if (skills[s.id]) s.description=skills[s.id];
 }

@@ -167,7 +167,7 @@ const assert = require('node:assert/strict');
         placeTower(2,2);
         const energy=gameData.towers[0];
         hitTower(energy,400);
-        check(energy.health===1600,'tower durability');
+        check(Math.abs(energy.health-1500.4)<1e-6,'wave 299 siege damage');
         activateSkillEffect('energy');
         check(energy.skillActive,'energy active');
         // 这里验证各版本的最高倍速。预警降速单独在 session.cjs 测试。

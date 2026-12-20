@@ -357,10 +357,23 @@ function resumeSession(slot=activeSlot) {
         }
         if (fresh.description) saved.description=fresh.description;
         if (fresh.special) saved.special=fresh.special;
-        if (saved.id==='electro') saved.name=fresh.name;
+        if (saved.id==='electro'||saved.id==='flame') saved.name=fresh.name;
+        if(key==='towerTypes' && saved.id==='flame')saved.damage=0;
+        if(key==='towerTypes' && saved.id==='titan' && saved.damage===255)saved.damage=fresh.damage;
       }
     }
     for (const tower of state.towers) {
+      if(tower.type==='flame'){
+        tower.name='烈焰解冻塔';
+        tower.damage=0;
+        if(tower.baseStats)tower.baseStats.damage=0;
+      }
+      if(tower.type==='titan' && tower.baseStats?.damage===255){
+        tower.baseStats.damage=state.towerTypes.find(t=>t.id==='titan').damage;
+        const damage=levelStats(tower.baseStats,tower.level).damage;
+        if(tower.originalDamage!==undefined)tower.originalDamage=damage;
+        tower.damage=damage*(tower.multiShot?1.5:1);
+      }
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
     state.rogue??=null;state.gifts??=[];state.vouchers??=[];

@@ -29,6 +29,7 @@ const assert=require('node:assert/strict');
       g.pendingActions=[{monster:g.monsters[555],damage:50,delay:200}];
       saveSession(true);
       const bytes=localStorage.getItem(sessionKey).length;
+      fieldValidate({format:'td-save-1',edition:fieldEdition,data:localStorage.getItem(sessionKey)});
       for(const n of [2,3]){
         g.money=n;
         if(!saveSession(true,n))throw Error('large slot '+n);
@@ -39,7 +40,7 @@ const assert=require('node:assert/strict');
       if(g.monsters.length!==10000 || g.pendingActions[0]?.monster!==g.monsters[555] ||
         g.monsters[9999].progress!==.9999 || !g.monsters[555].isSlowed || g.gifts.length!==3 ||
         g.monsters[935].route!==g.monsters[0].route)throw Error('large restore '+bytes);
-      g.monsters=[];g.pendingActions=[];g.isPaused=false;g.monstersSpawned=0;g.totalMonstersInWave=1;
+      g.monsters=[];g.pendingActions=[];pauseBtn.click();g.monstersSpawned=0;g.totalMonstersInWave=1;
       const box=g.gifts[0],rect=gameCanvas.getBoundingClientRect();
       const point=(x,y)=>[rect.left+(g.gridOffset.x+(x+.5)*g.cellSize)*g.pixelRatio*rect.width/gameCanvas.width,
         rect.top+(g.gridOffset.y+(y+.5)*g.cellSize)*g.pixelRatio*rect.height/gameCanvas.height];

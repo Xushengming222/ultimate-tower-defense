@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
         await p.click('#start-game');
         await p.waitForFunction(()=>soundManager.context?.state==='running',{},{timeout:4000,polling:40});
       }
-      const result=await p.evaluate(async({count,mixed})=>{
+      const result=await p.evaluate(async({count,mixed,evolved})=>{
         startGame('normal');resetWaveQueues();
         await new Promise(r=>setTimeout(r,400));
         const g=gameData;
@@ -42,6 +42,10 @@ const assert=require('node:assert/strict');
           if(g.blockedCells.has(x+','+y))continue;
           g.selectedTower=types[g.towers.length%types.length];placeTower(x,y);
           const tower=g.towers.at(-1);upgradeBy(tower,49);tower.fireTimer=Math.random()*tower.fireRate;
+          if(evolved){
+            tower.branch=tower.type==='flame'?'thaw':tower.type==='rocket'?'swarm':'cadence';
+            tower.mastery=tower.type==='flame'?'relay':'opening';
+          }
         }
         g.selectedTower=null;
         const typesInWave=['normal','heavy','fast','carapace','mender','ghost','absorber','phase','bulwark','sprinter','shield','healer','reaper','mech','ice-mage'];
@@ -80,7 +84,7 @@ const assert=require('node:assert/strict');
         return {audio:soundManager.context?.state,voices:soundManager.voices,visuals,casualties:g.currentGameKills,worst:+Math.max(...frames).toFixed(2),targets:seen.size,speed:g.gameSpeed,towers:g.towers.length,mobs:g.monsters.length,peakEffects:peak,
           frameMs:mean(frames),p95:p95(frames),over33:frames.filter(t=>t>33.4).length,
           logicMs:mean(logic),drawMs:mean(draw),draw95:p95(draw),damage:Math.round(g.gameStats.totalDamage)};
-      },{count,mixed});
+      },{count,mixed,evolved:process.env.EVOLVE==='1'});
       console.log(rev,JSON.stringify(result));
       assert.equal(result.speed,8);assert.equal(result.towers,60);assert.equal(result.mobs,mixed?count-Math.ceil(count/4):count);
       assert.ok(result.damage>0 && Object.values(result.visuals).every(v=>v>0));

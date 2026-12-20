@@ -705,7 +705,7 @@ function upgradeBy(tower, levels) {
     if (tower[original] !== undefined) tower[original] = value;
     tower[key] = Number((value * factor).toFixed(4));
   }
-  tower.maxHealth = tower.health = after.maxHealth;
+  tower.maxHealth = tower.health = tower.mastery==='reinforced'?Math.round(after.maxHealth*1.35):after.maxHealth;
   tower.guardUsed = false;
   tower.level += levels;
 }
@@ -717,13 +717,14 @@ function repairAmount(level) {
 const endlessTuning={
   easy:{horizon:500,pressure:.88,stipend:3},
   normal:{horizon:300,pressure:1.55,stipend:3},
-  hard:{horizon:150,pressure:1.38,stipend:1.5},
+  hard:{horizon:150,pressure:1.02,stipend:1.5},
   hell:{horizon:115,pressure:1.8,stipend:0}
 };
 const challengeRules={
   standard:{name:'标准规则',initial:1,reward:1,health:1,speed:1,coreDamage:1,towerDamage:1},
   austerity:{name:'紧缩补给',initial:.78,reward:.84,health:1,speed:1,coreDamage:1,towerDamage:1},
   onslaught:{name:'高速入侵',initial:.95,reward:1.12,health:1.1,speed:1.12,coreDamage:1.1,towerDamage:1},
+  climate:{name:'气象战线',initial:1,reward:1,health:1,speed:1,coreDamage:1,towerDamage:1},
   attrition:{name:'消耗战',initial:.9,reward:.95,health:1.06,speed:1.04,coreDamage:1.08,towerDamage:1.18}
 };
 function currentChallengeRule(){return challengeRules[gameData.challengeMode]||challengeRules.standard}
@@ -741,6 +742,8 @@ function monsterStats(base, wave, difficulty) {
   const lateEasy=tuning===endlessTuning.easy ? Math.max(0,wave-300)/200 : 0;
   const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2
     + .78*lateEasy*lateEasy : 1;
+  // 肉鸽仅在无尽中后段追加压力，弥补多轮强化和遗物带来的持续增幅。
+  const roguePressure=tuning&&gameData.rogue?1+Math.min(2.4,1.25*(Math.max(0,wave-100)/Math.max(100,tuning.horizon-100))**1.65):1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :
     1 + 0.10 * early + 0.009 * early * early + late * (0.23 + 0.00065 * late)
     + 0.0009 * pressure * pressure;
@@ -748,7 +751,7 @@ function monsterStats(base, wave, difficulty) {
   const spread = 1 - 0.78 * late / (late + 45);
   const adjust = multiplier => multiplier > 1 ? 1 + (multiplier - 1) * spread : multiplier;
   return {
-    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * challenge.health * (1+.14*contractRank("overdrive"))),
+    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * roguePressure * challenge.health * (1+.14*contractRank("overdrive"))),
     speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * challenge.speed * (1+.1*contractRank("rush")) * (1 + 0.55 * n / (n + 55)),
     coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * challenge.coreDamage * (1 + 0.6 * n / (n + 45)))
   };

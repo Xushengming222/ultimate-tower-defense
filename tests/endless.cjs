@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
   try {
     const page = await browser.newPage({offline:true});
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
+    if(process.env.EVOLVE==='1')await page.addInitScript(()=>window.evolveLineup=true);
     await page.goto(pathToFileURL('dist/launch.html').href);
     const result = await page.evaluate(({goal,seed,lineup,difficulty}) => {
       // 跳过画面和等待时间，保留出怪、伤害、事件、经济与冷却的实际计算。
@@ -37,6 +38,13 @@ const assert = require('node:assert/strict');
       slots.sort((a,b)=>score(b)-score(a));
       const order = lineup==='barrage' ? ['rocket','prism','rocket','prism','shockwave','anti-air'] : lineup==='splash' ? ['rocket','prism'] : lineup==='rocket' ? ['rocket'] : ['energy','rapid','pierce','flame','anti-air','laser','titan','sniper','rocket','titan','repair','laser'];
       let built = 0;
+      function evolve(){
+        if(!window.evolveLineup)return;
+        for(const t of g.towers){
+          if(t.level>=20&&!t.branch)t.branch=t.type==='rocket'?'swarm':t.type==='repair'?'service':t.type==='flame'?'reach':t.type==='titan'?'siege':'cadence';
+          if(t.level>=40&&!t.mastery)t.mastery=t.type==='flame'?'relay':t.type==='repair'?'medic':'opening';
+        }
+      }
       function buy() {
         while (built < 24) {
           const type = order[built % order.length];
@@ -74,7 +82,7 @@ const assert = require('node:assert/strict');
           if(g.isPaused || g.rogue.offer)throw Error('draft stalled');
         }
         if (tick%10===0) {
-          buy();
+          buy();evolve();
           if(tactics && g.monsters.length) {
             const near=g.monsters.some(m=>m.health>0 && remainingDistance(m)<11);
             if(g.coreHealth<55 && availablePoints()>=40)usePlayerSkill('water');

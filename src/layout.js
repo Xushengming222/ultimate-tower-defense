@@ -318,6 +318,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
                 <option value="austerity">紧缩补给</option>
                 <option value="onslaught">高速入侵</option>
                 <option value="attrition">消耗战</option>
+                <option value="climate">气象战线</option>
               </select></div>
             <small>挑战规则只影响本局，标准规则保持原有平衡。</small>
           </div>
@@ -480,6 +481,10 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
         </div>
         <div class="settings-section">
           <h3 class="settings-section-title">粒子效果</h3>
+          <div class="settings-item quality-extra"><label class="settings-label"><input type="radio" name="particle-quality" value="auto"> 自动 · 根据帧率和怪物数量调节</label></div>
+          <div class="settings-item quality-extra"><label class="settings-label"><input type="radio" name="particle-quality" value="ultra"> 极致 · 更多碎片和环境细节</label></div>
+          <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="reduce-flash"> 减少闪光</label></div>
+          <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="contrast-hp"> 高对比血条 · 蓝黄配色与分段</label></div>
           <div class="settings-item">
             <label class="settings-label">
               <input type="radio" name="particle-quality" value="high" checked>

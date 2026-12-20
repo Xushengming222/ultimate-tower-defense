@@ -332,7 +332,7 @@ function initEventListeners() {
   const monsterEffectRadios = document.querySelectorAll('input[name="monster-effect-theme"]');
   try {
     const saved = JSON.parse(localStorage.getItem('td.displaySettings') || '{}');
-    for (const key of ['showDamageNumbers','showFloatingText','particleQuality','monsterEffectTheme']) {
+    for (const key of ['showDamageNumbers','showFloatingText','particleQuality','monsterEffectTheme','reduceFlash','contrastHp']) {
       if (saved[key] !== undefined) gameData.displaySettings[key] = saved[key];
     }
   } catch {}
@@ -353,6 +353,11 @@ function initEventListeners() {
     try { localStorage.setItem('td.displaySettings', JSON.stringify(gameData.displaySettings)); } catch {}
   };
 
+  for(const [id,key] of [['reduce-flash','reduceFlash'],['contrast-hp','contrastHp']]){
+    const el=document.getElementById(id);
+    el.checked=!!gameData.displaySettings[key];
+    el.onchange=()=>{gameData.displaySettings[key]=el.checked;saveDisplaySettings()};
+  }
   document.getElementById('setting-damage-numbers').addEventListener('change', (e) => {
     gameData.displaySettings.showDamageNumbers = e.target.checked;
     saveDisplaySettings();
@@ -678,8 +683,13 @@ function showBattleReport(won) {
   screen.querySelector('.report-map').textContent=[map.name,getDifficultyName(g.difficulty),
     g.waveSettings.endlessMode?'无尽模式':'经典模式',currentChallengeRule().name,g.rogue?'肉鸽':''].filter(Boolean).join('  ·  ');
   drawPreview(screen.querySelector('canvas'),map);
+  const statsButton=document.createElement('button');
+  statsButton.className='op-report';statsButton.textContent='战斗分析  ↗';
+  statsButton.onclick=()=>fieldOps.open();
+  screen.querySelector('header').append(statsButton);
+  frontier.archive(won);
   screen.querySelector('.report-home').onclick=()=>changeGameState('menu');
-  const action=screen.querySelector('button:last-child');
+  const action=screen.querySelector('footer button:last-child');
   if(won && !g.waveSettings.endlessMode && g.currentWave>=CAMPAIGN_WAVES) {
     action.textContent='继续无尽 · 第 51 波';
     action.onclick=()=>{
@@ -757,6 +767,10 @@ function refreshMissionStats() {
   }
   const info=document.querySelector('.challenge-row + small');
   info.setAttribute('aria-live','polite');
+  if(rule===challengeRules.climate){
+    info.textContent='每 5 波换天气。晴天、降雪、沙暴、雷雨依次循环，暂停可查看双方增减益。';
+    return;
+  }
   info.textContent=rule===challengeRules.standard?'保留标准收入与伤害，可叠加肉鸽和无尽。':
     '开局 '+pct(rule.initial)+' · 赏金及波间补给 '+pct(rule.reward)+' · 普通敌人对核心伤害 '+pct(rule.coreDamage)+
     (rule.towerDamage===1?'':' · 建筑承伤 '+pct(rule.towerDamage));
@@ -773,7 +787,9 @@ function changeGameState(state) {
       document.getElementById('pause-tools').hidden = true;
       document.getElementById('battle-intel').open=false;
     }
+    if(state==='menu')frontier.leave();
     gameData.gameState = state;
+    document.body.classList.toggle('field-playing',state==='game');
     soundManager.playBackgroundMusic();
 
     menuScreen.classList.add('hidden');
@@ -1458,7 +1474,7 @@ const contracts=[
 function contractRank(id) { return gameData.rogue?.ranks[id] || 0 }
 function setupRogue() {
   const row=document.querySelector('.brief-map');
-  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，第 10 波起可接取支线任务。</small>');
+  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，第 10 波起有委托，首领掉落遗物。无尽 100 波后额外提升敌人生命。</small>');
   const toggle=document.getElementById('rogue-toggle');
   toggle.onclick=()=>{
     const enabled=toggle.getAttribute('aria-pressed')!=='true';
@@ -1629,9 +1645,10 @@ function startGame(difficulty) {
   gameData.rogue=document.getElementById('rogue-toggle')?.getAttribute('aria-pressed')==='true'
     ? {last:0,ranks:{},offer:null} : null;
   gameData.difficulty = difficulty;
+  frontier.start();
 
   // 设置初始金钱
-  gameData.money = Math.floor(gameData.difficultySettings[difficulty].initialMoney * currentChallengeRule().initial);
+  gameData.money = frontier.practice?.gold ?? Math.floor(gameData.difficultySettings[difficulty].initialMoney * currentChallengeRule().initial);
 
   // 更新显示
   updateGameInfo();
@@ -1651,6 +1668,7 @@ function startGame(difficulty) {
   // 开始第一波
   normalSpeed();
   startWave();
+  if(frontier.practice){pauseBtn.click();sessionNotice("沙盒演练 · 不保存进度")}
   saveSession();
 }
 
@@ -1714,6 +1732,7 @@ function resetGame() {
   gameData.gameStats.towersBuilt = 0;
   gameData.gameStats.skillsUsed = 0;
   gameData.gameStats.towerDamage = {};
+  delete gameData.gameStats.field;
   delete gameData.gameStats.progress;
 
   // 隐藏BOSS血条
@@ -1846,6 +1865,7 @@ const achievementDefinitions = {
 };
 
 function checkAchievements() {
+  if(frontier.practice)return;
   const data = gameData.achievements;
   const stats=gameData.gameStats; // 本局平均输出与统计页一致
   const seconds=((pauseStarted || Date.now())-stats.startTime)/1000;
@@ -1902,6 +1922,7 @@ function showAchievementNotification(achievement) {
 }
 
 function saveAchievements() {
+  if(frontier.practice)return;
   const dataToSave = {
     achievements: gameData.achievements,
     towerSkins: {currentSkin:gameData.towerSkins.currentSkin,unlockedSkins:gameData.towerSkins.unlockedSkins}
@@ -2262,10 +2283,10 @@ const towerRoles={
   prism:'连锁折射',poison:'叠毒易伤',shockwave:'范围眩晕',beacon:'攻速光环',amplifier:'伤害光环',
   bastion:'减伤光环',hunter:'连续追猎'
 };
-function supportLabel(type,level=1,active=false){
+function supportLabel(type,level=1,active=false,tower=null){
   if(type==='flame')return active?'全图解冻':'持续解冻';
   if(type==='repair')return '治疗 +'+repairAmount(level);
-  const bonus=auraBonus(type,level,active);
+  const bonus=Math.min(type==="bastion"?.5:1,auraBonus(type,level,active)*(tower?frontier.power(tower):1));
   return bonus?({beacon:'攻速 +',amplifier:'伤害 +',bastion:'减伤 '})[type]+Number((100*bonus).toFixed(1))+'%':'';
 }
 
@@ -2737,6 +2758,9 @@ function startWave() {
     gameData.totalMonstersInWave = 0;
   }
   gameData.currentWave++;
+  fieldOps.wave();
+  fieldOps.refreshUndo();
+  frontier.weatherNotice();
   soundManager.playSound('waveStartSound');
   updateAchievementMaxWave(gameData.currentWave);
   gameData.pendingWaveGold += waveBonus(gameData.currentWave);
@@ -2767,7 +2791,7 @@ function startWave() {
   }
 
   // 生成怪物
-  generateMonsters();
+  frontier.spawn(generateMonsters);
 }
 
 // 赠塔优先补齐缺少的塔型，同等条件下固定按图鉴顺序。每放一座就重新评估空位。
@@ -2813,7 +2837,7 @@ function collectGift(box) {
 }
 function previewRange(type) {
   const voucher=bestVoucher(type.id);
-  return attackRange(voucher?levelStats(type,voucher.level):type);
+  return attackRange(voucher?{...levelStats(type,voucher.level),type:type.id}:type);
 }
 function placeFreeTowers(freeTowerCount) {
   let n=0;
@@ -3076,12 +3100,13 @@ const eliteAffixes = [
   {id:'swift',name:'迅捷',health:.92,speed:1.28,reward:1.15},
   {id:'regenerator',name:'再生',health:1.08,speed:1,reward:1.25}
 ];
-function generateMonsters() {
+function generateMonsters(random=Math.random) {
   const isBossWave = gameData.currentWave === gameData.waveSettings.bossWave ||
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  if (isBossWave) {
+  const sim=frontier.practice;
+  if (sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
     return;
   }
@@ -3119,10 +3144,15 @@ function generateMonsters() {
   }
 
   // 设置当前波次的总怪物数
+  if(sim){
+    monsterCount=sim.count;
+    if(sim.type)availableMonsters=[sim.type];
+    else availableMonsters=gameData.waveSettings.allMonsters;
+  }
   gameData.totalMonstersInWave += monsterCount;
 
   const extra=reinforcements.filter(m=>gameData.currentWave>=m.from);
-  if(extra.length)availableMonsters=[...availableMonsters,...extra.map(m=>m.id)];
+  if(extra.length&&!sim?.type)availableMonsters=[...availableMonsters,...extra.map(m=>m.id)];
   // 按类型分组生成怪物，实现交错生成
   const monstersByType = {};
   availableMonsters.forEach(type => {
@@ -3137,9 +3167,9 @@ function generateMonsters() {
     let monsterType;
 
     // 根据波次调整怪物类型概率
-    if (gameData.currentWave <= 10 || (specialChance < 1 && Math.random() >= specialChance)) {
+    if (gameData.currentWave <= 10 || (specialChance < 1 && random() >= specialChance)) {
       // 早期波次以普通怪物为主
-      const rand = Math.random();
+      const rand = random();
       if (rand < 0.6) {
         monsterType = 'normal';
       } else if (rand < 0.85) {
@@ -3149,7 +3179,7 @@ function generateMonsters() {
       }
     } else if (gameData.currentWave <= 20) {
       // 中期波次怪物类型更加多样化
-      const rand = Math.random();
+      const rand = random();
       if (rand < 0.25) {
         monsterType = 'normal';
       } else if (rand < 0.45) {
@@ -3171,7 +3201,7 @@ function generateMonsters() {
       } else {
         // 稀有怪物类型（不含新增怪物）
         const rareTypes = ['charger', 'assassin', 'reaper', 'ice-mage'];
-        monsterType = rareTypes[Math.floor(Math.random() * rareTypes.length)];
+        monsterType = rareTypes[Math.floor(random() * rareTypes.length)];
       }
     } else {
       // 后期波次（20波后）：新增怪物出现概率随难度和波数增加
@@ -3191,7 +3221,7 @@ function generateMonsters() {
       // 根据波数增加概率（每10波增加5%）
       newMonsterChance += Math.min(0.2, waveOffset * 0.005);
 
-      const rand = Math.random();
+      const rand = random();
       if (rand < 0.15) {
         monsterType = 'normal';
       } else if (rand < 0.3) {
@@ -3212,22 +3242,23 @@ function generateMonsters() {
         monsterType = 'thief';
       } else {
         // 根据概率决定是否生成新增怪物
-        if (Math.random() < newMonsterChance) {
+        if (random() < newMonsterChance) {
           // 生成新增怪物
           const newMonsterTypes = ['ghost', 'poisoner', 'summoner', 'teleporter', 'splitter', 'vampire', 'shielder', 'berserker'];
-          monsterType = newMonsterTypes[Math.floor(Math.random() * newMonsterTypes.length)];
+          monsterType = newMonsterTypes[Math.floor(random() * newMonsterTypes.length)];
         } else {
           // 生成原有稀有怪物
           const rareTypes = ['charger', 'assassin', 'reaper', 'ice-mage'];
-          monsterType = rareTypes[Math.floor(Math.random() * rareTypes.length)];
+          monsterType = rareTypes[Math.floor(random() * rareTypes.length)];
         }
       }
     }
 
-    if (gameData.currentWave >= 15 && monsterType === 'normal' && Math.random() < 0.35) {
-      monsterType = Math.random() < 0.5 ? 'carapace' : 'sprinter';
+    if (gameData.currentWave >= 15 && monsterType === 'normal' && random() < 0.35) {
+      monsterType = random() < 0.5 ? 'carapace' : 'sprinter';
     }
     if(extra.length && i%9===4)monsterType=extra[(Math.floor(i/9)+gameData.currentWave)%extra.length].id;
+    if(sim?.type)monsterType=sim.type;
     const monsterData = gameData.monsterTypes.find(m => m.id === monsterType);
 
     // 应用难度乘数和波数加成
@@ -3236,9 +3267,9 @@ function generateMonsters() {
 
     // 生成精英怪物
     let isElite = false, eliteAffix = null;
-    if (gameData.waveSettings.endlessMode && Math.random() < eliteMonsterChance) {
+    if (gameData.waveSettings.endlessMode && random() < eliteMonsterChance) {
       isElite = true;
-      eliteAffix = eliteAffixes[Math.floor(Math.random()*eliteAffixes.length)];
+      eliteAffix = eliteAffixes[Math.floor(random()*eliteAffixes.length)];
       health *= gameData.waveSettings.eliteMonsterHealthMultiplier;
       health *= eliteAffix.health;
       speed *= gameData.waveSettings.eliteMonsterSpeedMultiplier * eliteAffix.speed;
@@ -3271,7 +3302,7 @@ function generateMonsters() {
       isInvulnerable: false,
       invulnerableDuration: 0,
       isBomberActivated: false,
-      bomberTimer: 3 + Math.random() * 4,
+      bomberTimer: 3 + random() * 4,
       healerTimer: 0,
       reaperTimer: 0,
       iceMageTimer: 0,
@@ -3300,6 +3331,10 @@ function generateMonsters() {
         break;
     }
     if(gameData.rogue?.task?.id==='trial')monster.speed*=1.12;
+    const sky=frontier.weather();
+    if(sky===1)monster.speed*=.87;
+    if(sky===2)monster.health=monster.maxHealth=Math.round(monster.maxHealth*.90);
+    if(sky===3)monster.speed*=1.12;
     monstersByType[monsterType].push(monster);
   }
 
@@ -3310,7 +3345,7 @@ function generateMonsters() {
       monsterQueues.push({
         type: type,
         queue: [...monstersByType[type]],
-        interval: 300 + Math.random() * 200 // 每个类型的生成间隔随机
+        interval: 300 + random() * 200 // 每个类型的生成间隔随机
       });
     }
   });
@@ -3391,7 +3426,9 @@ function generateBoss() {
     isInitialMonster: true // 标记为初始生成的怪物
   };
 
+  frontier.boss(boss);
   gameData.monsters.push(boss);
+  fieldOps.alert('boss','首领入场');
   gameData.currentBoss = boss;
 
   // 设置BOSS波的波次追踪
@@ -3427,12 +3464,12 @@ function updateBossHealthBar() {
       bossHealthBar.append(row);
     }
     const hp=Math.ceil(boss.health),max=Math.ceil(boss.maxHealth);
-    const key=[boss.spawnWave,hp,max,i,bosses.length].join('/');
+    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,boss.phaseHint].join('/');
     if(row.dataset.value===key)return;
     row.dataset.value=key;
     row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
     const repeated=bosses.some(other=>other!==boss && other.spawnWave===boss.spawnWave);
-    row.children[1].textContent='BOSS · '+(boss.spawnWave??g.currentWave)+'波'+(repeated?' #'+(i+1):'');
+    row.children[1].textContent=(boss.phaseHint||boss.form||'BOSS')+' · '+(boss.spawnWave??g.currentWave)+'波'+(repeated?' #'+(i+1):'');
     row.lastChild.textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
   });
 }
@@ -3515,7 +3552,7 @@ function handleCanvasClick(event) {
 function strikeGroup(batch,monster,damage,color,meteor=false){
   if(monster.health<=0)return;
   const hit=damage*vulnerability(monster);
-  reduceHealth(monster,hit);
+  fieldOps.hit(monster,reduceHealth(monster,hit),hit);
   const {x,y}=monster.position;
   const cell=Math.floor(x)+32*Math.floor(y);
   if(batch.cells.size<32 && !batch.cells.has(cell)){
@@ -3526,7 +3563,7 @@ function strikeGroup(batch,monster,damage,color,meteor=false){
   if(monster.health>0)return;
   if(gameData.endlessMode.active)gameData.endlessMode.totalKills++;
   batch.dead.push(monster);
-  if(monster.type===gameData.waveSettings.bossMonster)batch.boss=true;
+  if(monster.type===gameData.waveSettings.bossMonster){batch.boss=true;frontier.relic(monster)}
   showMonsterDefeat(monster);
   handleKillStreak(monster,true);
 }
@@ -4018,6 +4055,7 @@ function placeTower(x, y) {
 
   // 添加炮塔
   gameData.towers.push(tower);
+  fieldOps.placed(tower,voucher);
   soundManager.playSound('towerPlaceSound');
   updateSupportAuras();
   updateSkillSelection();
@@ -4050,7 +4088,7 @@ function isPathValid(x, y) {
 }
 
 function supportsAim(tower) {
-  return !['repair','magnetic','howitzer'].includes(tower.type);
+  return !supportTowers.has(tower.type)&&!['magnetic','howitzer'].includes(tower.type);
 }
 
 function syncAimPanel(tower) {
@@ -4101,6 +4139,7 @@ function showTowerInfo(tower) {
   }
   gameData.selectedTowerForInfo = tower;
   syncAimPanel(tower);
+  frontier.panel(tower);
 
   // 设置炮塔信息
   towerInfoName.textContent = tower.name;
@@ -4111,14 +4150,14 @@ function showTowerInfo(tower) {
   towerInfoDamage.textContent = tower.type === 'repair' ? '治疗 +' + repairAmount(tower.level) : Number(shotDamage(tower).toFixed(2));
   const passive=supportTowers.has(tower.type)&&tower.type!=='repair';
   towerInfoDamage.parentElement.querySelector('strong').textContent=supportTowers.has(tower.type)?'效果':'伤害';
-  if(passive)towerInfoDamage.textContent=supportLabel(tower.type,tower.level,tower.skillActive);
+  if(passive)towerInfoDamage.textContent=supportLabel(tower.type,tower.level,tower.skillActive,tower);
   towerInfoFireRate.parentElement.hidden=passive;
-  towerInfoFireRate.textContent=Number((tower.fireRate/(tower.supportHasteMultiplier||1)).toFixed(3));
+  towerInfoFireRate.textContent=Number((tower.fireRate/((tower.supportHasteMultiplier||1)*frontier.rate(tower))).toFixed(3));
   if (tower.type === 'repair') {
     const rank = repairTeam().indexOf(tower);
     const role = rank<0 ? '冻结中' : rank>2 ? '建筑维修' : '核心治疗效率 ' + [100,50,25][rank] + '%';
     const limit = tower.skillActive ? 45 : 30;
-    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点 · 每次维修 ' + (40*repairAmount(tower.level)*(tower.repairMultiplier||1)) + ' 耐久。' + tower.special;
+    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点 · 每次维修 ' + (40*repairAmount(tower.level)*(tower.repairMultiplier||1)*frontier.repair(tower)) + ' 耐久。' + tower.special;
   } else if(tower.type==='hunter') {
     towerInfoSpecial.textContent='追猎 '+(tower.skillActive?5:tower.focusStacks||0)+'/5 · '+tower.special;
   } else if (tower.type === 'poison') {
@@ -4211,6 +4250,7 @@ function showTowerInfo(tower) {
 
 // 关闭炮塔信息界面
 function closeTowerInfo() {
+  fieldOps.refreshUndo();
   towerInfoScreen.classList.add('hidden');
   gameData.selectedTowerForInfo = null;
 
@@ -4333,7 +4373,10 @@ function sellTower() {
   // 移除炮塔
   const index = gameData.towers.indexOf(tower);
   if (index !== -1) {
+    fieldOps.retire(tower);
     gameData.towers.splice(index, 1);
+    fieldOps.refreshUndo();
+    updateSupportAuras();
     updateSkillSelection();
     if(gameData.isPaused)showBattleIntel();
   }

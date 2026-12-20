@@ -286,6 +286,8 @@ function openSlots(mode,difficulty) {
     }
     if(mode==='load') {
       if(s && !s.broken) action('load','继续',()=>{dialog.close();resumeSession(n)});
+      if(s && !s.broken)action('export','导出',()=>fieldExport(n));
+      action('import','导入',()=>fieldImport(n,dialog,note));
       if(s)action('delete','删除',()=>{
         if(!confirm('确定删除 '+n+' 号位的存档？删除后无法恢复。'))return;
         try {localStorage.removeItem(slotKey(n));slots.delete(n);refreshSlots();openSlots(mode)}
@@ -308,6 +310,7 @@ function openSlots(mode,difficulty) {
 }
 
 function saveSession(manual=false,slot=activeSlot) {
+  if(frontier.practice)return false;
   const g = gameData;
   if (g.gameState !== 'game' || g.isGameOver || g.isVictory || g.coreHealth <= 0) return;
   saveAchievements();
@@ -335,6 +338,7 @@ function autoSaveSession() {
 }
 
 function clearSession() {
+  if(frontier.practice){pauseStarted=0;return}
   try { localStorage.removeItem(slotKey(activeSlot)); slots.delete(activeSlot); } catch {}
   refreshSlots();
   pauseStarted = 0;
@@ -377,6 +381,10 @@ function resumeSession(slot=activeSlot) {
         tower.damage=damage*(tower.multiShot?1.5:1);
       }
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
+    }
+    if(!state.gameStats.field){
+      for(const t of state.towers)t.placedAt=state.skillClock||0;
+      state.gameStats.towerDamage={};
     }
     state.rogue??=null;state.gifts??=[];state.vouchers??=[];
     state.challengeMode=challengeRules[state.challengeMode]?state.challengeMode:'standard';
@@ -433,6 +441,7 @@ function resumeSession(slot=activeSlot) {
     changeGameState('game');
     resizeCanvas();
     generatePath();
+    for(const t of gameData.towers)gameData.blockedCells.add(t.position.x+','+t.position.y);
     updateSpatialGrid();
     generateTowerSelection();
     generateSkillSelection();
@@ -469,7 +478,11 @@ function updatePauseVisibility() {
   document.getElementById('pause-tools').hidden = !gameData.isPaused || selectingTarget();
 }
 function syncPauseTools() {
+  for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
+  document.querySelector('#pause-tools strong').textContent=frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   updatePauseVisibility();
+  frontier.weatherNote();
+  fieldOps.refreshUndo();
   if(!gameData.isPaused)document.getElementById('battle-intel').open=false;
   if (gameData.isPaused) pauseStarted = Date.now();
   else if (pauseStarted) {

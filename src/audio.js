@@ -136,6 +136,10 @@ const soundManager={
         if(i%4===0)this.tone(root,step*3.8,'sine',.115,offset,true);
         if(lead[i])this.tone(hz(lead[i]),step*(combat?1.45:2.75),combat?'triangle':'sine',.065,offset,true);
         if(combat && (i%4===0 || scene==='boss' && i%8===3))this.tone(130,.13,'sine',.14,offset,true,-88);
+        if(combat&&!gameData.isPaused&&(gameData.monsters.length>=32||gameData.coreHealth<=35)){
+          if(i%4===2)this.tone(root*2,step*.76,'triangle',.045,offset,true);
+          if(i%8===7)this.tone(190,.09,'sine',.09,offset,true,-125);
+        }
         if(!combat && i%8===2)this.tone(root*1.5,step*4,'triangle',.036,offset,true);
         this.nextBeat+=step;
       }

@@ -6,6 +6,7 @@ function renderGame() {
 
   const originalCellSize = gameData.cellSize;
   if (isMobileVersion) gameData.cellSize = gameData.effectiveCellSize || originalCellSize;
+  frontier.ambient(ctx);
   renderGrid();
 
   renderPath();
@@ -368,8 +369,8 @@ function drawDefeatBurst(effect, p, local=false) {
   const fade = 1 - p;
   const size = local?effect.size*1.12:effect.maxSize;
   const radius = size * (1 - fade * fade * fade);
-  const detail = gameData.displaySettings.particleQuality !== 'low' && gameData.gameSpeed < 8;
-  const pieces = detail ? (effect.elite ? 12 : 8) : 4;
+  const quality=frontier.detail();
+  const pieces=quality===0?4:quality===1?6:quality===3?(effect.elite?16:12):(effect.elite?12:8);
   ctx.save();
   if(!local)ctx.translate(effect.x, effect.y);
   ctx.rotate((effect.x + effect.y) * 0.47 + p * 0.46);
@@ -418,6 +419,7 @@ function renderTowers() {
     const active = progress >= 0 && progress < 1;
     const recoil = active && heavyGuns.has(tower.type) ? .09*size*Math.sin(Math.PI*Math.sqrt(progress)) : 0;
     unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level);
+    if(tower.branch)frontier.badge(ctx,tower,x,y,size,angle);
     if(['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen){
       const aura={flame:'#ff9b52',beacon:'#f5c451',amplifier:'#bf7cff',bastion:'#5aa9d6'}[tower.type];
       ctx.save();ctx.beginPath();ctx.arc(x,y,attackRange(tower)*size,0,Math.PI*2);
@@ -433,7 +435,7 @@ function renderTowers() {
       ctx.strokeStyle = tower.skillActive && !tower.isFrozen && !tower.isPoisoned && !(tower.guardTime>0) ? '#cfad6988' : color;
       ctx.stroke();
     }
-    if (active) drawDischarge(tower.type,shot,progress,x,y);
+    if (active&&!gameData.displaySettings.reduceFlash) drawDischarge(tower.type,shot,progress,x,y);
     if (tower.health < tower.maxHealth) {
       ctx.fillStyle = '#0b1220';
       ctx.fillRect(x-size*.35,y-size*.46,size*.7,3);
@@ -494,8 +496,8 @@ function updateTowerReadout() {
   const hit=t.type==='repair'?'维修 '+repairAmount(t.level)*(t.repairMultiplier||1):'伤害 '+(+shotDamage(t).toFixed(1));
   const lines=[t.name+'  Lv.'+t.level+'  ·  '+layerLabel(t.type),
     '耐久 '+Math.ceil(t.health)+' / '+t.maxHealth,
-    (supportLabel(t.type,t.level,t.skillActive)||hit)+'    射程 '+attackRange(t)+' 格',
-    supportTowers.has(t.type)&&t.type!=='repair'?'持续生效':'攻速 '+(haste*(t.supportHasteMultiplier||1)/t.fireRate).toFixed(2)+' 次/秒',
+    (supportLabel(t.type,t.level,t.skillActive,t)||hit)+'    射程 '+attackRange(t)+' 格',
+    supportTowers.has(t.type)&&t.type!=='repair'?'持续生效':'攻速 '+(haste*frontier.rate(t)*(t.supportHasteMultiplier||1)/t.fireRate).toFixed(2)+' 次/秒',
     '状态  '+(buffs.join(' · ')||'正常')];
   readout.textContent=lines.join('\n');
   readout.hidden=false;
@@ -650,8 +652,10 @@ function renderMonsters() {
     const bar = s*.83, top = y-s*.52-2;
     ctx.fillStyle = '#081224';
     ctx.fillRect(x-bar/2-1,top-1,bar+2,4);
-    ctx.fillStyle = hp>.5 ? '#4ce0aa' : hp>.25 ? '#ffc658' : '#ff5d6a';
-    ctx.fillRect(x-bar/2,top,bar*hp,2.2);
+    const contrast=gameData.displaySettings.contrastHp;
+    ctx.fillStyle = contrast?(hp>.5?'#74dfff':'#ffce4f'):hp>.5 ? '#4ce0aa' : hp>.25 ? '#ffc658' : '#ff5d6a';
+    ctx.fillRect(x-bar/2,top,bar*hp,contrast?3:2.2);
+    if(contrast&&!crowded){ctx.fillStyle='#081224';for(let n=1;n<=3;n++)ctx.fillRect(x+bar*(n/4-.5),top,1,3)}
     if (m.shieldHealth>0) {
       ctx.fillStyle='#5bbcff';
       ctx.fillRect(x-bar/2,top-2,bar*Math.min(1,m.shieldHealth/shieldCapacity(m.maxHealth,m.spawnWave)),1.6);
@@ -878,7 +882,7 @@ function renderProjectiles() {
     const dest=p.target?.position || p.target;
     const dx=p.direction?.x ?? (dest ? dest.x-p.position.x : 1);
     const dy=p.direction?.y ?? (dest ? dest.y-p.position.y : 0);
-    const scale=Math.max(25,cellSize)*(ammoSizes[kind] || .58)/80;
+    const scale=Math.max(25,cellSize)*(ammoSizes[kind] || .58)/80*(kind==='rocket'&&p.tower?.branch==='swarm'?.76:1);
     const origin=p.tower?.position;
     const flown=origin?Math.hypot(p.position.x-origin.x,p.position.y-origin.y):1.5;
     const phase=flown*12+gameData.skillClock*.026;
@@ -893,6 +897,10 @@ function renderProjectiles() {
     }
     if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
     ctx.drawImage(sprite.body,-48,-40,96,80);
+    if(p.tower?.branch&&gameSpeed<8){
+      ctx.fillStyle=p.tower.branch==='ember'?'#ff7744':p.tower.branch==='siege'?'#ffcf88':'#8eefe0';
+      ctx.fillRect(-11,-7,4,14);if(p.tower.mastery)ctx.fillRect(-18,-6,4,12);
+    }
     ctx.restore();
   }
 }
@@ -909,7 +917,7 @@ function renderExplosions() {
     else ctx.translate(o.x+(explosion.gridX+.5)*s,o.y+(explosion.gridY+.5)*s);
     ctx.strokeStyle='#ffb352';
     ctx.lineWidth=1.8;
-    ctx.globalAlpha=.8*(1-t);
+    ctx.globalAlpha=(gameData.displaySettings.reduceFlash?.32:.8)*(1-t);
     ctx.beginPath();
     ctx.arc(0,0,radius*(.3+.7*t),0,Math.PI*2);
     ctx.stroke();
@@ -1091,9 +1099,10 @@ function renderEffects() {
   const skinColors = currentSkin.colors;
 
   // 高倍速优先画最新的命中反馈，所有效果仍由战斗循环正常更新。
-  let hitBudget = gameData.gameSpeed >= 8 ? 64 : 192;
+  let hitBudget = [40,92,192,240][frontier.detail()];
   for (let i = gameData.effects.length - 1; i >= 0; i--) {
     const effect = gameData.effects[i];
+    if(gameData.displaySettings.reduceFlash && (effect.type==='death_flash'||effect.type==='crit_shockwave'||effect.type==='hit'||effect.type.endsWith('_hit')))continue;
     if ((effect.type === 'hit' || effect.type.endsWith('_hit') ||
          effect.type === 'crit_shockwave' || effect.type === 'death_flash' ||
          effect.type === 'death_explosion' || effect.type === 'monster_death' || effect.type === 'burn') && --hitBudget < 0) continue;
@@ -1999,6 +2008,7 @@ function renderSelectedCell() {
     if (towerData && (bestVoucher(towerData.id) || gameData.money >= towerData.price)) {
       ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)';
 
+      frontier.previewLinks(ctx,towerData,gameData.selectedCell);
       ctx.save();
       ctx.globalAlpha = .7;
       const size = gameData.cellSize;

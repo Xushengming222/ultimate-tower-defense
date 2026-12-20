@@ -27,9 +27,13 @@ function gameLoop(timestamp) {
   // 根据游戏状态更新
   switch (gameData.gameState) {
     case 'game':
+      const measuring=fieldOps.monitor.on;
+      const a=measuring?performance.now():0;
       updateGame();
       autoSaveSession();
+      const b=measuring?performance.now():0;
       renderGame();
+      if(measuring)fieldOps.frame(a,b,performance.now());
       break;
   }
 
@@ -79,6 +83,7 @@ function updateGame() {
   try { advanceFrame(); }
   finally {
     batchingFrame=false;
+    fieldOps.flush();
     trimCombatVisuals();
     if(infoDirty){infoDirty=false;updateGameInfo()}
     if(skillsDirty){skillsDirty=false;updateSkillSelection()}
@@ -301,12 +306,12 @@ function shotDamage(tower) {
   const boost = event === 'damageBoost' ? 1.25 : event === 'towerBonus' ? 1.1 : 1;
   const factor=tower.type==='hunter'?1+.2*(tower.skillActive?5:tower.focusStacks||0):
     tower.type==='pierce' && tower.pierceCount?2:1;
-  return tower.damage * factor * force * boost * (gameData.rogue?.task?.id==='trial'?1.18:1) * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
+  return tower.damage * frontier.power(tower) * factor * force * boost * (gameData.rogue?.task?.id==='trial'?1.18:1) * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
     (tower.isPoisoned ? 0.5 : 1) * (tower.supportDamageMultiplier || 1);
 }
 
 function attackRange(tower) {
-  return tower.range + .5*contractRank("scope")+contractRank("focus") + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
+  return tower.range + frontier.range(tower) + .5*contractRank("scope")+contractRank("focus") + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
 }
 
 // 每次修复到半血后可再次触发濒危保护。按实际游玩秒数计时，暂停时冻结。
@@ -315,13 +320,17 @@ function hitTower(tower, amount) {
   if(!Number.isFinite(amount) || amount<=0 || tower.health<=0)return;
   if(tower.supportDamageReduction>0)autoAuraFor(tower,'bastion');
   // 无尽第 51 至 300 波逐步增加攻城压力。契约和穹顶分别结算。
+  if(tower.branch==='armor')amount*=.7;
+  if(tower.mastery==='relay')amount*=.88;
   const siege=gameData.endlessMode.active?1+Math.min(.25,Math.max(0,gameData.currentWave-50)/1000):1;
   const contract=1-.12*contractRank("armor")+.2*contractRank("focus");
   amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0))) * currentChallengeRule().towerDamage;
+  if(tower.guardSource && tower.supportDamageReduction>0)fieldOps.record(tower.guardSource).prevented+=Math.min(tower.health,amount/(1-tower.supportDamageReduction))-Math.min(tower.health,amount);
   tower.health = Math.max(0, tower.health - amount);
   if (!tower.guardUsed && tower.health <= tower.maxHealth * 0.25) {
     tower.health = Math.max(1,tower.health);
     tower.guardUsed = true;
+    fieldOps.alert('danger',tower.name+' 濒危');
     tower.guardTime = 3;
     showFloatingText(tower.position.x,tower.position.y,'紧急护盾','#60eaff',2);
     return;
@@ -332,6 +341,7 @@ function hitTower(tower, amount) {
   gameData.blockedCells.delete(tower.position.x + ',' + tower.position.y);
   if (gameData.selectedTowerForInfo === tower) closeTowerInfo();
   progress().lost++;
+  fieldOps.retire(tower);
   gameData.towers.splice(i,1);
 }
 
@@ -353,6 +363,7 @@ function repairCore(tower,rank) {
     100 - gameData.coreHealth
   );
   if (amount<=0) return;
+  fieldOps.record(tower).healing+=amount;
   gameData.repairUsed += amount;
   history.push({time:gameData.repairTime,amount});
   gameData.coreHealth += amount;
@@ -386,7 +397,7 @@ function updateRepairs(elapsed) {
       charge += ticks;
     } else tower.chargeTime = 0;
 
-    tower.fireTimer += elapsed * (tower.supportHasteMultiplier || 1);
+    tower.fireTimer += elapsed * frontier.rate(tower) * (tower.supportHasteMultiplier || 1);
     if (tower.fireTimer < tower.fireRate) continue;
     tower.fireTimer = gameData.endlessMode.active ? Math.min(elapsed,tower.fireTimer-tower.fireRate) : 0;
     const boost = tower.skillActive && tower.repairMultiplier;
@@ -395,7 +406,8 @@ function updateRepairs(elapsed) {
       continue;
     }
     if (!target) continue;
-    const amount = Math.min(target.maxHealth-target.health,40 * repairAmount(tower.level) * (boost || 1));
+    const amount = Math.min(target.maxHealth-target.health,40 * repairAmount(tower.level) * (boost || 1) * frontier.repair(tower));
+    fieldOps.record(tower).healing+=amount;
     target.health += amount;
     autoCastSkills(tower);
     if (target.health >= target.maxHealth/2) target.guardUsed = false;
@@ -442,7 +454,7 @@ function updateTowers() {
 
     // 处理加农炮的冷却时间
     if (tower.type === 'howitzer' && tower.cooldown !== undefined) {
-      tower.cooldown -= gameData.effectiveDeltaTime*(tower.supportHasteMultiplier||1);
+      tower.cooldown -= gameData.effectiveDeltaTime*frontier.rate(tower)*(tower.supportHasteMultiplier||1);
       if (tower.cooldown < 0) {
         tower.cooldown = 0;
       }
@@ -456,7 +468,7 @@ function updateTowers() {
 
     // 处理磁力炮的持续磁力效果
     if (tower.type === 'magnetic') {
-      tower.fireTimer += elapsed * (tower.supportHasteMultiplier || 1);
+      tower.fireTimer += elapsed * frontier.rate(tower) * (tower.supportHasteMultiplier || 1);
 
       if (tower.fireTimer >= tower.fireRate) {
         // 磁力炮持续对范围内的怪物施加磁力效果
@@ -470,7 +482,7 @@ function updateTowers() {
 
     if (tower.type === 'howitzer') return;
     // 保留射击余量。无目标时只保留一发，避免空等后集中补射。
-    const dt=elapsed*(tower.supportHasteMultiplier||1);
+    const dt=elapsed*frontier.rate(tower)*(tower.supportHasteMultiplier||1);
     tower.fireTimer=Math.min(tower.fireTimer||0,tower.fireRate)+dt;
     while(tower.fireRate>=.001 && tower.fireTimer+1e-9>=tower.fireRate){
       const target=findTarget(tower);
@@ -487,9 +499,15 @@ function updateTowers() {
 function handleFlameTowerProtection() {
   const flames=gameData.towers.filter(t=>t.type==='flame' && !t.isFrozen && t.health>0);
   for(const tower of gameData.towers){
-    const inRange=flames.some(flame=>flame.skillActive || (flame!==tower && Math.hypot(tower.position.x-flame.position.x,tower.position.y-flame.position.y)<=attackRange(flame)));
+    const heater=flames.find(flame=>flame.skillActive || (flame!==tower && Math.hypot(tower.position.x-flame.position.x,tower.position.y-flame.position.y)<=attackRange(flame)));
+    const inRange=!!heater;
     tower.isProtectedByFlame=inRange;
     if(inRange && tower.isFrozen){
+      fieldOps.record(heater).assists++;
+      if(heater.branch==='thaw'){
+        const amount=Math.min(tower.maxHealth-tower.health,.05*tower.maxHealth);
+        tower.health+=amount;fieldOps.record(heater).healing+=amount;
+      }
       tower.isFrozen=false;tower.frozenTimer=0;
       soundManager.playSound('unfreezeSound');
       createHitEffect(tower.position.x,tower.position.y,'flame');
@@ -515,13 +533,17 @@ function auraBonus(type,level=1,active=false){
 function updateSupportAuras(){
   const supports=gameData.towers.filter(t=>['beacon','amplifier','bastion'].includes(t.type)&&t.health>0&&!t.isFrozen);
   for(const tower of gameData.towers){
+    tower.rateSource=tower.guardSource=tower.ampSource=null;
     tower.supportHasteMultiplier=1;tower.supportDamageMultiplier=1;tower.supportDamageReduction=0;
   }
   for(const support of supports){
-    const bonus=auraBonus(support.type,support.level,support.skillActive);
+    const bonus=Math.min(support.type==="bastion"?.5:1,auraBonus(support.type,support.level,support.skillActive)*frontier.power(support));
     for(const tower of gameData.towers){
       if(tower===support || tower.health<=0)continue;
       if(Math.hypot(tower.position.x-support.position.x,tower.position.y-support.position.y)>attackRange(support))continue;
+      if(support.type==='beacon'&&1+bonus>tower.supportHasteMultiplier)tower.rateSource=support;
+      if(support.type==='amplifier'&&1+bonus>tower.supportDamageMultiplier)tower.ampSource=support;
+      if(support.type==='bastion'&&bonus>tower.supportDamageReduction)tower.guardSource=support;
       if(support.type==='beacon')tower.supportHasteMultiplier=Math.max(tower.supportHasteMultiplier,1+bonus);
       if(support.type==='amplifier')tower.supportDamageMultiplier=Math.max(tower.supportDamageMultiplier,1+bonus);
       if(support.type==='bastion')tower.supportDamageReduction=Math.max(tower.supportDamageReduction,bonus);
@@ -626,12 +648,14 @@ function resolveBlast(p) {
   const nuke=p.type==='howitzer', radius=nuke?1.65:.65;
   const hits=nearbyHits(p.type,p.position,radius,nuke?10:3,p.lock);
   createExplosion(p.position.x,p.position.y,radius);
-  const stats=gameData.gameStats.towerDamage;
   hits.forEach((m,i)=>{
     const armored=['heavy','mech',gameData.waveSettings.bossMonster].includes(m.type);
     const damage=nuke ? p.damage : p.damage*(i ? .25 : 1)*(armored ? .55 : 1);
-    damageMonster(m,damage,nuke,p.type);
-    stats[p.type]=(stats[p.type]||0)+damage;
+    damageMonster(m,damage,nuke,p.type,p.tower);
+    if(i===0&&p.tower?.branch==='ember'&&m.health>0&&!m.isInvulnerable){
+      if(!m.isBurning)m.burnTimer=0;
+      m.isBurning=true;m.burnSource=p.tower;m.burnDuration=3;m.burnDamage=p.damage*.1;
+    }
   });
   if (nuke) showFloatingText(p.position.x,p.position.y,'核弹打击!','#F59E0B',2);
 }
@@ -739,7 +763,13 @@ function shootTarget(tower, target) {
 
     case 'rocket':
       // 创建火箭 projectile
-      createRocketProjectile(tower, target);
+      if(tower.branch==='swarm'){
+        const other=nearbyHits('rocket',tower.position,attackRange(tower),4,target).filter(m=>m!==target&&canAimAt(tower,m));
+        for(let lane=-1;lane<=1;lane++){
+          createRocketProjectile(tower,lane===0?target:other[lane===-1?0:1]||target,lane);
+          gameData.projectiles.at(-1).damage*=.39;
+        }
+      }else createRocketProjectile(tower, target);
       break;
 
     case 'electro':
@@ -844,11 +874,9 @@ function createLaserEffect(tower, target) {
 
   // 激光只锁定单体，阻断医疗兵和再生体的回复。
   const before=target.health;
-  damageMonster(target,shotDamage(tower),false,'laser');
+  damageMonster(target,shotDamage(tower),false,'laser',tower);
   if(target.health<before){
     target.healBlockedUntil=gameData.skillClock+1500;
-    const stats=gameData.gameStats.towerDamage;
-    stats.laser=(stats.laser||0)+before-target.health;
   }
 }
 
@@ -861,13 +889,8 @@ function createPrismLaserEffect(tower, firstTarget) {
   const damageReduction = .4;
 
   // 对第一个目标造成伤害
-  damageMonster(firstTarget, damage, false, tower.type);
+  damageMonster(firstTarget, damage, false, tower.type,tower);
 
-  // 更新炮塔伤害统计
-  if (!gameData.gameStats.towerDamage[tower.type]) {
-    gameData.gameStats.towerDamage[tower.type] = 0;
-  }
-  gameData.gameStats.towerDamage[tower.type] += damage;
 
   // 反射激光
   for (let i = 0; i < maxReflections; i++) {
@@ -881,9 +904,8 @@ function createPrismLaserEffect(tower, firstTarget) {
     if (damage < 1) break;
 
     // 对目标造成伤害
-    damageMonster(nextTarget, damage);
+    damageMonster(nextTarget,damage,false,'prism',tower);
 
-    gameData.gameStats.towerDamage.prism+=damage;
     // 创建激光视觉效果
     const startX = gameData.gridOffset.x + currentTarget.position.x * gameData.cellSize + gameData.cellSize / 2;
     const startY = gameData.gridOffset.y + currentTarget.position.y * gameData.cellSize + gameData.cellSize / 2;
@@ -1027,7 +1049,7 @@ function createMagneticEffect(tower) {
   for (const m of nearbyHits('magnetic',tower.position,range,4)) {
     if (m.health<=0) continue;
     const hp=m.health, shield=m.shieldHealth, speed=m.speed, before=m.position;
-    if (damage>0) damageMonster(m,damage,false,tower.type);
+    if (damage>0) damageMonster(m,damage,false,tower.type,tower);
     if (m.health>0 && m.type!=='mech') {
       pullAlongRoute(m,tower.position,tower.skillActive ? 1.6 : .8);
       m.originalSpeed ??= m.speed;
@@ -1189,9 +1211,7 @@ function updateProjectiles() {
           if (projectile.hitTargets.size >= projectile.penetration) break;
           projectile.hitTargets.add(monster);
           const dealt=projectile.damage*.5**(projectile.hitTargets.size-1);
-          damageMonster(monster,dealt,false,projectile.towerType);
-          const stats = gameData.gameStats.towerDamage;
-          stats.pierce = (stats.pierce || 0) + dealt;
+          damageMonster(monster,dealt,false,projectile.towerType,projectile.tower);
         }
         projectile.position.x += x * step;
         projectile.position.y += y * step;
@@ -1207,13 +1227,15 @@ function poisonDose(tower) {
   return Math.round(12 * tower.damage / (tower.baseStats?.damage || 38));
 }
 
-function applyPoison(monster, dose) {
+function applyPoison(monster, dose, source) {
   if (monster.health <= 0 || monster.isInvulnerable) return;
   const layers = monster.poisonLayers ||= [];
   // 混合等级时保留最强的十层，低级塔只刷新持续时间。
-  layers.push(dose);
-  layers.sort((a,b) => b-a);
-  if (layers.length > 10) layers.pop();
+  const owners=monster.poisonOwners??=Array(layers.length).fill(null);
+  let at=0;
+  while(at<layers.length&&layers[at]>=dose)at++;
+  layers.splice(at,0,dose);owners.splice(at,0,source||null);
+  if(layers.length>10){layers.pop();owners.pop()}
   monster.poisonDamage = layers.reduce((sum,d) => sum+d,0);
   monster.poisonDuration = 5;
   monster.vulnerableTime = 2;
@@ -1286,15 +1308,8 @@ function handleProjectileHit(projectile, targetMonster = null) {
         // 造成伤害
         const finishing=projectile.towerType==='titan' && monsterToDamage.health<=monsterToDamage.maxHealth*.3;
         const impact=projectile.damage*(finishing?1.5:1);
-        damageMonster(monsterToDamage,impact,false,projectile.towerType);
+        damageMonster(monsterToDamage,impact,false,projectile.towerType,projectile.tower);
 
-        // 更新炮塔伤害统计
-        if (projectile.towerType) {
-          if (!gameData.gameStats.towerDamage[projectile.towerType]) {
-            gameData.gameStats.towerDamage[projectile.towerType] = 0;
-          }
-          gameData.gameStats.towerDamage[projectile.towerType] += impact;
-        }
 
         // 特殊效果
         if (projectile.towerType === 'ice') {
@@ -1354,11 +1369,12 @@ function handleProjectileHit(projectile, targetMonster = null) {
 
               if (distance <= burnRange) {
                 // 造成灼烧伤害
-                damageMonster(monster, burnDamage, false, projectile.towerType);
+                damageMonster(monster, burnDamage, false, projectile.towerType,projectile.tower);
 
                 // 添加灼烧状态 - 支持叠加
                 if (!monster.isBurning) {
                   monster.isBurning = true;
+                  monster.burnSource=projectile.tower;
                   monster.burnDamage = burnDamage;
                   monster.burnDuration = burnDuration;
                   monster.burnTimer = 0;
@@ -1377,6 +1393,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
             // 普通灼烧效果：对单个怪物造成灼烧 - 支持叠加
             if (!monsterToDamage.isBurning) {
               monsterToDamage.isBurning = true;
+              monsterToDamage.burnSource=projectile.tower;
               monsterToDamage.burnDamage = 10 * dotScale;
               monsterToDamage.burnDuration = 3;
               monsterToDamage.burnTimer = 0;
@@ -1391,10 +1408,9 @@ function handleProjectileHit(projectile, targetMonster = null) {
         } else if (projectile.towerType === 'sniper') {
           // 25%概率造成双倍伤害
           if (Math.random() < (projectile.tower?.critRate ?? 0.25)) {
-            damageMonster(monsterToDamage, projectile.damage, false, projectile.towerType);
+            damageMonster(monsterToDamage, projectile.damage, false, projectile.towerType,projectile.tower);
             showFloatingText(monsterToDamage.position.x, monsterToDamage.position.y, '暴击!', '#FFD700');
             createCritEffect(monsterToDamage.position.x, monsterToDamage.position.y);
-            gameData.gameStats.towerDamage.sniper += projectile.damage;
           }
         } else if (projectile.towerType==='storm') {
           stormPush(monsterToDamage);
@@ -1402,10 +1418,10 @@ function handleProjectileHit(projectile, targetMonster = null) {
           const tower = projectile.tower;
           const spread = tower.skillActive && tower.poisonMultiplier;
           const dose = poisonDose(tower) * (spread || 1);
-          applyPoison(monsterToDamage, dose);
+          applyPoison(monsterToDamage,dose,tower);
           if (spread) for (const other of nearbyHits('poison',projectile.position,.75,3,monsterToDamage)) {
             if (other !== monsterToDamage && Math.hypot(other.position.x-projectile.position.x,
-              other.position.y-projectile.position.y) <= 1.5) applyPoison(other, dose);
+              other.position.y-projectile.position.y) <= 1.5) applyPoison(other,dose,tower);
           }
         } else if (projectile.towerType === 'shockwave') {
           // 震荡炮：眩晕1.5秒，范围受技能影响
@@ -1442,9 +1458,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
       }
       const heavy = ['heavy','mech',gameData.waveSettings.bossMonster].includes(target.type);
       const damage = projectile.damage * (heavy ? 2 : 1);
-      damageMonster(target,damage,false,'electro');
-      const stats = gameData.gameStats.towerDamage;
-      stats.electro = (stats.electro || 0) + damage;
+      damageMonster(target,damage,false,'electro',projectile.tower);
       break;
     }
 
@@ -1452,17 +1466,13 @@ function handleProjectileHit(projectile, targetMonster = null) {
       const primary = projectile.lock;
       if (!primary || primary.type !== 'drone') break;
       const {x,y} = primary.position;
-      let total = 0;
       for (const m of nearbyHits('anti-air',primary.position,.85,3,primary)) {
         if (m.type !== 'drone' || m.health <= 0) continue;
         if ((m.position.x-x)**2 + (m.position.y-y)**2 > 1.5**2) continue;
         const damage = projectile.damage * (m === primary ? 1 : .35);
-        damageMonster(m,damage,false,'anti-air');
-        total += damage;
+        damageMonster(m,damage,false,'anti-air',projectile.tower);
       }
       createExplosion(x,y,0.65);
-      const stats = gameData.gameStats.towerDamage;
-      stats['anti-air'] = (stats['anti-air'] || 0) + total;
       break;
     }
 
@@ -1524,6 +1534,7 @@ function advanceMonsters() {
 
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
+    if(monster.form&&monster.health>0)frontier.advanceBoss(monster);
     const slowedFor=Math.min(monster.stormSlow||0,gameData.effectiveDeltaTime);
     if (slowedFor) monster.stormSlow-=slowedFor;
     if(monster.type==='mender' && monster.health>0) {
@@ -1618,6 +1629,7 @@ function advanceMonsters() {
       else gameData.monsters.splice(i, 1);
 
       // 添加金钱
+      if(monster.type==='boss')frontier.relic(monster);
       const money = awardKill(monster);
       updateGameInfo();
 
@@ -1642,11 +1654,22 @@ function advanceMonsters() {
       monster.poisonDuration -= dt;
       while (monster.poisonTimer >= 1 - 1e-9) {
         monster.poisonTimer -= 1;
-        damageMonster(monster, monster.poisonDamage);
+        const before=monster.health;
+        damageMonster(monster,monster.poisonDamage,false,'poison');
+        const dealt=before-monster.health;
+        if(dealt>0&&monster.poisonOwners){
+          monster.poisonOwners.forEach((owner,i)=>{
+            if(!owner)return;
+            const r=fieldOps.record(owner);
+            r.damage+=dealt*monster.poisonLayers[i]/monster.poisonDamage;
+            if(i===0&&monster.health<=0)r.kills++;
+          });
+        }
       }
       if (monster.poisonDuration <= 1e-9) {
         monster.isPoisoned = false;
         monster.poisonLayers = [];
+        delete monster.poisonOwners;
         monster.poisonDamage = 0;
       }
     }
@@ -1670,8 +1693,8 @@ function advanceMonsters() {
       monster.burnTimer += gameData.effectiveDeltaTime;
       if (monster.burnTimer >= 1) {
         // 每秒造成灼烧伤害
-        damageMonster(monster, monster.burnDamage);
-        monster.burnTimer = 0;
+        damageMonster(monster,monster.burnDamage,false,monster.burnSource?.type||null,monster.burnSource);
+        monster.burnTimer -= 1;
         monster.burnDuration -= 1;
 
         if (monster.burnDuration <= 0) {
@@ -2015,7 +2038,7 @@ function advanceMonsters() {
 
         gameData.monsters.push(newMonster);
 
-        monster.summonTimer = 8; // 增加召唤间隔到8秒
+        monster.summonTimer = monster.form==='虫母'?(monster.health<=monster.maxHealth*.5?3:5):8;
       }
 
       // 发射火箭弹 - 减少发射频率和数量
@@ -2119,11 +2142,12 @@ function advanceMonsters() {
 }
 
 // 伤害怪物
-function damageMonster(monster, damage, isTrueDamage = false, towerType = null) {
+function damageMonster(monster, damage, isTrueDamage = false, towerType = null, source = null) {
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
   damage *= vulnerability(monster);
+  if(source?.branch||source?.mastery||monster.form||gameData.rogue?.relics)damage*=frontier.impact(source,monster);
   if(monster.type==='mender' && damage>0)monster.quiet=0;
   if(!isTrueDamage){
     if(monster.eliteAffix==='armored')damage*=.78;
@@ -2139,7 +2163,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
 
   // 真实伤害：无视护甲和技能
   if (isTrueDamage) {
-    reduceHealth(monster,damage);
+    fieldOps.hit(monster,reduceHealth(monster,damage),damage,towerType,source);
     playHitSound();
     if (showHit && towerType) {
       createHitEffect(monster.position.x, monster.position.y, towerType);
@@ -2182,7 +2206,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
     if (!monster.shieldHealth) monster.shieldRegenTimer = 5;
     soundManager.playSound('shieldHitSound');
   }
-  reduceHealth(monster,incoming);
+  fieldOps.hit(monster,reduceHealth(monster,incoming),incoming,towerType,source);
 
   // 播放敌人被击中音效
   playHitSound();
@@ -2226,6 +2250,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
 // 伤害核心
 function resolveBreach(index, endPoint) {
   const monster=gameData.monsters[index];
+  fieldOps.breach(monster);
   if(monster.type==='breaker')gameData.coreShield=Math.max(0,gameData.coreShield-25);
   progress().damaged[monster.spawnWave??gameData.currentWave]=true;
   damageCore(monster.type==='boss' ? BOSS_CORE_DAMAGE : monster.coreDamage, endPoint);

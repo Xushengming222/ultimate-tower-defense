@@ -593,7 +593,7 @@ function showBattleIntel(){
   const lanes=cores.map(()=>({ground:Infinity,air:Infinity,groundEta:Infinity,airEta:Infinity,count:0,points:new Map()}));
   let alive=0,waiting=0,air=0,bosses=0;
   const rowFor=type=>{
-    if(!counts.has(type))counts.set(type,{type,alive:0,waiting:0});
+    if(!counts.has(type))counts.set(type,{type,alive:0,waiting:0,near:0});
     return counts.get(type);
   };
   for(const m of g.monsters){
@@ -609,6 +609,8 @@ function showBattleIntel(){
     const key=m.isFlying?'air':'ground';
     lane[key]=Math.min(lane[key],remainingDistance(m));
     lane[m.isFlying?'airEta':'groundEta']=Math.min(lane[m.isFlying?'airEta':'groundEta'],arrivalSeconds(m));
+    if(m.isFlying ? alertRanges.airEnabled&&alertRanges.air&&remainingDistance(m)<=alertRanges.air : alertRanges.ground&&remainingDistance(m)<=alertRanges.ground)
+      rowFor(m.type).near++;
     if(cores.length>1||mapConfigs[g.selectedMap].rotation){
       const x=Math.round(m.position.x*2),y=Math.round(m.position.y*2);
       const kind=m.type===g.waveSettings.bossMonster?2:m.isFlying?1:0;
@@ -628,6 +630,7 @@ function showBattleIntel(){
   filter.className='intel-filter';
   filter.setAttribute('aria-label','筛选敌人类型');
   filter.add(new Option('全部敌人','all'));
+  filter.add(new Option('预警范围内 · '+[...counts.values()].reduce((sum,row)=>sum+row.near,0),'urgent'));
   [...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting).forEach(row=>{
     const type=g.monsterTypes.find(m=>m.id===row.type);
     filter.add(new Option((type?.name||row.type)+' · '+(row.alive+row.waiting),row.type));
@@ -697,7 +700,8 @@ function showBattleIntel(){
     line('intel-head','点按看对策','在场','待入场');
     const sorted=[...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting);
     for(const row of sorted){
-      if(intelFilter!=='all'&&row.type!==intelFilter)continue;
+      if(intelFilter==='urgent'&&row.near===0)continue;
+      if(intelFilter!=='all'&&intelFilter!=='urgent'&&row.type!==intelFilter)continue;
       const type=g.monsterTypes.find(m=>m.id===row.type);
       const item=line('intel-enemy',type?.name||row.type,row.alive||'—',row.waiting||'—');
       const forms=row.type==='boss'?[...new Set(g.monsters.filter(m=>m.type==='boss'&&m.health>0).map(m=>m.form))]:null;

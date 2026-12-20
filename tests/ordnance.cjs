@@ -98,6 +98,10 @@ const assert=require('node:assert/strict');
    assert.equal(await page.locator('#battle-intel .intel-enemy').count(),1);
    assert.match(await page.innerText('#battle-intel .intel-enemy'),/无人机/);
    await page.selectOption('#battle-intel .intel-filter','all');
+   assert.ok(await page.locator('#battle-intel .intel-filter option[value=urgent]').count());
+   await page.evaluate(()=>{alertRanges.airEnabled=true;alertRanges.air=999;showBattleIntel()});
+   await page.selectOption('#battle-intel .intel-filter','urgent');
+   assert.equal(await page.locator('#battle-intel .intel-enemy').count(),1);
    if(phone){
     await page.evaluate(()=>document.getElementById('battle-intel').open=false);
     await press('#mobile-intel-btn');

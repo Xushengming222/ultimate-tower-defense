@@ -708,6 +708,7 @@ function showBattleReport(won) {
     };
   } else action.onclick=()=>startGame(g.difficulty);
   if(trials.active())trials.report(screen,won);
+  if(race.active())race.report(screen,won);
   screen.classList.remove('hidden');
 }
 
@@ -1677,7 +1678,7 @@ function startGame(difficulty) {
   startWave();
   if(frontier.practice){
     if(!gameData.isPaused)pauseBtn.click();
-    sessionNotice(frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
+    sessionNotice(race.active()?"竞速防线 · 解除暂停开始计时，可提前开波":frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
   }
   saveSession();
 }
@@ -2738,6 +2739,7 @@ function advanceEndlessSpawns(dt) {
 }
 let waveNoticeTimer;
 function resetWaveQueues() {
+  alertMarker=null;
   for (const timer of spawnTimers.keys()) clearTimeout(timer);
   spawnTimers.clear();
   endlessQueues.clear();
@@ -2760,6 +2762,7 @@ function startWaveEarly() {
 }
 
 function startWave() {
+  if(race.final())return;
   if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
   if(frontier.practice?.gauntlet&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
@@ -2809,7 +2812,7 @@ function startWave() {
   frontier.spawn(generateMonsters);
   updateWaveStatus();
   if(trials.active()&&gameData.isPaused)trials.pause();
-  if(frontier.practice?.gauntlet&&gameData.isPaused)document.getElementById('relic-list').open=false;
+  if((frontier.practice?.gauntlet||race.active())&&gameData.isPaused)document.getElementById('relic-list').open=false;
 }
 
 // 赠塔优先补齐缺少的塔型，同等条件下固定按图鉴顺序。每放一座就重新评估空位。
@@ -3087,7 +3090,7 @@ function generateMonsters(random=Math.random) {
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  const scripted=frontier.escort()||trials.current();
+  const scripted=frontier.escort()||trials.current()||race.current();
   if(sim?.gauntlet)generateBoss();
   if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
@@ -3342,7 +3345,7 @@ function generateMonsters(random=Math.random) {
   if (monsterQueues.length) {
     const batch = {groups:monsterQueues, tick:0, time:0};
     if (spawnBatch(batch)) {
-      if (gameData.endlessMode.active||sim?.gauntlet) endlessQueues.add(batch);
+      if (gameData.endlessMode.active||sim?.gauntlet||sim?.race) endlessQueues.add(batch);
       else scheduleBatch(batch);
     }
   }
@@ -3444,6 +3447,11 @@ function updateBossHealthBar() {
   bossHealthBar.style.setProperty('--columns',columns);
   bossHealthBar.classList.toggle('crowded',bosses.length>columns*2);
   while(bossHealthBar.children.length>bosses.length)bossHealthBar.lastElementChild.remove();
+  const waves=new Set(),repeats=new Set();
+  for(const boss of bosses){
+    if(waves.has(boss.spawnWave))repeats.add(boss.spawnWave);
+    waves.add(boss.spawnWave);
+  }
   bosses.forEach((boss,i)=>{
     let row=bossHealthBar.children[i];
     if(!row) {
@@ -3453,11 +3461,11 @@ function updateBossHealthBar() {
       bossHealthBar.append(row);
     }
     const hp=Math.ceil(boss.health),max=Math.ceil(boss.maxHealth);
-    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,boss.phaseHint].join('/');
+    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,boss.phaseHint,repeats.has(boss.spawnWave)].join('/');
     if(row.dataset.value===key)return;
     row.dataset.value=key;
     row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
-    const repeated=bosses.some(other=>other!==boss && other.spawnWave===boss.spawnWave);
+    const repeated=repeats.has(boss.spawnWave);
     const title=boss.form&&boss.phaseHint&&boss.form!==boss.phaseHint&&!boss.phaseHint.startsWith(boss.form)
       ?boss.form+' '+boss.phaseHint:boss.phaseHint||boss.form||'BOSS';
     row.children[1].textContent=title+' · '+(trials.active()?trials.label(boss.spawnWave):(boss.spawnWave??g.currentWave)+'波')+(repeated?' #'+(i+1):'');
@@ -4084,12 +4092,23 @@ function supportsAim(tower) {
   return !supportTowers.has(tower.type)&&!['magnetic','howitzer'].includes(tower.type);
 }
 
+// 防空炮只能攻击无人机，双用途炮塔才需要在空中与地面之间取舍。
+function supportsMode(tower,mode) {
+  if(!supportsAim(tower))return false;
+  if(mode==='boss')return tower.type!=='anti-air';
+  if(mode==='air')return tower.type!=='anti-air'&&airTowers.has(tower.type);
+  return true;
+}
+
 function syncAimPanel(tower) {
   const panel = document.getElementById('aim-panel');
   panel.hidden = !supportsAim(tower);
   if (panel.hidden) return;
   const mode = tower.targetMode || 'nearest';
+  document.getElementById('aim-hint').hidden=mode!=='boss'&&mode!=='air';
   for (const button of panel.querySelectorAll('[data-aim]')) {
+    const hidden=!supportsMode(tower,button.dataset.aim);
+    if(button.hidden!==hidden)button.hidden=hidden;
     const pressed = String(mode === button.dataset.aim);
     if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed',pressed);
   }
@@ -4101,6 +4120,7 @@ function setAim(event) {
   if (!button || !tower || !supportsAim(tower)) return;
   const status=document.getElementById('aim-status');
   if (button.dataset.aim) {
+    if(!supportsMode(tower,button.dataset.aim))return;
     tower.targetMode=button.dataset.aim;
     syncAimPanel(tower);
     status.textContent='已设置此塔';
@@ -4108,7 +4128,7 @@ function setAim(event) {
   }
   let count=0;
   for (const other of gameData.towers) {
-    if (!supportsAim(other) || (button.dataset.apply==='same' && other.type!==tower.type)) continue;
+    if (!supportsMode(other,tower.targetMode) || (button.dataset.apply==='same' && other.type!==tower.type)) continue;
     other.targetMode=tower.targetMode || 'nearest';
     count++;
   }
@@ -4393,7 +4413,7 @@ function updateGameInfo() {
   // 无尽模式显示 ∞
   const waveDisplayText = gameData.waveSettings.endlessMode
     ? `${gameData.currentWave} (∞)`
-    : gameData.currentWave+'/'+(frontier.practice?.gauntlet?frontier.practice.waves:CAMPAIGN_WAVES);
+    : gameData.currentWave+'/'+(frontier.practice?.waves??CAMPAIGN_WAVES);
   hudText(waveDisplay,trials.active()?trials.number()+'/'+trials.active().waves.length:waveDisplayText);
 
   hudText(moneyDisplay,String(gameData.money));

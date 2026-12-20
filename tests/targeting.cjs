@@ -36,6 +36,36 @@ const assert = require('node:assert/strict');
         await press('[data-aim="'+mode+'"]');
         assert.equal(await target(),hp);
       }
+      assert.ok(await page.isHidden('[data-aim="air"]'));
+      await page.evaluate(()=>{
+        const g=gameData,[tower,,sniper]=g.towers;
+        const enemy=(type,x,hp=800)=>({type,position:{x,y:3},health:hp});
+        g.monsters.push(enemy('boss',4),enemy('boss',3),enemy('boss',0,0),enemy('boss',15),
+          {...enemy('boss',1),isGhostInvisible:true});
+        if(supportsMode(g.towers[5],'boss')||supportsMode(tower,'air'))throw Error('invalid mode');
+      });
+      await press('[data-aim="boss"]');
+      await press('[data-apply="all"]');
+      assert.deepEqual(await page.evaluate(()=>gameData.towers.map(t=>t.targetMode||'nearest')),
+        ['boss','boss','boss','nearest','nearest','nearest']);
+      await page.evaluate(()=>{
+        const g=gameData,t=g.towers[0];
+        if(findTarget(t).position.x!==3||findTarget(t).type!=='boss')throw Error('boss priority');
+        g.monsters.length=7;
+        if(findTarget(t).health!==50)throw Error('boss fallback');
+        showTowerInfo(g.towers[2]);
+      });
+      await press('[data-aim="air"]');await press('[data-apply="all"]');
+      assert.deepEqual(await page.evaluate(()=>gameData.towers.map(t=>t.targetMode||'nearest')),
+        ['boss','boss','air','nearest','nearest','nearest']);
+      await page.evaluate(()=>{
+        const g=gameData,t=g.towers[2],m=g.monsters[2];
+        if(findTarget(t)!==m)throw Error('air priority');
+        m.health=0;if(findTarget(t)!==g.monsters[3])throw Error('air fallback');
+        m.health=200;showTowerInfo(t);
+      });
+      await press('[data-aim="nearest"]');await press('[data-apply="all"]');
+      await page.evaluate(()=>showTowerInfo(gameData.towers[0]));
       await press('[data-aim="highest"]');
       await press('[data-apply="same"]');
       const modes=()=>page.evaluate(()=>gameData.towers.map(t=>t.targetMode||'nearest'));
@@ -54,6 +84,14 @@ const assert = require('node:assert/strict');
         showTowerInfo(sniper);
         check(document.querySelector('[data-aim="lowest"]').getAttribute('aria-pressed')==='true','bulk state');
         closeTowerInfo();
+        const g=gameData;
+        g.hoverTower=sniper;g.hoverStartTime=Date.now()-2100;
+        sniper.targetMode='air';renderGame();
+        check(readoutTarget===g.monsters[2]&&readout.textContent.includes('对空优先'),'aim readout');
+        g.monsters[2].health=0;nextReadout=0;renderGame();
+        check(readoutTarget===g.monsters[3]&&readout.textContent.includes('转最近'),'fallback readout');
+        clearCanvasHover();check(readout.hidden&&!readoutTarget,'leave preview');
+        g.monsters[2].health=200;
         shootTarget(tower,gameData.monsters[0]);
         shootTarget(tower,gameData.monsters[1]);
         const shot=firing.get(tower);

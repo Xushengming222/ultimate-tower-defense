@@ -207,13 +207,38 @@ const fieldOps=(()=>{
     const r=canvas.getBoundingClientRect();
     return {x:Math.max(0,Math.min(17,Math.floor((e.clientX-r.left)*18/r.width))),y:Math.max(0,Math.min(11,Math.floor((e.clientY-r.top)*12/r.height)))};
   }
+  // 每轮每塔至多补十级，按实际报价的差额分配，保留一次升十级的折扣。
+  function balancePlan(towers,limit){
+    const layers=Array.from({length:MAX_TOWER_LEVEL},()=>[]);
+    const picks=[];
+    let cost=0,levels=0;
+    for(const t of towers){
+      if(t.level<MAX_TOWER_LEVEL)layers[t.level].push({t,n:0,paid:0,next:towerUpgradeCost(t)});
+    }
+    for(const layer of layers){
+      layer.sort((a,b)=>a.next-b.next);
+      for(const row of layer){
+        if(cost+row.next>limit)break;
+        if(!row.n)picks.push(row);
+        const t=row.t;
+        cost+=row.next;row.paid+=row.next;row.n++;levels++;
+        if(row.n<10&&t.level+row.n<MAX_TOWER_LEVEL){
+          row.next=towerUpgradeCost(t,row.n+1)-row.paid;
+          layers[t.level+row.n].push(row);
+        }
+      }
+    }
+    return {picks,cost,levels};
+  }
   function group(){
     const g=gameData;
     body.innerHTML=`<div class="op-pair"><div><canvas class="op-board"></canvas><p>点塔增减选择，拖动框选。金色外框代表已选。操作期间战斗暂停。</p></div>
       <div class="op-controls"><div class="op-line"><strong id="op-count"></strong><button id="op-all">全选</button><button id="op-clear">清空</button></div>
       <select id="op-type" aria-label="选择同类"><option value="">按建筑类型选择…</option></select>
       <div class="op-line"><label for="op-budget">花费上限</label><input type="number" id="op-budget" min="0" step="1" value="${Math.floor(g.money)}"></div>
-      <button id="op-one"></button><button id="op-ten"></button>
+      <div class="op-upgrade"><button id="op-one"></button><button id="op-ten"></button></div>
+      <button id="op-balance" aria-describedby="op-policy"></button>
+      <small id="op-policy">优先补低等级，同级先升花费少的。每座最多升 10 级，保留十级折扣。</small>
       <select id="op-aim" aria-label="批量索敌"><option value="">统一索敌…</option></select>
       <button id="op-sell" class="op-danger"></button><p id="op-result" role="status"></p></div></div>`;
     const canvas=body.querySelector('canvas');
@@ -231,26 +256,51 @@ const fieldOps=(()=>{
       const towers=[...selected].filter(t=>t.level<MAX_TOWER_LEVEL);
       return {towers,cost:towers.reduce((s,t)=>s+towerUpgradeCost(t,n),0)};
     }
+    const budget=$('op-budget'),balance=$('op-balance');
+    function applyPlan(picks,cost){
+      const limit=budget.valueAsNumber;
+      if(!g.isPaused||g.gameState!=='game'||!picks.length)return;
+      if(!Number.isSafeInteger(limit)||limit<0||cost>limit||cost>g.money)return refresh('超出预算或余额，未扣款。可减少选中数量。');
+      if(picks.some(({t,n,paid})=>!g.towers.includes(t)||towerUpgradeCost(t,n)!==paid))return refresh('建筑已变化，请重新确认。');
+      for(const {t,n,paid} of picks){
+        t.invested=(t.invested??t.price)+paid;
+        upgradeBy(t,n);recordUpgrade(t);
+      }
+      g.money-=cost;g.gameStats.moneySpent+=cost;
+      budget.value=limit-cost;
+      soundManager.playSound('towerUpgradeSound');sync('已升级 '+picks.length+' 座，花费 '+num(cost)+' 金');
+    }
+    function previewBalance(){
+      const limit=budget.valueAsNumber;
+      const valid=Number.isSafeInteger(limit)&&limit>=0;
+      const {picks,cost,levels}=balancePlan(selected,valid?Math.min(limit,g.money):0);
+      balance.disabled=!picks.length;
+      balance.textContent=!valid?'请输入非负整数预算':!selected.size?'按预算补级 · 请先选塔':
+        !picks.length?([...selected].some(t=>t.level<MAX_TOWER_LEVEL)?'按预算补级 · 金币或预算不足':'已全部满级'):
+        '按预算补级 · '+picks.length+' 座共升 '+levels+' 级 / '+num(cost)+' 金';
+      balance.onclick=()=>applyPlan(picks,cost);
+    }
+    budget.oninput=previewBalance;
     const refund=()=>[...selected].reduce((s,t)=>s+towerRefund(t),0);
     function refresh(msg=''){
       paint();$('op-count').textContent='已选 '+selected.size+' / '+g.towers.length;
       $('op-result').textContent=msg;
+      const aim=$('op-aim'),units=[...selected];
+      aim.disabled=!units.some(supportsAim);
+      for(const option of aim.options){
+        if(!option.value)continue;
+        const count=units.filter(t=>supportsMode(t,option.value)).length;
+        option.disabled=!count;
+        option.textContent=option.dataset.label+' · '+count+' 座';
+      }
       for(const [id,n] of [['op-one',1],['op-ten',10]]){
         const {cost,towers}=plan(n);
-        $(id).textContent='升级 '+n+' 级 · '+towers.length+' 座 / '+num(cost)+' 金';
+        $(id).innerHTML='升级 '+n+' 级<small>'+towers.length+' 座 / '+num(cost)+' 金</small>';
         $(id).disabled=!towers.length;
-        $(id).onclick=()=>{
-          const limit=$('op-budget').valueAsNumber;
-          if(!Number.isInteger(limit)||limit<0||cost>limit||cost>g.money)return refresh('超出预算或余额，未扣款。可减少选中数量。');
-          for(const t of towers){
-            t.invested=(t.invested??t.price)+towerUpgradeCost(t,n);
-            upgradeBy(t,n);recordUpgrade(t);
-          }
-          g.money-=cost;g.gameStats.moneySpent+=cost;
-          $('op-budget').value=limit-cost;
-          soundManager.playSound('towerUpgradeSound');sync('已升级 '+towers.length+' 座，花费 '+num(cost)+' 金');
-        };
+        const picks=towers.map(t=>({t,n,paid:towerUpgradeCost(t,n)}));
+        $(id).onclick=()=>applyPlan(picks,cost);
       }
+      previewBalance();
       $('op-sell').textContent='出售 · 返还 '+num(refund())+' 金';$('op-sell').disabled=!selected.size;
     }
     function sync(msg){
@@ -276,9 +326,13 @@ const fieldOps=(()=>{
     $('op-clear').onclick=()=>{selected.clear();refresh()};
     for(const type of new Set(g.towers.map(t=>t.type)))$('op-type').add(new Option(label({type}),type));
     $('op-type').onchange=e=>{selected=new Set(g.towers.filter(t=>t.type===e.target.value));e.target.value='';refresh()};
-    for(const btn of document.querySelectorAll('[data-aim]'))$('op-aim').add(new Option(btn.textContent,btn.dataset.aim));
+    for(const btn of document.querySelectorAll('[data-aim]')){
+      const option=new Option(btn.textContent,btn.dataset.aim);
+      option.dataset.label=btn.textContent;
+      $('op-aim').add(option);
+    }
     $('op-aim').onchange=e=>{
-      const towers=[...selected].filter(t=>supportsAim(t)&&!supportTowers.has(t.type));
+      const towers=[...selected].filter(t=>supportsMode(t,e.target.value));
       if(e.target.value)for(const t of towers)t.targetMode=e.target.value;
       e.target.value='';sync('已设置 '+towers.length+' 座可索敌建筑');
     };
@@ -295,7 +349,7 @@ const fieldOps=(()=>{
     const prefs=log().prefs??={};
     body.innerHTML='<h3>关键事件自动暂停</h3><p>选择需要停下来处理的事件。继续战斗后，同一次事件不会反复触发。</p>';
     for(const [id,title] of Object.entries({boss:'首领入场',danger:'建筑触发紧急护盾',manual:'清场后等待手动开波',meter:'显示实时性能监控'})){
-      if(id==='manual'&&(trials.active()||frontier.practice?.gauntlet))continue;
+      if(id==='manual'&&(trials.active()||race.active()||frontier.practice?.gauntlet))continue;
       const line=document.createElement('label');
       line.className='op-check';line.textContent=title;
       const input=document.createElement('input');

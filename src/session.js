@@ -34,20 +34,38 @@ function normalSpeed() {
 }
 
 let forcedSpeedUntil=0;
-function coreThreat() {
-  if (!alertRanges.ground && !alertRanges.airEnabled) return;
-  return gameData.monsters.find(m=>{
-    const range=m.isFlying ? (alertRanges.airEnabled ? alertRanges.air : 0) : alertRanges.ground;
-    return range && m.health>0 && remainingDistance(m)<=range;
-  });
+let alertMarker=null;
+function coreThreat(urgent=false) {
+  const air=alertRanges.airEnabled?alertRanges.air:0,ground=alertRanges.ground;
+  if(!ground&&!air)return;
+  let first,soonest=Infinity;
+  for(const m of gameData.monsters){
+    const range=m.isFlying?air:ground;
+    if(!range||m.health<=0)continue;
+    const distance=remainingDistance(m);
+    if(!(distance<=range))continue;
+    if(!urgent)return m;
+    // 只在降速时选择预计最先抵达的敌人。拖动倍速条只需判断有无威胁。
+    const eta=distance/Math.max(.1,m.speed||0);
+    if(eta<soonest){first=m;soonest=eta}
+  }
+  return first;
+}
+function threatLabel(m){
+  const end=monsterRoute(m).at(-1),cores=mapCores();
+  const index=cores.findIndex(c=>c.x===end.x&&c.y===end.y);
+  const target=cores.length>1&&index>=0?(index+1)+' 号核心':'核心';
+  const name=m.type==='boss'?'首领':m.isFlying?'无人机':gameData.monsterTypes.find(t=>t.id===m.type)?.name||'地面怪';
+  return name+'距'+target+' '+Number(remainingDistance(m).toFixed(1))+' 格';
 }
 function checkCoreAlert() {
   if (gameData.gameSpeed<=1 || performance.now()<forcedSpeedUntil) return;
-  const m=coreThreat();
+  const m=coreThreat(true);
   if (!m) return;
   normalSpeed();
   soundManager.playSound('alertSound');
-  sessionNotice((m.isFlying ? '无人机' : '地面怪')+'接近核心 · 已降至 1 倍速');
+  alertMarker={monster:m,end:monsterRoute(m).at(-1),until:performance.now()+2400};
+  sessionNotice(threatLabel(m)+' · 已降至 1 倍');
 }
 
 function bindSpeedSlider(slider) {
@@ -72,8 +90,9 @@ function bindSpeedSlider(slider) {
     const requested=pending;
     pending=0;
     normalSpeed();
-    if (!coreThreat()) return setSpeed(requested);
-    const confirmed=window.confirm('核心预警中，是否强制加速至 '+requested+' 倍？\n确认后 3 秒内可自由调速，危险未解除将恢复 1 倍。');
+    const threat=coreThreat(true);
+    if(!threat)return setSpeed(requested);
+    const confirmed=window.confirm(threatLabel(threat)+'。是否强制加速至 '+requested+' 倍？\n确认后 3 秒内可自由调速，危险未解除将恢复 1 倍。');
     gameData.lastTime=0;
     if (confirmed) {
       forcedSpeedUntil=performance.now()+3000;
@@ -566,9 +585,9 @@ function syncPauseTools() {
   foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
   const gauntlet=frontier.practice?.gauntlet;
-  document.querySelector('#pause-tools strong').textContent=gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  document.querySelector('#pause-tools strong').textContent=race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   const relics=document.getElementById('relic-list');
-  relics.querySelector('summary').textContent=gauntlet?'首领与护卫':'首领与遗物';
+  relics.querySelector('summary').textContent=race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;
   trials.pause();
   updatePauseVisibility();
@@ -824,17 +843,18 @@ function drawIntelMap(canvas,lanes,rows,focus){
   });
 }
 
-function openBattleIntel(){
+function openBattleIntel(showRace=false){
   if(gameData.gameState!=='game' || selectingTarget() || document.querySelector('dialog[open]'))return;
   if(isMobileVersion && gameData.selectedTower)document.getElementById('mobile-cancel').click();
   if(!gameData.isPaused)pauseBtn.click();
   if(isMobileVersion)toggleMobilePanel();
   else document.getElementById('player-skills').classList.add('hidden');
-  const intel=document.getElementById('battle-intel');
+  const timing=showRace===true&&race.active();
+  const intel=document.getElementById(timing?'relic-list':'battle-intel');
   foldPause(false);
   intel.open=true;
-  showBattleIntel();
-  intel.parentElement.scrollTop=0;
+  if(timing)intel.scrollIntoView({block:'nearest'});
+  else {showBattleIntel();intel.parentElement.scrollTop=0}
 }
 
 function pauseInBackground(){
@@ -862,7 +882,7 @@ function initSession() {
   document.getElementById('battle-intel').ontoggle=showBattleIntel;
   document.getElementById('pause-fold').onclick=()=>foldPause(!document.getElementById('pause-tools').classList.contains('folded'));
   waveStatus.parentElement.title='暂停并查看战场情报（I）';
-  waveStatus.parentElement.onclick=openBattleIntel;
+  waveStatus.parentElement.onclick=()=>openBattleIntel(true);
   pauseBtn.title='暂停 / 继续（空格）';
   speedBtn.title='点击恢复 1 倍速，数字键 1、2、4、8 快速调速';
   document.body.insertAdjacentHTML('beforeend','<dialog id="slot-dialog" aria-labelledby="slot-title"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="slot-title"></h2><p></p><div class="slot-list"></div></dialog>');

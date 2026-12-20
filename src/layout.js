@@ -578,7 +578,10 @@ ${gameControls}
             <button data-aim="highest">血量最高</button>
             <button data-aim="lowest">血量最低</button>
             <button data-aim="core" title="按各自路线到目标核心的剩余距离排序">离核心最近</button>
+            <button data-aim="boss" title="优先攻击射程内最近的首领">首领优先</button>
+            <button data-aim="air" title="优先攻击射程内最近的空中目标">对空优先</button>
           </div>
+          <p id="aim-hint" hidden>射程内没有这类敌人时，优先攻击最近目标。</p>
           <div class="aim-actions">
             <button data-apply="same">应用到同类</button>
             <button data-apply="all">应用到全部</button>

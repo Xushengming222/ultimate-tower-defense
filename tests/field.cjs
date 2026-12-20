@@ -34,7 +34,7 @@ const assert=require('node:assert/strict');
         }
         g.money=150000;g.skillClock=1000;
         for(const [i,type] of ['rocket','energy','laser','beacon','repair','rapid'].entries()){
-          g.selectedTower=type;placeTower(i+2,2);
+          g.selectedTower=type;placeTower(i===4?8:i+2,2);
         }
         clearBuildChoice();
         const t=g.towers[0];
@@ -67,6 +67,9 @@ const assert=require('node:assert/strict');
       await page.fill('#op-budget','0');await press('#op-one');
       assert.equal(await page.evaluate(()=>gameData.money),150000-await page.evaluate(()=>gameData.towers.reduce((sum,t)=>sum+t.price,0)));
       await page.fill('#op-budget','100000');await press('#op-one');
+      await page.selectOption('#op-aim','boss');
+      await page.selectOption('#op-aim','air');
+      assert.deepEqual(await page.evaluate(()=>gameData.towers.map(t=>t.targetMode||'-')),['air','boss','boss','-','-','boss']);
       await page.selectOption('#op-aim','core');
       await page.evaluate(()=>{
         const g=gameData;

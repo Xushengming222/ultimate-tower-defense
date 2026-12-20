@@ -46,6 +46,17 @@ const assert = require('node:assert/strict');
         document.querySelector('#pause-alert [data-air-toggle]').click();
         checkCoreAlert();
         check(g.gameSpeed===1,'air enabled');
+        const cores=mapCores(),goal=cores[1],ground=cores[0];
+        const slow={...m,isFlying:false,speed:1,route:[{x:ground.x+2,y:ground.y},ground],pathIndex:0,progress:0};
+        const drone={...m,isFlying:true,type:'drone',speed:5,route:[{x:goal.x+3,y:goal.y},goal],position:{x:goal.x+3,y:goal.y}};
+        g.monsters=[slow,drone];g.gameSpeed=8;checkCoreAlert();
+        check(g.gameSpeed===1&&alertMarker.monster===drone&&alertMarker.end===goal,'urgent route');
+        check(document.getElementById('session-notice').textContent.includes('无人机距2 号核心 3 格'),'target label');
+        renderCoreHealth();check(!!alertMarker,'marker visible');
+        g.monsters=[slow];renderCoreHealth();check(!alertMarker,'removed alert');
+        g.gameSpeed=8;checkCoreAlert();check(alertMarker.monster===slow,'ground marker');
+        alertMarker.until=0;renderCoreHealth();check(!alertMarker,'marker timeout');
+        g.monsters=[m];
         const make=type=>{
           const base=g.towerTypes.find(t=>t.id===type);
           return {...base,baseStats:base,type,level:1,health:2000,maxHealth:2000,position:{x:0,y:0}};

@@ -1,7 +1,7 @@
 // 蓝图只描述位置和索敌偏好。部署必须经由正常建造流程，由当前版本结算费用。
 const blueprints=(()=>{
   const key=sessionKey+'.blueprints.v1';
-  const modes=new Set(['nearest','farthest','highest','lowest','core']);
+  const modes=new Set(['nearest','farthest','highest','lowest','core','boss','air']);
   const $=id=>document.getElementById(id);
   let slot=0;
   function read(){
@@ -109,7 +109,7 @@ const blueprints=(()=>{
           g.selectedTower=t.type;placeTower(t.x,t.y,true);
           if(g.towers.length!==n+1)break;
           const tower=g.towers[n];
-          if(supportsAim(tower)&&modes.has(t.aim))tower.targetMode=t.aim;
+          if(supportsMode(tower,t.aim)&&modes.has(t.aim))tower.targetMode=t.aim;
           placed.push({t:tower,voucher});
         }
         fieldOps.remember(placed);

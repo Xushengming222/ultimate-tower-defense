@@ -93,6 +93,7 @@ function updateGame() {
 }
 
 function advanceFrame() {
+  if(race.active())return race.frame();
   if (!gameData.endlessMode.active) return updateStep();
   if (!gameData.isPaused) checkCoreAlert();
   // 每步最多推进 50ms 游戏时间，单帧限制追赶次数，避免高倍速漏发快炮。
@@ -105,7 +106,7 @@ function advanceFrame() {
   gameData.deltaTime = frame;
 }
 
-function updateStep(alertChecked=false) {
+function updateStep(alertChecked=false,fixedStep=0) {
   if (gameData.isGameOver || gameData.isVictory) return;
 
   if (gameData.isPaused) return;
@@ -114,9 +115,9 @@ function updateStep(alertChecked=false) {
     Date.now()-gameData.waveStartTime>=gameData.waveDelay)return;
 
   if(!alertChecked)checkCoreAlert();
-  advanceActions(gameData.deltaTime * 1000);
+  advanceActions((fixedStep||gameData.deltaTime) * 1000);
   if(!batchingFrame)remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
-  gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
+  gameData.effectiveDeltaTime = fixedStep || gameData.deltaTime * gameData.gameSpeed;
 
   gameData.skillClock += 1000 * gameData.effectiveDeltaTime;
   recoverPoints(gameData.effectiveDeltaTime);
@@ -217,13 +218,14 @@ function updateStep(alertChecked=false) {
 
     // 检查是否是最后一波
     const gauntletFinal=frontier.practice?.gauntlet && gameData.currentWave>=frontier.practice.waves;
-    if (trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
+    if (race.final()||trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
     }
 
-    if(trials.active()||frontier.practice?.gauntlet){
+    if(race.active())startWave();
+    else if(trials.active()||frontier.practice?.gauntlet){
       updateWaveStatus();
       sessionNotice('本波已守住 · 布防完成后手动开波');
     }
@@ -270,6 +272,7 @@ function updateStep(alertChecked=false) {
 // 更新波次状态显示
 let lastWaveLabel='';
 function updateWaveStatus() {
+  if(race.active()){lastWaveLabel='';race.status();return}
   if(trials.active()){lastWaveLabel='';trials.status();return}
   if(frontier.practice?.gauntlet){
     lastWaveLabel='';
@@ -456,7 +459,7 @@ function updateTowers() {
 
   gameData.towers.forEach(tower => {
     if (tower.interceptCooldown > 0) tower.interceptCooldown -= gameData.effectiveDeltaTime;
-    if (tower.guardTime > 0) tower.guardTime -= gameData.deltaTime;
+    if (tower.guardTime > 0) tower.guardTime -= race.active()?gameData.effectiveDeltaTime:gameData.deltaTime;
     // 冻结到期后恢复攻击
     if (tower.isFrozen && tower.frozenTimer > 0) {
       tower.frozenTimer -= gameData.effectiveDeltaTime;
@@ -740,7 +743,8 @@ function findTarget(tower, range = attackRange(tower)) {
     const distance=dx*dx+dy*dy;
     if (distance>limit || (nearest && distance>=bestDistance) || !canAimAt(tower,m)) continue;
     const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
-      mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) : distance;
+      mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) :
+      mode==='boss' ? (m.type==='boss'?0:1) : mode==='air' ? (m.isFlying||m.type==='drone'?0:1) : distance;
     if (score < bestScore || (score === bestScore && distance < bestDistance)) {
       best=m;
       bestScore=score;
@@ -1470,7 +1474,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
           }
         } else if (projectile.towerType === 'sniper') {
           // 25%概率造成双倍伤害
-          if (Math.random() < (projectile.tower?.critRate ?? 0.25)) {
+          if ((race.active()?race.random():Math.random()) < (projectile.tower?.critRate ?? 0.25)) {
             damageMonster(monsterToDamage, projectile.damage, false, projectile.towerType,projectile.tower);
             showFloatingText(monsterToDamage.position.x, monsterToDamage.position.y, '暴击!', '#FFD700');
             createCritEffect(monsterToDamage.position.x, monsterToDamage.position.y);
@@ -1610,12 +1614,16 @@ function relocateWounded(m){
   if(woundedThisStep?.cells&&m.health>0&&m.health<m.maxHealth)woundedThisStep.add(m);
 }
 // 死亡按原有逆序即时结算。大波次只在本步结束时整理一次数组，
-// 保留幸存者和新召唤物的相对顺序，也不提前删除本步刚被毒死的敌人。
+// 保留幸存者和新召唤物的相对顺序。同一逻辑步只刷新一次首领血条。
 const settledDeaths=[];
+let bossDefeated=false;
+const detonationCells=new Set();
 function updateMonsters() {
+  detonationCells.clear();
   try { advanceMonsters(); } finally {
     woundedThisStep=null;
     if(settledDeaths.length)compactDefeated(settledDeaths);
+    if(bossDefeated){bossDefeated=false;updateBossHealthBar()}
   }
 }
 function compactDefeated(dead){
@@ -1629,8 +1637,66 @@ function compactDefeated(dead){
   list.length=write;
   dead.length=0;
 }
+function advanceDamageOverTime(monster) {
+  // 控制状态不能延长毒伤和易伤。
+  if (monster.isPoisoned) {
+    const dt = Math.min(gameData.effectiveDeltaTime, monster.poisonDuration);
+    monster.poisonTimer += dt;
+    monster.poisonDuration -= dt;
+    while (monster.poisonTimer >= 1 - 1e-9) {
+      monster.poisonTimer -= 1;
+      const before=monster.health;
+      damageMonster(monster,monster.poisonDamage,false,'poison');
+      const dealt=before-monster.health;
+      if(dealt>0&&monster.poisonOwners){
+        monster.poisonOwners.forEach((owner,i)=>{
+          if(!owner)return;
+          const r=fieldOps.record(owner);
+          r.damage+=dealt*monster.poisonLayers[i]/monster.poisonDamage;
+          if(i===0&&monster.health<=0)r.kills++;
+        });
+      }
+    }
+    if (monster.poisonDuration <= 1e-9) {
+      monster.isPoisoned = false;
+      monster.poisonLayers = [];
+      delete monster.poisonOwners;
+      monster.poisonDamage = 0;
+    }
+  }
+  if (monster.health<=0)return;
+  if (monster.vulnerableTime > 0) {
+    monster.vulnerableTime -= gameData.effectiveDeltaTime;
+    if (monster.vulnerableTime < 1e-9) monster.vulnerableTime = 0;
+  }
+  if (monster.isFrozen) {
+    monster.frozenDuration ??= monster.frozenTimer || 0;
+    monster.frozenDuration -= gameData.effectiveDeltaTime;
+    if (monster.frozenDuration <= 0) {
+      monster.isFrozen = false;
+      monster.frozenDuration = 0;
+    } else {
+      // 冻结状态下不移动
+      return;
+    }
+  }
+
+  if (monster.isBurning) {
+    monster.burnTimer += gameData.effectiveDeltaTime;
+    if (monster.burnTimer >= 1) {
+      // 每秒造成灼烧伤害
+      damageMonster(monster,monster.burnDamage,false,monster.burnSource?.type||null,monster.burnSource,false);
+      monster.burnTimer -= 1;
+      monster.burnDuration -= 1;
+
+      if (monster.burnDuration <= 0) {
+        monster.isBurning = false;
+      }
+    }
+  }
+}
 function advanceMonsters() {
-  const abilityTime = gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime;
+  const abilityTime = gameData.endlessMode.active || race.active() ? gameData.effectiveDeltaTime : gameData.deltaTime;
   // 预缓存盾牌怪物列表，提高后续查询性能
   gameData.shieldMonsters.length = 0;
   for (let i = 0; i < gameData.monsters.length; i++) {
@@ -1659,6 +1725,11 @@ function advanceMonsters() {
     if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
     const route = monsterRoute(monster);
 
+    // 致命持续伤害先结算。已死亡的单位不能再行动、引爆或抵达核心。
+    if(monster.health>0&&(monster.isPoisoned||monster.vulnerableTime>0||monster.isFrozen||monster.isBurning)){
+      advanceDamageOverTime(monster);
+      if(monster.health>0&&monster.isFrozen)continue;
+    }
     // 检查是否死亡
     if (monster.health <= 0) {
       // 检查是否是分裂者
@@ -1718,11 +1789,6 @@ function advanceMonsters() {
         }
       }
 
-      // 检查是否是爆破兵
-      if (monster.type === 'bomber' && !monster.isBomberActivated) {
-        // 不爆炸
-      }
-
       // 无尽模式统计击杀数
       if (gameData.endlessMode.active) {
         gameData.endlessMode.totalKills++;
@@ -1748,66 +1814,9 @@ function advanceMonsters() {
       // 播放敌人死亡音效
       soundManager.playSound('enemyDieSound');
 
-      // 检查是否是BOSS
-      refreshBossAfterRemoval(monster);
+      if(monster.type===gameData.waveSettings.bossMonster)bossDefeated=true;
 
       continue;
-    }
-
-    // 控制状态不能延长毒伤和易伤。
-    if (monster.isPoisoned) {
-      const dt = Math.min(gameData.effectiveDeltaTime, monster.poisonDuration);
-      monster.poisonTimer += dt;
-      monster.poisonDuration -= dt;
-      while (monster.poisonTimer >= 1 - 1e-9) {
-        monster.poisonTimer -= 1;
-        const before=monster.health;
-        damageMonster(monster,monster.poisonDamage,false,'poison');
-        const dealt=before-monster.health;
-        if(dealt>0&&monster.poisonOwners){
-          monster.poisonOwners.forEach((owner,i)=>{
-            if(!owner)return;
-            const r=fieldOps.record(owner);
-            r.damage+=dealt*monster.poisonLayers[i]/monster.poisonDamage;
-            if(i===0&&monster.health<=0)r.kills++;
-          });
-        }
-      }
-      if (monster.poisonDuration <= 1e-9) {
-        monster.isPoisoned = false;
-        monster.poisonLayers = [];
-        delete monster.poisonOwners;
-        monster.poisonDamage = 0;
-      }
-    }
-    if (monster.vulnerableTime > 0) {
-      monster.vulnerableTime -= gameData.effectiveDeltaTime;
-      if (monster.vulnerableTime < 1e-9) monster.vulnerableTime = 0;
-    }
-    if (monster.isFrozen) {
-      monster.frozenDuration ??= monster.frozenTimer || 0;
-      monster.frozenDuration -= gameData.effectiveDeltaTime;
-      if (monster.frozenDuration <= 0) {
-        monster.isFrozen = false;
-        monster.frozenDuration = 0;
-      } else {
-        // 冻结状态下不移动
-        continue;
-      }
-    }
-
-    if (monster.isBurning) {
-      monster.burnTimer += gameData.effectiveDeltaTime;
-      if (monster.burnTimer >= 1) {
-        // 每秒造成灼烧伤害
-        damageMonster(monster,monster.burnDamage,false,monster.burnSource?.type||null,monster.burnSource,false);
-        monster.burnTimer -= 1;
-        monster.burnDuration -= 1;
-
-        if (monster.burnDuration <= 0) {
-          monster.isBurning = false;
-        }
-      }
     }
 
     if (monster.isStunned) {
@@ -1859,24 +1868,27 @@ function advanceMonsters() {
       if (monster.bomberTimer <= 0 && !monster.isBomberActivated) {
         monster.isBomberActivated = true;
 
-        // 创建爆炸效果
-        createExplosion(monster.position.x, monster.position.y, 1.5);
+        // 大规模同时引爆时仅合并半格内的重叠画面，逐个结算建筑受击。
+        const cell=Math.round(monster.position.x*2)+64*Math.round(monster.position.y*2);
+        if(gameData.monsters.length<256||(!detonationCells.has(cell)&&detonationCells.size<96)){
+          detonationCells.add(cell);
+          createExplosion(monster.position.x,monster.position.y,1.5);
+        }
 
         // 损伤爆炸半径内的炮塔
         for (let j = gameData.towers.length - 1; j >= 0; j--) {
           const tower = gameData.towers[j];
           const dx = tower.position.x - monster.position.x;
           const dy = tower.position.y - monster.position.y;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-
-          if (distance <= 1.5) {
+          if (dx*dx+dy*dy<=2.25) {
             hitTower(tower, 240);
           }
         }
 
         // 移除怪物
         woundedThisStep?.delete(monster);
-        gameData.monsters.splice(i, 1);
+        if(gameData.monsters.length>=256){monster.health=0;settledDeaths.push(monster)}
+        else gameData.monsters.splice(i,1);
         continue;
       }
     } else if (monster.type === 'healer') {
@@ -2337,6 +2349,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
 function resolveBreach(index, endPoint) {
   const monster=gameData.monsters[index];
   fieldOps.breach(monster);
+  if(race.active())race.breach();
   if(monster.type==='breaker')gameData.coreShield=Math.max(0,gameData.coreShield-25);
   progress().damaged[monster.spawnWave??gameData.currentWave]=true;
   damageCore(monster.type==='boss' ? BOSS_CORE_DAMAGE : monster.coreDamage, endPoint);
@@ -2467,7 +2480,8 @@ function updateEffects() {
       case 'life':
       case 'ultimate':
       case 'ultimate_wave':
-        effect.lifetime -= gameData.deltaTime;
+        // 竞速中冲击波会参与命中判定，必须和怪物共用同一时钟。
+        effect.lifetime -= race.active()&&effect.type==='ultimate_wave'?gameData.effectiveDeltaTime:gameData.deltaTime;
 
         if (effect.type === 'ultimate_wave') {
           // 旧存档的分行特效只让第一行参与结算。

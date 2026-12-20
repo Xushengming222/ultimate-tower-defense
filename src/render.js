@@ -16,6 +16,7 @@ function renderGame() {
   renderTowerRangePreview();
 
   renderMonsters();
+  renderAimPreview();
 
   renderProjectiles();
 
@@ -253,7 +254,29 @@ function renderCoreHealth() {
   ctx.save();
   ctx.translate(gameData.gridOffset.x, gameData.gridOffset.y);
   for (const core of mapCores()) drawCore(ctx,core,gameData.cellSize,false,time);
+  if(alertMarker)drawCoreAlert(ctx,gameData.cellSize,time);
   ctx.restore();
+}
+
+// 短暂标记真实预警目标与对应核心，沿用地图坐标，不额外遍历整条路线。
+function drawCoreAlert(c,size,time){
+  const {monster,end,until}=alertMarker;
+  if(time>=until||monster.health<=0||!onField(monster)){alertMarker=null;return}
+  c.save();
+  c.globalAlpha*=Math.min(1,(until-time)/400);
+  c.lineCap='round';c.lineJoin='round';
+  const mark=(p,r,color)=>{
+    const x=(p.x+.5)*size,y=(p.y+.5)*size,arm=r*.52;
+    c.beginPath();
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      c.moveTo(x+sx*(r-arm),y+sy*r);c.lineTo(x+sx*r,y+sy*r);c.lineTo(x+sx*r,y+sy*(r-arm));
+    }
+    c.strokeStyle='#190e1b';c.lineWidth=Math.max(3,size*.15);c.stroke();
+    c.strokeStyle=color;c.lineWidth=Math.max(1.5,size*.08);c.stroke();
+  };
+  mark(end,size*.47,'#ffbe71');
+  mark(monster.position,size*.42,'#ff8175');
+  c.restore();
 }
 
 // 绘制炮塔
@@ -469,10 +492,40 @@ function renderTowers() {
 }
 
 // 绘制塔的攻击范围预览
-let readout, readoutTower, nextReadout=0;
+let readout, readoutTower, readoutTarget, nextReadout=0;
+let aimLabels;
+function aimPreview(t){
+  readoutTarget=null;
+  if(!supportsAim(t))return '';
+  aimLabels??=new Map([...document.querySelectorAll('[data-aim]')].map(b=>[b.dataset.aim,b.textContent]));
+  const mode=t.targetMode||'nearest',label=aimLabels.get(mode)||'最近';
+  if(t.isFrozen)return '索敌  '+label+' · 冻结中';
+  const m=readoutTarget=findTarget(t);
+  if(!m)return '索敌  '+label+' · 射程内无目标';
+  const fallback=(mode==='air'&&!m.isFlying&&m.type!=='drone')||(mode==='boss'&&m.type!=='boss');
+  const name=m.name||gameData.monsterTypes.find(u=>u.id===m.type)?.name||'敌人';
+  return '索敌  '+label+(fallback?'（转最近）':'')+' → '+name;
+}
+function renderAimPreview(){
+  const g=gameData,m=readoutTarget,t=readoutTower;
+  if(!m||!t||readout.hidden||g.hoverTower!==t||!canAimAt(t,m)||!onField(m))return;
+  const size=g.cellSize,x=g.gridOffset.x+(m.position.x+.5)*size,y=g.gridOffset.y+(m.position.y+.5)*size;
+  ctx.save();
+  ctx.beginPath();
+  const radius=Math.max(7,size*(m.type==='boss'?.62:.45));
+  for(let i=0;i<4;i++){
+    const theta=i*Math.PI/2;
+    ctx.moveTo(x+Math.cos(theta-.46)*radius,y+Math.sin(theta-.46)*radius);
+    ctx.arc(x,y,radius,theta-.46,theta+.46);
+  }
+  ctx.lineWidth=4;ctx.strokeStyle='#0b1a28';ctx.stroke();
+  ctx.lineWidth=2;ctx.strokeStyle='#94f8ee';ctx.stroke();
+  ctx.restore();
+}
 function updateTowerReadout() {
   const g=gameData,t=g.hoverTower;
   if (!t || g.gameState!=='game' || g.selectedTowerForInfo || Date.now()-g.hoverStartTime<2000 || !g.towers.includes(t)) {
+    readoutTarget=null;
     if (readout && !readout.hidden) readout.hidden=true;
     return;
   }
@@ -506,14 +559,23 @@ function updateTowerReadout() {
     (supportLabel(t.type,t.level,t.skillActive,t)||hit)+'    射程 '+attackRange(t)+' 格',
     supportTowers.has(t.type)&&t.type!=='repair'?'持续生效':'攻速 '+(haste*frontier.rate(t)*(t.supportHasteMultiplier||1)/t.fireRate).toFixed(2)+' 次/秒',
     '状态  '+(buffs.join(' · ')||'正常')];
-  readout.textContent=lines.join('\n');
+  const aim=aimPreview(t);
+  if(aim)lines.splice(1,0,aim);
+  const text=lines.join('\n');
+  if(readout.textContent!==text)readout.textContent=text;
   readout.hidden=false;
   const rect=gameCanvas.getBoundingClientRect(),size=g.cellSize;
   const x=rect.left+(g.gridOffset.x+(t.position.x+.5)*size)*rect.width*(g.pixelRatio||window.devicePixelRatio||1)/gameCanvas.width;
   const y=rect.top+(g.gridOffset.y+(t.position.y+.5)*size)*rect.height*(g.pixelRatio||window.devicePixelRatio||1)/gameCanvas.height;
   const gap=size*.8+6;
-  readout.style.left=Math.max(6,x+gap+readout.offsetWidth<innerWidth?x+gap:x-gap-readout.offsetWidth)+'px';
-  readout.style.top=Math.max(6,Math.min(innerHeight-readout.offsetHeight-6,y-readout.offsetHeight/2))+'px';
+  // 优先把提示放在目标另一侧，窄屏下再尝试上下避让。
+  const w=readout.offsetWidth,h=readout.offsetHeight;
+  const left=x-gap-w,right=x+gap;
+  const preferLeft=readoutTarget&&readoutTarget.position.x>=t.position.x;
+  const side=left>=6&&(preferLeft||right+w>innerWidth-6)?left:right;
+  const top=left<6&&right+w>innerWidth-6?(y-gap-h>=6?y-gap-h:y+gap):y-h/2;
+  readout.style.left=Math.max(6,Math.min(innerWidth-w-6,side))+'px';
+  readout.style.top=Math.max(6,Math.min(innerHeight-h-6,top))+'px';
 }
 
 function renderTowerRangePreview() {
@@ -525,6 +587,7 @@ function renderTowerRangePreview() {
     if (hoverDuration < 2000) return;
 
     tower = gameData.hoverTower;
+    if(!gameData.towers.includes(tower))return;
     x = gameData.gridOffset.x + tower.position.x * gameData.cellSize;
     y = gameData.gridOffset.y + tower.position.y * gameData.cellSize;
   } else if (gameData.selectedTower && typeof gameData.selectedTower === 'string' && gameData.selectedCell && gameData.buildHoverStartTime !== 0) {

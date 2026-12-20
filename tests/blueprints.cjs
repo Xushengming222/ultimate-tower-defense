@@ -20,7 +20,7 @@ const assert=require('node:assert/strict');
        g.selectedTower=type;placeTower(i%5+1,3+Math.floor(i/5));
      }
      if(g.towers.length!==10)throw Error('tiles');
-     upgradeBy(g.towers[0],49);g.towers[0].targetMode='core';g.towers[0].branch='cadence';g.towers[0].mastery='opening';
+     upgradeBy(g.towers[0],49);g.towers[0].targetMode='core';g.towers[1].targetMode='air';g.towers[8].targetMode='boss';g.towers[0].branch='cadence';g.towers[0].mastery='opening';
      clearBuildChoice();renderGame();
    });
    await press('#pause-fold');await shot('folded');
@@ -84,7 +84,7 @@ const assert=require('node:assert/strict');
    await press('#bp-apply');
    await page.evaluate(()=>{
      const g=gameData,[existing,paid,free]=g.towers;
-     if(g.towers.length!==3||existing.type!=='sniper'||paid.targetMode!=='core'||paid.branch||paid.level!==1||free.level!==30||free.invested!==0||g.vouchers.length||!g.gifts.length)throw Error('layout');
+     if(g.towers.length!==3||existing.type!=='sniper'||paid.targetMode!=='core'||paid.branch||paid.level!==1||free.level!==30||free.targetMode!=='air'||free.invested!==0||g.vouchers.length||!g.gifts.length)throw Error('layout');
      if(g.money!==9000-existing.price-paid.price||g.gameStats.moneySpent!==existing.price+paid.price)throw Error('budget');
    });
    await page.fill('#bp-budget','50000');await press('#bp-apply');
@@ -92,7 +92,7 @@ const assert=require('node:assert/strict');
      const g=gameData;
      if(g.towers.length!==9||new Set(g.towers.map(t=>t.id)).size!==9||g.gameStats.towersBuilt!==9||g.money!==9000-g.gameStats.moneySpent)throw Error('duplicate or charge');
      document.getElementById('field-ops').close();changeGameState('menu');resumeSession(1);
-     if(g.towers.length!==9||g.towers[2].level!==30||g.towers[1].targetMode!=='core')throw Error('reload');
+     if(g.towers.length!==9||g.towers[2].level!==30||g.towers[1].targetMode!=='core'||g.towers[2].targetMode!=='air'||!g.towers.some(t=>t.type==='laser'&&t.targetMode==='boss'))throw Error('reload');
      changeGameState('menu');g.selectedMap='dual';startGame('normal');pauseBtn.click();
    });
    await press('#op-plans');

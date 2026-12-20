@@ -182,7 +182,7 @@ const frontier=(()=>{
     if(m.form==='虫母')m.phaseHint=m.health<=m.maxHealth*.5?'孵化':'虫母';
   }
   function spawn(fn){
-    const g=gameData,bag=g.rogue?.relics,day=mapConfigs[g.selectedMap].day;
+    const g=gameData,bag=g.rogue?.relics,day=practice?.race?.seed||mapConfigs[g.selectedMap].day;
     if(bag?.charge)g.skillPoints=Math.min(100,g.skillPoints+3);
     if(bag?.aegis)addCoreShield(4);
     if(bag){updateGameInfo();refreshEnergy()}
@@ -196,7 +196,12 @@ const frontier=(()=>{
     const g=gameData;
     g.rogue=null;g.currentWave=practice.wave-1;
     // 首领远征使用固定 12 波并在清场后结算，普通沙盒仍保持无尽演练。
-    g.waveSettings.endlessMode=!practice.gauntlet;
+    g.waveSettings.endlessMode=!practice.gauntlet&&!practice.race;
+    if(practice.race){
+      race.reset();
+      waveStatus.parentElement.dataset.label='竞速用时';
+      waveStatus.parentElement.title='暂停并查看分段成绩和敌情';
+    }
     if(practice.trial)g.endlessMode.active=true;
     g.challengeMode='standard';
   }
@@ -212,6 +217,11 @@ const frontier=(()=>{
   }
   function leave(){
     if(!practice)return;
+    if(practice.race){
+      waveStatus.parentElement.dataset.label='场上怪物';
+      waveStatus.parentElement.title='暂停并查看战场情报（I）';
+      $('relic-list').open=false;
+    }
     Object.assign(gameData,previous);practice=previous=null;
     refreshSlots();
   }
@@ -366,7 +376,7 @@ const frontier=(()=>{
     };
   }
   function show(key){
-    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],gauntlet:['首领远征',gauntlet],trials:['战术试炼',()=>trials.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
+    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],gauntlet:['首领远征',gauntlet],trials:['战术试炼',()=>trials.show(main)],race:['竞速防线',()=>race.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
       models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory]};
     const nav=lab.querySelector('nav');nav.replaceChildren();
     for(const [id,[title]] of Object.entries(tabs)){
@@ -390,6 +400,7 @@ const frontier=(()=>{
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="relic-list" name="pause-sections"><summary>首领与遗物</summary><section></section></details>');
     $('relic-list').ontoggle=()=>{
       const section=$('relic-list').querySelector('section');
+      if(practice?.race){if($('relic-list').open)race.brief(section);return}
       if(practice?.gauntlet){
         section.replaceChildren();
         for(const wave of [gameData.currentWave,gameData.currentWave+1]){

@@ -3332,7 +3332,7 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 }
 
 /* 工坊与进化图鉴 */
-#workshop nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:4px}
+#workshop nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 #workshop nav button{padding-inline:2px}
 .atlas-tabs,.catalog-head{display:flex;gap:7px}
 .atlas-tabs{margin:12px 0}
@@ -3369,7 +3369,7 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 .career-item:has(.earned) b{color:#ffe4b2}
 #career-list:empty{display:none}
 @media(max-width:620px){
-  #workshop nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+  #workshop nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
   #workshop nav button{min-height:35px;font-size:12px}
   .catalog-layout{grid-template-columns:1fr;gap:12px;margin-top:10px}
   .model-deck{padding:5px 0 10px}
@@ -3457,6 +3457,49 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
   #workshop .trial-stages button{grid-template-columns:1fr;font-size:12px;padding:4px 0}
   .trial-grid .op-controls{gap:7px}
 }
+
+/* 竞速防线 */
+@media(min-width:860px){#workshop nav{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media(max-width:350px){#workshop nav button{font-size:11px}}
+.race-courses,.race-medals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.race-courses{margin-bottom:14px}
+#workshop .race-courses button{padding:8px 2px}
+.race-courses span,.race-medals b{display:block;font-variant-numeric:tabular-nums}
+.race-courses span{font-size:12px;font-weight:500;opacity:.86}
+.race-medals span{text-align:center;border-top:2px solid;border-radius:4px 4px 10px 10px;background:#172c41;padding:7px 1px;font-size:12px;color:#d6e6fc}
+.race-medals span:first-child{color:#ffda83}
+.race-medals span:last-child{color:#edac8e}
+.race-medals b{font-size:19px}
+#workshop .race-grid .op-board{cursor:default;touch-action:pan-y}
+#race-waves{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0}
+#race-waves button{padding:3px;min-height:34px}
+#workshop #race-play{background:#79e2cf;color:#0b3037;font-weight:800;min-height:44px}
+.race-result b{letter-spacing:0;font-variant-numeric:tabular-nums}
+#relic-list .trial-units{margin:4px 0 10px}
+@media(max-width:690px) and (min-height:501px){
+  .race-grid .op-controls{grid-row:1}
+  .race-grid .op-controls h3{font-size:16px}
+  .race-courses span{font-size:11px}
+}
+
+#aim-panel .aim-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#aim-panel [data-aim="core"]{grid-column:span 2}
+#aim-panel [data-aim][hidden],#aim-hint[hidden]{display:none}
+#aim-panel [data-aim]{font-size:13px;padding:4px 1px;line-height:1.3}
+#aim-panel #aim-hint{color:#acd3e9;font-size:12px;margin:7px 0 0;line-height:1.5}
+@media(max-width:410px){#aim-panel [data-aim]{font-size:12px}}
+
+.op-upgrade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.op-upgrade small{display:block;color:inherit;font-size:12px;overflow-wrap:anywhere}
+#field-ops #op-balance{color:#9bf2df;border-color:#377e7d;background:#153d45}
+#field-ops #op-balance:enabled:hover{background:#20515a}
+#op-policy{line-height:1.5;font-size:12px}
+
+.race-splits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0;font-variant-numeric:tabular-nums}
+.race-splits>div{display:grid;text-align:center;background:#0c1b30;border:1px solid #2a425e;border-radius:8px;padding:4px 0;font-size:12px;line-height:1.6}
+.race-splits small,.race-splits span{font-size:11px;color:#a9bed7}
+.race-splits .ahead span{color:#89edce}
+.race-splits .behind span{color:#ffb695}
 </style>
 </head>
 <body>
@@ -4045,7 +4088,10 @@ ${gameControls}
             <button data-aim="highest">血量最高</button>
             <button data-aim="lowest">血量最低</button>
             <button data-aim="core" title="按各自路线到目标核心的剩余距离排序">离核心最近</button>
+            <button data-aim="boss" title="优先攻击射程内最近的首领">首领优先</button>
+            <button data-aim="air" title="优先攻击射程内最近的空中目标">对空优先</button>
           </div>
+          <p id="aim-hint" hidden>射程内没有这类敌人时，优先攻击最近目标。</p>
           <div class="aim-actions">
             <button data-apply="same">应用到同类</button>
             <button data-apply="all">应用到全部</button>
@@ -5809,6 +5855,7 @@ function showBattleReport(won) {
     };
   } else action.onclick=()=>startGame(g.difficulty);
   if(trials.active())trials.report(screen,won);
+  if(race.active())race.report(screen,won);
   screen.classList.remove('hidden');
 }
 
@@ -6778,7 +6825,7 @@ function startGame(difficulty) {
   startWave();
   if(frontier.practice){
     if(!gameData.isPaused)pauseBtn.click();
-    sessionNotice(frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
+    sessionNotice(race.active()?"竞速防线 · 解除暂停开始计时，可提前开波":frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
   }
   saveSession();
 }
@@ -7839,6 +7886,7 @@ function advanceEndlessSpawns(dt) {
 }
 let waveNoticeTimer;
 function resetWaveQueues() {
+  alertMarker=null;
   for (const timer of spawnTimers.keys()) clearTimeout(timer);
   spawnTimers.clear();
   endlessQueues.clear();
@@ -7861,6 +7909,7 @@ function startWaveEarly() {
 }
 
 function startWave() {
+  if(race.final())return;
   if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
   if(frontier.practice?.gauntlet&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
@@ -7910,7 +7959,7 @@ function startWave() {
   frontier.spawn(generateMonsters);
   updateWaveStatus();
   if(trials.active()&&gameData.isPaused)trials.pause();
-  if(frontier.practice?.gauntlet&&gameData.isPaused)document.getElementById('relic-list').open=false;
+  if((frontier.practice?.gauntlet||race.active())&&gameData.isPaused)document.getElementById('relic-list').open=false;
 }
 
 // 赠塔优先补齐缺少的塔型，同等条件下固定按图鉴顺序。每放一座就重新评估空位。
@@ -8188,7 +8237,7 @@ function generateMonsters(random=Math.random) {
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  const scripted=frontier.escort()||trials.current();
+  const scripted=frontier.escort()||trials.current()||race.current();
   if(sim?.gauntlet)generateBoss();
   if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
@@ -8443,7 +8492,7 @@ function generateMonsters(random=Math.random) {
   if (monsterQueues.length) {
     const batch = {groups:monsterQueues, tick:0, time:0};
     if (spawnBatch(batch)) {
-      if (gameData.endlessMode.active||sim?.gauntlet) endlessQueues.add(batch);
+      if (gameData.endlessMode.active||sim?.gauntlet||sim?.race) endlessQueues.add(batch);
       else scheduleBatch(batch);
     }
   }
@@ -8545,6 +8594,11 @@ function updateBossHealthBar() {
   bossHealthBar.style.setProperty('--columns',columns);
   bossHealthBar.classList.toggle('crowded',bosses.length>columns*2);
   while(bossHealthBar.children.length>bosses.length)bossHealthBar.lastElementChild.remove();
+  const waves=new Set(),repeats=new Set();
+  for(const boss of bosses){
+    if(waves.has(boss.spawnWave))repeats.add(boss.spawnWave);
+    waves.add(boss.spawnWave);
+  }
   bosses.forEach((boss,i)=>{
     let row=bossHealthBar.children[i];
     if(!row) {
@@ -8554,11 +8608,11 @@ function updateBossHealthBar() {
       bossHealthBar.append(row);
     }
     const hp=Math.ceil(boss.health),max=Math.ceil(boss.maxHealth);
-    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,boss.phaseHint].join('/');
+    const key=[boss.spawnWave,hp,max,i,bosses.length,boss.form,boss.phaseHint,repeats.has(boss.spawnWave)].join('/');
     if(row.dataset.value===key)return;
     row.dataset.value=key;
     row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
-    const repeated=bosses.some(other=>other!==boss && other.spawnWave===boss.spawnWave);
+    const repeated=repeats.has(boss.spawnWave);
     const title=boss.form&&boss.phaseHint&&boss.form!==boss.phaseHint&&!boss.phaseHint.startsWith(boss.form)
       ?boss.form+' '+boss.phaseHint:boss.phaseHint||boss.form||'BOSS';
     row.children[1].textContent=title+' · '+(trials.active()?trials.label(boss.spawnWave):(boss.spawnWave??g.currentWave)+'波')+(repeated?' #'+(i+1):'');
@@ -9185,12 +9239,23 @@ function supportsAim(tower) {
   return !supportTowers.has(tower.type)&&!['magnetic','howitzer'].includes(tower.type);
 }
 
+// 防空炮只能攻击无人机，双用途炮塔才需要在空中与地面之间取舍。
+function supportsMode(tower,mode) {
+  if(!supportsAim(tower))return false;
+  if(mode==='boss')return tower.type!=='anti-air';
+  if(mode==='air')return tower.type!=='anti-air'&&airTowers.has(tower.type);
+  return true;
+}
+
 function syncAimPanel(tower) {
   const panel = document.getElementById('aim-panel');
   panel.hidden = !supportsAim(tower);
   if (panel.hidden) return;
   const mode = tower.targetMode || 'nearest';
+  document.getElementById('aim-hint').hidden=mode!=='boss'&&mode!=='air';
   for (const button of panel.querySelectorAll('[data-aim]')) {
+    const hidden=!supportsMode(tower,button.dataset.aim);
+    if(button.hidden!==hidden)button.hidden=hidden;
     const pressed = String(mode === button.dataset.aim);
     if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed',pressed);
   }
@@ -9202,6 +9267,7 @@ function setAim(event) {
   if (!button || !tower || !supportsAim(tower)) return;
   const status=document.getElementById('aim-status');
   if (button.dataset.aim) {
+    if(!supportsMode(tower,button.dataset.aim))return;
     tower.targetMode=button.dataset.aim;
     syncAimPanel(tower);
     status.textContent='已设置此塔';
@@ -9209,7 +9275,7 @@ function setAim(event) {
   }
   let count=0;
   for (const other of gameData.towers) {
-    if (!supportsAim(other) || (button.dataset.apply==='same' && other.type!==tower.type)) continue;
+    if (!supportsMode(other,tower.targetMode) || (button.dataset.apply==='same' && other.type!==tower.type)) continue;
     other.targetMode=tower.targetMode || 'nearest';
     count++;
   }
@@ -9494,7 +9560,7 @@ function updateGameInfo() {
   // 无尽模式显示 ∞
   const waveDisplayText = gameData.waveSettings.endlessMode
     ? `${gameData.currentWave} (∞)`
-    : gameData.currentWave+'/'+(frontier.practice?.gauntlet?frontier.practice.waves:CAMPAIGN_WAVES);
+    : gameData.currentWave+'/'+(frontier.practice?.waves??CAMPAIGN_WAVES);
   hudText(waveDisplay,trials.active()?trials.number()+'/'+trials.active().waves.length:waveDisplayText);
 
   hudText(moneyDisplay,String(gameData.money));
@@ -10052,6 +10118,7 @@ function updateGame() {
 }
 
 function advanceFrame() {
+  if(race.active())return race.frame();
   if (!gameData.endlessMode.active) return updateStep();
   if (!gameData.isPaused) checkCoreAlert();
   // 每步最多推进 50ms 游戏时间，单帧限制追赶次数，避免高倍速漏发快炮。
@@ -10064,7 +10131,7 @@ function advanceFrame() {
   gameData.deltaTime = frame;
 }
 
-function updateStep(alertChecked=false) {
+function updateStep(alertChecked=false,fixedStep=0) {
   if (gameData.isGameOver || gameData.isVictory) return;
 
   if (gameData.isPaused) return;
@@ -10073,9 +10140,9 @@ function updateStep(alertChecked=false) {
     Date.now()-gameData.waveStartTime>=gameData.waveDelay)return;
 
   if(!alertChecked)checkCoreAlert();
-  advanceActions(gameData.deltaTime * 1000);
+  advanceActions((fixedStep||gameData.deltaTime) * 1000);
   if(!batchingFrame)remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
-  gameData.effectiveDeltaTime = gameData.deltaTime * gameData.gameSpeed;
+  gameData.effectiveDeltaTime = fixedStep || gameData.deltaTime * gameData.gameSpeed;
 
   gameData.skillClock += 1000 * gameData.effectiveDeltaTime;
   recoverPoints(gameData.effectiveDeltaTime);
@@ -10176,13 +10243,14 @@ function updateStep(alertChecked=false) {
 
     // 检查是否是最后一波
     const gauntletFinal=frontier.practice?.gauntlet && gameData.currentWave>=frontier.practice.waves;
-    if (trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
+    if (race.final()||trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
     }
 
-    if(trials.active()||frontier.practice?.gauntlet){
+    if(race.active())startWave();
+    else if(trials.active()||frontier.practice?.gauntlet){
       updateWaveStatus();
       sessionNotice('本波已守住 · 布防完成后手动开波');
     }
@@ -10229,6 +10297,7 @@ function updateStep(alertChecked=false) {
 // 更新波次状态显示
 let lastWaveLabel='';
 function updateWaveStatus() {
+  if(race.active()){lastWaveLabel='';race.status();return}
   if(trials.active()){lastWaveLabel='';trials.status();return}
   if(frontier.practice?.gauntlet){
     lastWaveLabel='';
@@ -10415,7 +10484,7 @@ function updateTowers() {
 
   gameData.towers.forEach(tower => {
     if (tower.interceptCooldown > 0) tower.interceptCooldown -= gameData.effectiveDeltaTime;
-    if (tower.guardTime > 0) tower.guardTime -= gameData.deltaTime;
+    if (tower.guardTime > 0) tower.guardTime -= race.active()?gameData.effectiveDeltaTime:gameData.deltaTime;
     // 冻结到期后恢复攻击
     if (tower.isFrozen && tower.frozenTimer > 0) {
       tower.frozenTimer -= gameData.effectiveDeltaTime;
@@ -10699,7 +10768,8 @@ function findTarget(tower, range = attackRange(tower)) {
     const distance=dx*dx+dy*dy;
     if (distance>limit || (nearest && distance>=bestDistance) || !canAimAt(tower,m)) continue;
     const score = mode === 'farthest' ? -distance : mode === 'highest' ? -m.health :
-      mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) : distance;
+      mode === 'lowest' ? m.health : mode==='core' ? remainingDistance(m) :
+      mode==='boss' ? (m.type==='boss'?0:1) : mode==='air' ? (m.isFlying||m.type==='drone'?0:1) : distance;
     if (score < bestScore || (score === bestScore && distance < bestDistance)) {
       best=m;
       bestScore=score;
@@ -11429,7 +11499,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
           }
         } else if (projectile.towerType === 'sniper') {
           // 25%概率造成双倍伤害
-          if (Math.random() < (projectile.tower?.critRate ?? 0.25)) {
+          if ((race.active()?race.random():Math.random()) < (projectile.tower?.critRate ?? 0.25)) {
             damageMonster(monsterToDamage, projectile.damage, false, projectile.towerType,projectile.tower);
             showFloatingText(monsterToDamage.position.x, monsterToDamage.position.y, '暴击!', '#FFD700');
             createCritEffect(monsterToDamage.position.x, monsterToDamage.position.y);
@@ -11569,12 +11639,16 @@ function relocateWounded(m){
   if(woundedThisStep?.cells&&m.health>0&&m.health<m.maxHealth)woundedThisStep.add(m);
 }
 // 死亡按原有逆序即时结算。大波次只在本步结束时整理一次数组，
-// 保留幸存者和新召唤物的相对顺序，也不提前删除本步刚被毒死的敌人。
+// 保留幸存者和新召唤物的相对顺序。同一逻辑步只刷新一次首领血条。
 const settledDeaths=[];
+let bossDefeated=false;
+const detonationCells=new Set();
 function updateMonsters() {
+  detonationCells.clear();
   try { advanceMonsters(); } finally {
     woundedThisStep=null;
     if(settledDeaths.length)compactDefeated(settledDeaths);
+    if(bossDefeated){bossDefeated=false;updateBossHealthBar()}
   }
 }
 function compactDefeated(dead){
@@ -11588,8 +11662,66 @@ function compactDefeated(dead){
   list.length=write;
   dead.length=0;
 }
+function advanceDamageOverTime(monster) {
+  // 控制状态不能延长毒伤和易伤。
+  if (monster.isPoisoned) {
+    const dt = Math.min(gameData.effectiveDeltaTime, monster.poisonDuration);
+    monster.poisonTimer += dt;
+    monster.poisonDuration -= dt;
+    while (monster.poisonTimer >= 1 - 1e-9) {
+      monster.poisonTimer -= 1;
+      const before=monster.health;
+      damageMonster(monster,monster.poisonDamage,false,'poison');
+      const dealt=before-monster.health;
+      if(dealt>0&&monster.poisonOwners){
+        monster.poisonOwners.forEach((owner,i)=>{
+          if(!owner)return;
+          const r=fieldOps.record(owner);
+          r.damage+=dealt*monster.poisonLayers[i]/monster.poisonDamage;
+          if(i===0&&monster.health<=0)r.kills++;
+        });
+      }
+    }
+    if (monster.poisonDuration <= 1e-9) {
+      monster.isPoisoned = false;
+      monster.poisonLayers = [];
+      delete monster.poisonOwners;
+      monster.poisonDamage = 0;
+    }
+  }
+  if (monster.health<=0)return;
+  if (monster.vulnerableTime > 0) {
+    monster.vulnerableTime -= gameData.effectiveDeltaTime;
+    if (monster.vulnerableTime < 1e-9) monster.vulnerableTime = 0;
+  }
+  if (monster.isFrozen) {
+    monster.frozenDuration ??= monster.frozenTimer || 0;
+    monster.frozenDuration -= gameData.effectiveDeltaTime;
+    if (monster.frozenDuration <= 0) {
+      monster.isFrozen = false;
+      monster.frozenDuration = 0;
+    } else {
+      // 冻结状态下不移动
+      return;
+    }
+  }
+
+  if (monster.isBurning) {
+    monster.burnTimer += gameData.effectiveDeltaTime;
+    if (monster.burnTimer >= 1) {
+      // 每秒造成灼烧伤害
+      damageMonster(monster,monster.burnDamage,false,monster.burnSource?.type||null,monster.burnSource,false);
+      monster.burnTimer -= 1;
+      monster.burnDuration -= 1;
+
+      if (monster.burnDuration <= 0) {
+        monster.isBurning = false;
+      }
+    }
+  }
+}
 function advanceMonsters() {
-  const abilityTime = gameData.endlessMode.active ? gameData.effectiveDeltaTime : gameData.deltaTime;
+  const abilityTime = gameData.endlessMode.active || race.active() ? gameData.effectiveDeltaTime : gameData.deltaTime;
   // 预缓存盾牌怪物列表，提高后续查询性能
   gameData.shieldMonsters.length = 0;
   for (let i = 0; i < gameData.monsters.length; i++) {
@@ -11618,6 +11750,11 @@ function advanceMonsters() {
     if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
     const route = monsterRoute(monster);
 
+    // 致命持续伤害先结算。已死亡的单位不能再行动、引爆或抵达核心。
+    if(monster.health>0&&(monster.isPoisoned||monster.vulnerableTime>0||monster.isFrozen||monster.isBurning)){
+      advanceDamageOverTime(monster);
+      if(monster.health>0&&monster.isFrozen)continue;
+    }
     // 检查是否死亡
     if (monster.health <= 0) {
       // 检查是否是分裂者
@@ -11677,11 +11814,6 @@ function advanceMonsters() {
         }
       }
 
-      // 检查是否是爆破兵
-      if (monster.type === 'bomber' && !monster.isBomberActivated) {
-        // 不爆炸
-      }
-
       // 无尽模式统计击杀数
       if (gameData.endlessMode.active) {
         gameData.endlessMode.totalKills++;
@@ -11707,66 +11839,9 @@ function advanceMonsters() {
       // 播放敌人死亡音效
       soundManager.playSound('enemyDieSound');
 
-      // 检查是否是BOSS
-      refreshBossAfterRemoval(monster);
+      if(monster.type===gameData.waveSettings.bossMonster)bossDefeated=true;
 
       continue;
-    }
-
-    // 控制状态不能延长毒伤和易伤。
-    if (monster.isPoisoned) {
-      const dt = Math.min(gameData.effectiveDeltaTime, monster.poisonDuration);
-      monster.poisonTimer += dt;
-      monster.poisonDuration -= dt;
-      while (monster.poisonTimer >= 1 - 1e-9) {
-        monster.poisonTimer -= 1;
-        const before=monster.health;
-        damageMonster(monster,monster.poisonDamage,false,'poison');
-        const dealt=before-monster.health;
-        if(dealt>0&&monster.poisonOwners){
-          monster.poisonOwners.forEach((owner,i)=>{
-            if(!owner)return;
-            const r=fieldOps.record(owner);
-            r.damage+=dealt*monster.poisonLayers[i]/monster.poisonDamage;
-            if(i===0&&monster.health<=0)r.kills++;
-          });
-        }
-      }
-      if (monster.poisonDuration <= 1e-9) {
-        monster.isPoisoned = false;
-        monster.poisonLayers = [];
-        delete monster.poisonOwners;
-        monster.poisonDamage = 0;
-      }
-    }
-    if (monster.vulnerableTime > 0) {
-      monster.vulnerableTime -= gameData.effectiveDeltaTime;
-      if (monster.vulnerableTime < 1e-9) monster.vulnerableTime = 0;
-    }
-    if (monster.isFrozen) {
-      monster.frozenDuration ??= monster.frozenTimer || 0;
-      monster.frozenDuration -= gameData.effectiveDeltaTime;
-      if (monster.frozenDuration <= 0) {
-        monster.isFrozen = false;
-        monster.frozenDuration = 0;
-      } else {
-        // 冻结状态下不移动
-        continue;
-      }
-    }
-
-    if (monster.isBurning) {
-      monster.burnTimer += gameData.effectiveDeltaTime;
-      if (monster.burnTimer >= 1) {
-        // 每秒造成灼烧伤害
-        damageMonster(monster,monster.burnDamage,false,monster.burnSource?.type||null,monster.burnSource,false);
-        monster.burnTimer -= 1;
-        monster.burnDuration -= 1;
-
-        if (monster.burnDuration <= 0) {
-          monster.isBurning = false;
-        }
-      }
     }
 
     if (monster.isStunned) {
@@ -11818,24 +11893,27 @@ function advanceMonsters() {
       if (monster.bomberTimer <= 0 && !monster.isBomberActivated) {
         monster.isBomberActivated = true;
 
-        // 创建爆炸效果
-        createExplosion(monster.position.x, monster.position.y, 1.5);
+        // 大规模同时引爆时仅合并半格内的重叠画面，逐个结算建筑受击。
+        const cell=Math.round(monster.position.x*2)+64*Math.round(monster.position.y*2);
+        if(gameData.monsters.length<256||(!detonationCells.has(cell)&&detonationCells.size<96)){
+          detonationCells.add(cell);
+          createExplosion(monster.position.x,monster.position.y,1.5);
+        }
 
         // 损伤爆炸半径内的炮塔
         for (let j = gameData.towers.length - 1; j >= 0; j--) {
           const tower = gameData.towers[j];
           const dx = tower.position.x - monster.position.x;
           const dy = tower.position.y - monster.position.y;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-
-          if (distance <= 1.5) {
+          if (dx*dx+dy*dy<=2.25) {
             hitTower(tower, 240);
           }
         }
 
         // 移除怪物
         woundedThisStep?.delete(monster);
-        gameData.monsters.splice(i, 1);
+        if(gameData.monsters.length>=256){monster.health=0;settledDeaths.push(monster)}
+        else gameData.monsters.splice(i,1);
         continue;
       }
     } else if (monster.type === 'healer') {
@@ -12296,6 +12374,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
 function resolveBreach(index, endPoint) {
   const monster=gameData.monsters[index];
   fieldOps.breach(monster);
+  if(race.active())race.breach();
   if(monster.type==='breaker')gameData.coreShield=Math.max(0,gameData.coreShield-25);
   progress().damaged[monster.spawnWave??gameData.currentWave]=true;
   damageCore(monster.type==='boss' ? BOSS_CORE_DAMAGE : monster.coreDamage, endPoint);
@@ -12426,7 +12505,8 @@ function updateEffects() {
       case 'life':
       case 'ultimate':
       case 'ultimate_wave':
-        effect.lifetime -= gameData.deltaTime;
+        // 竞速中冲击波会参与命中判定，必须和怪物共用同一时钟。
+        effect.lifetime -= race.active()&&effect.type==='ultimate_wave'?gameData.effectiveDeltaTime:gameData.deltaTime;
 
         if (effect.type === 'ultimate_wave') {
           // 旧存档的分行特效只让第一行参与结算。
@@ -13442,6 +13522,7 @@ function renderGame() {
   renderTowerRangePreview();
 
   renderMonsters();
+  renderAimPreview();
 
   renderProjectiles();
 
@@ -13679,7 +13760,29 @@ function renderCoreHealth() {
   ctx.save();
   ctx.translate(gameData.gridOffset.x, gameData.gridOffset.y);
   for (const core of mapCores()) drawCore(ctx,core,gameData.cellSize,false,time);
+  if(alertMarker)drawCoreAlert(ctx,gameData.cellSize,time);
   ctx.restore();
+}
+
+// 短暂标记真实预警目标与对应核心，沿用地图坐标，不额外遍历整条路线。
+function drawCoreAlert(c,size,time){
+  const {monster,end,until}=alertMarker;
+  if(time>=until||monster.health<=0||!onField(monster)){alertMarker=null;return}
+  c.save();
+  c.globalAlpha*=Math.min(1,(until-time)/400);
+  c.lineCap='round';c.lineJoin='round';
+  const mark=(p,r,color)=>{
+    const x=(p.x+.5)*size,y=(p.y+.5)*size,arm=r*.52;
+    c.beginPath();
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      c.moveTo(x+sx*(r-arm),y+sy*r);c.lineTo(x+sx*r,y+sy*r);c.lineTo(x+sx*r,y+sy*(r-arm));
+    }
+    c.strokeStyle='#190e1b';c.lineWidth=Math.max(3,size*.15);c.stroke();
+    c.strokeStyle=color;c.lineWidth=Math.max(1.5,size*.08);c.stroke();
+  };
+  mark(end,size*.47,'#ffbe71');
+  mark(monster.position,size*.42,'#ff8175');
+  c.restore();
 }
 
 // 绘制炮塔
@@ -13895,10 +13998,40 @@ function renderTowers() {
 }
 
 // 绘制塔的攻击范围预览
-let readout, readoutTower, nextReadout=0;
+let readout, readoutTower, readoutTarget, nextReadout=0;
+let aimLabels;
+function aimPreview(t){
+  readoutTarget=null;
+  if(!supportsAim(t))return '';
+  aimLabels??=new Map([...document.querySelectorAll('[data-aim]')].map(b=>[b.dataset.aim,b.textContent]));
+  const mode=t.targetMode||'nearest',label=aimLabels.get(mode)||'最近';
+  if(t.isFrozen)return '索敌  '+label+' · 冻结中';
+  const m=readoutTarget=findTarget(t);
+  if(!m)return '索敌  '+label+' · 射程内无目标';
+  const fallback=(mode==='air'&&!m.isFlying&&m.type!=='drone')||(mode==='boss'&&m.type!=='boss');
+  const name=m.name||gameData.monsterTypes.find(u=>u.id===m.type)?.name||'敌人';
+  return '索敌  '+label+(fallback?'（转最近）':'')+' → '+name;
+}
+function renderAimPreview(){
+  const g=gameData,m=readoutTarget,t=readoutTower;
+  if(!m||!t||readout.hidden||g.hoverTower!==t||!canAimAt(t,m)||!onField(m))return;
+  const size=g.cellSize,x=g.gridOffset.x+(m.position.x+.5)*size,y=g.gridOffset.y+(m.position.y+.5)*size;
+  ctx.save();
+  ctx.beginPath();
+  const radius=Math.max(7,size*(m.type==='boss'?.62:.45));
+  for(let i=0;i<4;i++){
+    const theta=i*Math.PI/2;
+    ctx.moveTo(x+Math.cos(theta-.46)*radius,y+Math.sin(theta-.46)*radius);
+    ctx.arc(x,y,radius,theta-.46,theta+.46);
+  }
+  ctx.lineWidth=4;ctx.strokeStyle='#0b1a28';ctx.stroke();
+  ctx.lineWidth=2;ctx.strokeStyle='#94f8ee';ctx.stroke();
+  ctx.restore();
+}
 function updateTowerReadout() {
   const g=gameData,t=g.hoverTower;
   if (!t || g.gameState!=='game' || g.selectedTowerForInfo || Date.now()-g.hoverStartTime<2000 || !g.towers.includes(t)) {
+    readoutTarget=null;
     if (readout && !readout.hidden) readout.hidden=true;
     return;
   }
@@ -13932,14 +14065,23 @@ function updateTowerReadout() {
     (supportLabel(t.type,t.level,t.skillActive,t)||hit)+'    射程 '+attackRange(t)+' 格',
     supportTowers.has(t.type)&&t.type!=='repair'?'持续生效':'攻速 '+(haste*frontier.rate(t)*(t.supportHasteMultiplier||1)/t.fireRate).toFixed(2)+' 次/秒',
     '状态  '+(buffs.join(' · ')||'正常')];
-  readout.textContent=lines.join('\n');
+  const aim=aimPreview(t);
+  if(aim)lines.splice(1,0,aim);
+  const text=lines.join('\n');
+  if(readout.textContent!==text)readout.textContent=text;
   readout.hidden=false;
   const rect=gameCanvas.getBoundingClientRect(),size=g.cellSize;
   const x=rect.left+(g.gridOffset.x+(t.position.x+.5)*size)*rect.width*(g.pixelRatio||window.devicePixelRatio||1)/gameCanvas.width;
   const y=rect.top+(g.gridOffset.y+(t.position.y+.5)*size)*rect.height*(g.pixelRatio||window.devicePixelRatio||1)/gameCanvas.height;
   const gap=size*.8+6;
-  readout.style.left=Math.max(6,x+gap+readout.offsetWidth<innerWidth?x+gap:x-gap-readout.offsetWidth)+'px';
-  readout.style.top=Math.max(6,Math.min(innerHeight-readout.offsetHeight-6,y-readout.offsetHeight/2))+'px';
+  // 优先把提示放在目标另一侧，窄屏下再尝试上下避让。
+  const w=readout.offsetWidth,h=readout.offsetHeight;
+  const left=x-gap-w,right=x+gap;
+  const preferLeft=readoutTarget&&readoutTarget.position.x>=t.position.x;
+  const side=left>=6&&(preferLeft||right+w>innerWidth-6)?left:right;
+  const top=left<6&&right+w>innerWidth-6?(y-gap-h>=6?y-gap-h:y+gap):y-h/2;
+  readout.style.left=Math.max(6,Math.min(innerWidth-w-6,side))+'px';
+  readout.style.top=Math.max(6,Math.min(innerHeight-h-6,top))+'px';
 }
 
 function renderTowerRangePreview() {
@@ -13951,6 +14093,7 @@ function renderTowerRangePreview() {
     if (hoverDuration < 2000) return;
 
     tower = gameData.hoverTower;
+    if(!gameData.towers.includes(tower))return;
     x = gameData.gridOffset.x + tower.position.x * gameData.cellSize;
     y = gameData.gridOffset.y + tower.position.y * gameData.cellSize;
   } else if (gameData.selectedTower && typeof gameData.selectedTower === 'string' && gameData.selectedCell && gameData.buildHoverStartTime !== 0) {
@@ -15527,20 +15670,38 @@ function normalSpeed() {
 }
 
 let forcedSpeedUntil=0;
-function coreThreat() {
-  if (!alertRanges.ground && !alertRanges.airEnabled) return;
-  return gameData.monsters.find(m=>{
-    const range=m.isFlying ? (alertRanges.airEnabled ? alertRanges.air : 0) : alertRanges.ground;
-    return range && m.health>0 && remainingDistance(m)<=range;
-  });
+let alertMarker=null;
+function coreThreat(urgent=false) {
+  const air=alertRanges.airEnabled?alertRanges.air:0,ground=alertRanges.ground;
+  if(!ground&&!air)return;
+  let first,soonest=Infinity;
+  for(const m of gameData.monsters){
+    const range=m.isFlying?air:ground;
+    if(!range||m.health<=0)continue;
+    const distance=remainingDistance(m);
+    if(!(distance<=range))continue;
+    if(!urgent)return m;
+    // 只在降速时选择预计最先抵达的敌人。拖动倍速条只需判断有无威胁。
+    const eta=distance/Math.max(.1,m.speed||0);
+    if(eta<soonest){first=m;soonest=eta}
+  }
+  return first;
+}
+function threatLabel(m){
+  const end=monsterRoute(m).at(-1),cores=mapCores();
+  const index=cores.findIndex(c=>c.x===end.x&&c.y===end.y);
+  const target=cores.length>1&&index>=0?(index+1)+' 号核心':'核心';
+  const name=m.type==='boss'?'首领':m.isFlying?'无人机':gameData.monsterTypes.find(t=>t.id===m.type)?.name||'地面怪';
+  return name+'距'+target+' '+Number(remainingDistance(m).toFixed(1))+' 格';
 }
 function checkCoreAlert() {
   if (gameData.gameSpeed<=1 || performance.now()<forcedSpeedUntil) return;
-  const m=coreThreat();
+  const m=coreThreat(true);
   if (!m) return;
   normalSpeed();
   soundManager.playSound('alertSound');
-  sessionNotice((m.isFlying ? '无人机' : '地面怪')+'接近核心 · 已降至 1 倍速');
+  alertMarker={monster:m,end:monsterRoute(m).at(-1),until:performance.now()+2400};
+  sessionNotice(threatLabel(m)+' · 已降至 1 倍');
 }
 
 function bindSpeedSlider(slider) {
@@ -15565,8 +15726,9 @@ function bindSpeedSlider(slider) {
     const requested=pending;
     pending=0;
     normalSpeed();
-    if (!coreThreat()) return setSpeed(requested);
-    const confirmed=window.confirm('核心预警中，是否强制加速至 '+requested+' 倍？\n确认后 3 秒内可自由调速，危险未解除将恢复 1 倍。');
+    const threat=coreThreat(true);
+    if(!threat)return setSpeed(requested);
+    const confirmed=window.confirm(threatLabel(threat)+'。是否强制加速至 '+requested+' 倍？\n确认后 3 秒内可自由调速，危险未解除将恢复 1 倍。');
     gameData.lastTime=0;
     if (confirmed) {
       forcedSpeedUntil=performance.now()+3000;
@@ -16059,9 +16221,9 @@ function syncPauseTools() {
   foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
   const gauntlet=frontier.practice?.gauntlet;
-  document.querySelector('#pause-tools strong').textContent=gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  document.querySelector('#pause-tools strong').textContent=race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   const relics=document.getElementById('relic-list');
-  relics.querySelector('summary').textContent=gauntlet?'首领与护卫':'首领与遗物';
+  relics.querySelector('summary').textContent=race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;
   trials.pause();
   updatePauseVisibility();
@@ -16317,17 +16479,18 @@ function drawIntelMap(canvas,lanes,rows,focus){
   });
 }
 
-function openBattleIntel(){
+function openBattleIntel(showRace=false){
   if(gameData.gameState!=='game' || selectingTarget() || document.querySelector('dialog[open]'))return;
   if(isMobileVersion && gameData.selectedTower)document.getElementById('mobile-cancel').click();
   if(!gameData.isPaused)pauseBtn.click();
   if(isMobileVersion)toggleMobilePanel();
   else document.getElementById('player-skills').classList.add('hidden');
-  const intel=document.getElementById('battle-intel');
+  const timing=showRace===true&&race.active();
+  const intel=document.getElementById(timing?'relic-list':'battle-intel');
   foldPause(false);
   intel.open=true;
-  showBattleIntel();
-  intel.parentElement.scrollTop=0;
+  if(timing)intel.scrollIntoView({block:'nearest'});
+  else {showBattleIntel();intel.parentElement.scrollTop=0}
 }
 
 function pauseInBackground(){
@@ -16355,7 +16518,7 @@ function initSession() {
   document.getElementById('battle-intel').ontoggle=showBattleIntel;
   document.getElementById('pause-fold').onclick=()=>foldPause(!document.getElementById('pause-tools').classList.contains('folded'));
   waveStatus.parentElement.title='暂停并查看战场情报（I）';
-  waveStatus.parentElement.onclick=openBattleIntel;
+  waveStatus.parentElement.onclick=()=>openBattleIntel(true);
   pauseBtn.title='暂停 / 继续（空格）';
   speedBtn.title='点击恢复 1 倍速，数字键 1、2、4、8 快速调速';
   document.body.insertAdjacentHTML('beforeend','<dialog id="slot-dialog" aria-labelledby="slot-title"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="slot-title"></h2><p></p><div class="slot-list"></div></dialog>');
@@ -16619,13 +16782,38 @@ const fieldOps=(()=>{
     const r=canvas.getBoundingClientRect();
     return {x:Math.max(0,Math.min(17,Math.floor((e.clientX-r.left)*18/r.width))),y:Math.max(0,Math.min(11,Math.floor((e.clientY-r.top)*12/r.height)))};
   }
+  // 每轮每塔至多补十级，按实际报价的差额分配，保留一次升十级的折扣。
+  function balancePlan(towers,limit){
+    const layers=Array.from({length:MAX_TOWER_LEVEL},()=>[]);
+    const picks=[];
+    let cost=0,levels=0;
+    for(const t of towers){
+      if(t.level<MAX_TOWER_LEVEL)layers[t.level].push({t,n:0,paid:0,next:towerUpgradeCost(t)});
+    }
+    for(const layer of layers){
+      layer.sort((a,b)=>a.next-b.next);
+      for(const row of layer){
+        if(cost+row.next>limit)break;
+        if(!row.n)picks.push(row);
+        const t=row.t;
+        cost+=row.next;row.paid+=row.next;row.n++;levels++;
+        if(row.n<10&&t.level+row.n<MAX_TOWER_LEVEL){
+          row.next=towerUpgradeCost(t,row.n+1)-row.paid;
+          layers[t.level+row.n].push(row);
+        }
+      }
+    }
+    return {picks,cost,levels};
+  }
   function group(){
     const g=gameData;
     body.innerHTML=`<div class="op-pair"><div><canvas class="op-board"></canvas><p>点塔增减选择，拖动框选。金色外框代表已选。操作期间战斗暂停。</p></div>
       <div class="op-controls"><div class="op-line"><strong id="op-count"></strong><button id="op-all">全选</button><button id="op-clear">清空</button></div>
       <select id="op-type" aria-label="选择同类"><option value="">按建筑类型选择…</option></select>
       <div class="op-line"><label for="op-budget">花费上限</label><input type="number" id="op-budget" min="0" step="1" value="${Math.floor(g.money)}"></div>
-      <button id="op-one"></button><button id="op-ten"></button>
+      <div class="op-upgrade"><button id="op-one"></button><button id="op-ten"></button></div>
+      <button id="op-balance" aria-describedby="op-policy"></button>
+      <small id="op-policy">优先补低等级，同级先升花费少的。每座最多升 10 级，保留十级折扣。</small>
       <select id="op-aim" aria-label="批量索敌"><option value="">统一索敌…</option></select>
       <button id="op-sell" class="op-danger"></button><p id="op-result" role="status"></p></div></div>`;
     const canvas=body.querySelector('canvas');
@@ -16643,26 +16831,51 @@ const fieldOps=(()=>{
       const towers=[...selected].filter(t=>t.level<MAX_TOWER_LEVEL);
       return {towers,cost:towers.reduce((s,t)=>s+towerUpgradeCost(t,n),0)};
     }
+    const budget=$('op-budget'),balance=$('op-balance');
+    function applyPlan(picks,cost){
+      const limit=budget.valueAsNumber;
+      if(!g.isPaused||g.gameState!=='game'||!picks.length)return;
+      if(!Number.isSafeInteger(limit)||limit<0||cost>limit||cost>g.money)return refresh('超出预算或余额，未扣款。可减少选中数量。');
+      if(picks.some(({t,n,paid})=>!g.towers.includes(t)||towerUpgradeCost(t,n)!==paid))return refresh('建筑已变化，请重新确认。');
+      for(const {t,n,paid} of picks){
+        t.invested=(t.invested??t.price)+paid;
+        upgradeBy(t,n);recordUpgrade(t);
+      }
+      g.money-=cost;g.gameStats.moneySpent+=cost;
+      budget.value=limit-cost;
+      soundManager.playSound('towerUpgradeSound');sync('已升级 '+picks.length+' 座，花费 '+num(cost)+' 金');
+    }
+    function previewBalance(){
+      const limit=budget.valueAsNumber;
+      const valid=Number.isSafeInteger(limit)&&limit>=0;
+      const {picks,cost,levels}=balancePlan(selected,valid?Math.min(limit,g.money):0);
+      balance.disabled=!picks.length;
+      balance.textContent=!valid?'请输入非负整数预算':!selected.size?'按预算补级 · 请先选塔':
+        !picks.length?([...selected].some(t=>t.level<MAX_TOWER_LEVEL)?'按预算补级 · 金币或预算不足':'已全部满级'):
+        '按预算补级 · '+picks.length+' 座共升 '+levels+' 级 / '+num(cost)+' 金';
+      balance.onclick=()=>applyPlan(picks,cost);
+    }
+    budget.oninput=previewBalance;
     const refund=()=>[...selected].reduce((s,t)=>s+towerRefund(t),0);
     function refresh(msg=''){
       paint();$('op-count').textContent='已选 '+selected.size+' / '+g.towers.length;
       $('op-result').textContent=msg;
+      const aim=$('op-aim'),units=[...selected];
+      aim.disabled=!units.some(supportsAim);
+      for(const option of aim.options){
+        if(!option.value)continue;
+        const count=units.filter(t=>supportsMode(t,option.value)).length;
+        option.disabled=!count;
+        option.textContent=option.dataset.label+' · '+count+' 座';
+      }
       for(const [id,n] of [['op-one',1],['op-ten',10]]){
         const {cost,towers}=plan(n);
-        $(id).textContent='升级 '+n+' 级 · '+towers.length+' 座 / '+num(cost)+' 金';
+        $(id).innerHTML='升级 '+n+' 级<small>'+towers.length+' 座 / '+num(cost)+' 金</small>';
         $(id).disabled=!towers.length;
-        $(id).onclick=()=>{
-          const limit=$('op-budget').valueAsNumber;
-          if(!Number.isInteger(limit)||limit<0||cost>limit||cost>g.money)return refresh('超出预算或余额，未扣款。可减少选中数量。');
-          for(const t of towers){
-            t.invested=(t.invested??t.price)+towerUpgradeCost(t,n);
-            upgradeBy(t,n);recordUpgrade(t);
-          }
-          g.money-=cost;g.gameStats.moneySpent+=cost;
-          $('op-budget').value=limit-cost;
-          soundManager.playSound('towerUpgradeSound');sync('已升级 '+towers.length+' 座，花费 '+num(cost)+' 金');
-        };
+        const picks=towers.map(t=>({t,n,paid:towerUpgradeCost(t,n)}));
+        $(id).onclick=()=>applyPlan(picks,cost);
       }
+      previewBalance();
       $('op-sell').textContent='出售 · 返还 '+num(refund())+' 金';$('op-sell').disabled=!selected.size;
     }
     function sync(msg){
@@ -16688,9 +16901,13 @@ const fieldOps=(()=>{
     $('op-clear').onclick=()=>{selected.clear();refresh()};
     for(const type of new Set(g.towers.map(t=>t.type)))$('op-type').add(new Option(label({type}),type));
     $('op-type').onchange=e=>{selected=new Set(g.towers.filter(t=>t.type===e.target.value));e.target.value='';refresh()};
-    for(const btn of document.querySelectorAll('[data-aim]'))$('op-aim').add(new Option(btn.textContent,btn.dataset.aim));
+    for(const btn of document.querySelectorAll('[data-aim]')){
+      const option=new Option(btn.textContent,btn.dataset.aim);
+      option.dataset.label=btn.textContent;
+      $('op-aim').add(option);
+    }
     $('op-aim').onchange=e=>{
-      const towers=[...selected].filter(t=>supportsAim(t)&&!supportTowers.has(t.type));
+      const towers=[...selected].filter(t=>supportsMode(t,e.target.value));
       if(e.target.value)for(const t of towers)t.targetMode=e.target.value;
       e.target.value='';sync('已设置 '+towers.length+' 座可索敌建筑');
     };
@@ -16707,7 +16924,7 @@ const fieldOps=(()=>{
     const prefs=log().prefs??={};
     body.innerHTML='<h3>关键事件自动暂停</h3><p>选择需要停下来处理的事件。继续战斗后，同一次事件不会反复触发。</p>';
     for(const [id,title] of Object.entries({boss:'首领入场',danger:'建筑触发紧急护盾',manual:'清场后等待手动开波',meter:'显示实时性能监控'})){
-      if(id==='manual'&&(trials.active()||frontier.practice?.gauntlet))continue;
+      if(id==='manual'&&(trials.active()||race.active()||frontier.practice?.gauntlet))continue;
       const line=document.createElement('label');
       line.className='op-check';line.textContent=title;
       const input=document.createElement('input');
@@ -17018,7 +17235,7 @@ const frontier=(()=>{
     if(m.form==='虫母')m.phaseHint=m.health<=m.maxHealth*.5?'孵化':'虫母';
   }
   function spawn(fn){
-    const g=gameData,bag=g.rogue?.relics,day=mapConfigs[g.selectedMap].day;
+    const g=gameData,bag=g.rogue?.relics,day=practice?.race?.seed||mapConfigs[g.selectedMap].day;
     if(bag?.charge)g.skillPoints=Math.min(100,g.skillPoints+3);
     if(bag?.aegis)addCoreShield(4);
     if(bag){updateGameInfo();refreshEnergy()}
@@ -17032,7 +17249,12 @@ const frontier=(()=>{
     const g=gameData;
     g.rogue=null;g.currentWave=practice.wave-1;
     // 首领远征使用固定 12 波并在清场后结算，普通沙盒仍保持无尽演练。
-    g.waveSettings.endlessMode=!practice.gauntlet;
+    g.waveSettings.endlessMode=!practice.gauntlet&&!practice.race;
+    if(practice.race){
+      race.reset();
+      waveStatus.parentElement.dataset.label='竞速用时';
+      waveStatus.parentElement.title='暂停并查看分段成绩和敌情';
+    }
     if(practice.trial)g.endlessMode.active=true;
     g.challengeMode='standard';
   }
@@ -17048,6 +17270,11 @@ const frontier=(()=>{
   }
   function leave(){
     if(!practice)return;
+    if(practice.race){
+      waveStatus.parentElement.dataset.label='场上怪物';
+      waveStatus.parentElement.title='暂停并查看战场情报（I）';
+      $('relic-list').open=false;
+    }
     Object.assign(gameData,previous);practice=previous=null;
     refreshSlots();
   }
@@ -17202,7 +17429,7 @@ const frontier=(()=>{
     };
   }
   function show(key){
-    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],gauntlet:['首领远征',gauntlet],trials:['战术试炼',()=>trials.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
+    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],gauntlet:['首领远征',gauntlet],trials:['战术试炼',()=>trials.show(main)],race:['竞速防线',()=>race.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
       models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory]};
     const nav=lab.querySelector('nav');nav.replaceChildren();
     for(const [id,[title]] of Object.entries(tabs)){
@@ -17226,6 +17453,7 @@ const frontier=(()=>{
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="relic-list" name="pause-sections"><summary>首领与遗物</summary><section></section></details>');
     $('relic-list').ontoggle=()=>{
       const section=$('relic-list').querySelector('section');
+      if(practice?.race){if($('relic-list').open)race.brief(section);return}
       if(practice?.gauntlet){
         section.replaceChildren();
         for(const wave of [gameData.currentWave,gameData.currentWave+1]){
@@ -17756,7 +17984,167 @@ const trials=(()=>{
       footer.append(next);
     }
   }
-  return {show,active,current,final,number,label,report,pause,brief,status};
+  return {lineup,show,active,current,final,number,label,report,pause,brief,status};
+})();
+
+</script>
+  <script>
+// 竞速使用独立的模拟时钟，记录只在守住全部波次后写入本机。
+const race=(()=>{
+  const $=id=>document.getElementById(id);
+  const courses=[
+    {map:'classic',name:'弯道冲刺',seed:171,gold:1700,targets:[35,55,90],
+      hint:'在第一个折角布置火力。等重甲进入射程再开快兵波，让两队在弯道相遇。',
+      waves:[{normal:9},{fast:10},{heavy:5,normal:6},{fast:9,heavy:4},{sprinter:12},{shield:5,normal:8},{fast:9,heavy:7},{mech:5,sprinter:10}]},
+    {map:'tide',name:'双岸追风',seed:389,gold:3200,targets:[55,80,120],
+      hint:'两岸的无人机反向直飞。把防空炮设在地图中段，地面火力分守两条折返线。',
+      waves:[{fast:12},{drone:8},{heavy:8,normal:5},{drone:8,fast:6},{sprinter:14},{shield:8,drone:7},{heavy:10,healer:3},{drone:15},{mech:7,fast:9},{sprinter:9,drone:12}]},
+    {map:'compass',name:'风眼决胜',seed:857,gold:4800,targets:[80,110,220],
+      hint:'四路共用核心，射程先覆盖交汇处。留技能应对后半程的装甲和治疗编队。',
+      waves:[{normal:16},{fast:16},{shield:8,heavy:8},{mech:8,fast:8},{drone:16},{sprinter:16,heavy:4},
+        {shielder:8,fast:12},{heavy:12,healer:4},{carapace:12,drone:8},{mech:12,sprinter:8},{shield:12,healer:6},{heavy:12,drone:12,fast:8}]}
+  ];
+  const active=()=>frontier.practice?.race;
+  const final=()=>active()&&gameData.currentWave>=active().waves.length;
+  const current=()=>active()?.waves[gameData.currentWave-1];
+  const key=s=>sessionKey+'.race.v1.'+s.map;
+  let selected=0,carry=0,leaks=0,seed=0,best,total=0,splits=[];
+  function read(s){
+    try{
+      const value=JSON.parse(localStorage.getItem(key(s)));
+      const ms=typeof value==='number'?value:value?.ms;
+      if(Number.isSafeInteger(ms)&&ms>0){
+        const marks=value?.splits;
+        const valid=Array.isArray(marks)&&marks.length===3&&marks.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<=ms&&(!i||n>=marks[i-1]));
+        return {ms,splits:valid?marks:[]};
+      }
+    }catch{}
+    return {ms:0,splits:[]};
+  }
+  function reset(){
+    carry=leaks=0;seed=active().seed;best=read(active());splits=[];
+    total=active().waves.reduce((n,w)=>n+Object.values(w).reduce((a,b)=>a+b,0),0);
+  }
+  function random(){
+    seed=seed*16807%2147483647;
+    return seed/2147483647;
+  }
+  const score=()=>gameData.skillClock+leaks*5000;
+  const pad=n=>String(n).padStart(2,'0');
+  const time=ms=>Math.floor(ms/60000)+':'+pad(Math.floor(ms/1000)%60)+'.'+pad(Math.floor(ms%1000/10));
+  const medal=(s,ms)=>['金牌','银牌','铜牌'][s.targets.findIndex(t=>ms<=t*1000)]||'完赛';
+  function show(main){
+    main.innerHTML=`<div class="race-courses"></div><div class="op-pair trial-grid race-grid">
+      <div><canvas class="op-board" aria-label="赛道路线"></canvas>
+      <div id="race-waves" aria-label="查看各波敌情"></div><div class="trial-units" aria-live="polite"></div></div>
+      <div class="op-controls"><h3 id="race-title"></h3><small id="race-info"></small>
+      <div class="race-medals"></div><p id="race-hint"></p>
+      <button id="race-play">开始竞速　→</button></div></div>
+      <p class="trial-foot">开局暂停布防。清场即开下一波，也可提前叠波。按战斗时间计分，暂停不计时，倍速同步加快计时。每漏一只加 5 秒，失守不计成绩。每处理完四分之一敌人记录一次用时，暂停或结算可与个人最佳对比。仅保存本机最佳，不占存档位。</p>`;
+    const list=main.querySelector('.race-courses');
+    function select(i){
+      selected=i;
+      const s=courses[i],map=mapConfigs[s.map];
+      for(const [j,btn] of [...list.children].entries())btn.setAttribute('aria-pressed',String(i===j));
+      drawPreview(main.querySelector('canvas'),map);
+      $('race-title').textContent=map.name+' · '+s.waves.length+' 波';
+      $('race-info').textContent=s.gold.toLocaleString('zh-CN')+' 初始金币　普通难度';
+      $('race-hint').textContent=s.hint;
+      main.querySelector('.race-medals').innerHTML=s.targets.map((t,k)=>'<span>'+['金牌','银牌','铜牌'][k]+'<b>'+time(t*1000).slice(0,-3)+'</b></span>').join('');
+      const row=$('race-waves');row.replaceChildren();
+      for(const [k,wave] of s.waves.entries()){
+        const b=document.createElement('button');b.textContent=k+1;b.setAttribute('aria-label','第 '+(k+1)+' 波');
+        b.onclick=()=>{
+          for(const o of row.children)o.setAttribute('aria-pressed',String(o===b));
+          trials.lineup(main.querySelector('.trial-units'),wave,s);
+        };
+        row.append(b);
+      }
+      row.firstChild.click();
+      $('race-play').onclick=()=>frontier.simulate({race:s,gold:s.gold,wave:1,waves:s.waves.length},s.map);
+    }
+    courses.forEach((s,i)=>{
+      const b=document.createElement('button'),pb=read(s).ms;
+      b.dataset.course=s.map;
+      b.innerHTML='<b>'+s.name+'</b><span>'+(pb?medal(s,pb)+' '+time(pb):'暂无成绩')+'</span>';
+      b.onclick=()=>select(i);list.append(b);
+    });
+    select(selected);
+  }
+  function frame(){
+    const g=gameData,dt=g.deltaTime;
+    if(g.isPaused||g.isVictory||g.isGameOver)return;
+    checkCoreAlert();
+    // 只累积本帧实际推进的模拟时间。预警降速或暂停后立即停止追帧。
+    const speed=g.gameSpeed;
+    carry+=Math.min(400,dt*1000*speed);
+    try{
+      while(carry>=50-1e-7){
+        carry-=50;
+        g.deltaTime=.05/speed;
+        updateStep(true,.05);
+        // 提前开波会改变出场时机。按已击杀或抵达核心的敌人数比较相同进度。
+        while(splits.length<3&&(g.currentGameKills+leaks)*4>=total*(splits.length+1))splits.push(score());
+        if(g.isPaused||g.isVictory||g.isGameOver||g.gameSpeed!==speed){carry=0;break}
+      }
+    }finally{g.deltaTime=dt}
+  }
+  function status(){
+    const done=final();
+    hudText(waveStatus,time(score()).slice(0,-1));
+    if(nextWaveBtn.disabled!==done)nextWaveBtn.disabled=done;
+    hudText(nextWaveBtn,done?'最后一波':'提前下一波');
+  }
+  function back(){changeGameState('menu');frontier.show('race')}
+  function checkpoints(host,reference){
+    const row=document.createElement('div');row.className='race-splits';
+    for(let i=0;i<3;i++){
+      const actual=splits[i],pb=reference.splits[i];
+      const cell=document.createElement('div');
+      const diff=actual-pb;
+      const compare=actual==null?(pb?'最佳 '+time(pb):'未到达'):!pb?'':diff===0?'持平':(diff<0?'快 ':'慢 ')+(Math.abs(diff)/1000).toFixed(2)+' 秒';
+      cell.innerHTML='<small>'+(i+1)*25+'%</small><strong>'+(actual==null?'—':time(actual))+'</strong><span>'+compare+'</span>';
+      if(actual!=null&&pb)cell.className=diff<0?'ahead':diff>0?'behind':'';
+      row.append(cell);
+    }
+    host.append(row);
+  }
+  function brief(section){
+    const s=active(),g=gameData;
+    section.innerHTML='<p>'+s.name+' · '+time(score())+'<br>漏怪 '+leaks+' 只　罚时 '+leaks*5+' 秒<br>个人最佳 '+(best.ms?time(best.ms):'暂无成绩')+'</p>';
+    checkpoints(section,best);
+    for(const k of [g.currentWave-1,g.currentWave]){
+      if(!s.waves[k])continue;
+      const list=document.createElement('div');list.className='trial-units';
+      section.append('第 '+(k+1)+' 波',list);trials.lineup(list,s.waves[k],s);
+    }
+    const row=document.createElement('div');row.className='op-launch';
+    for(const [name,fn] of [['重试',()=>startGame('normal')],['赛道列表',back]]){
+      const b=document.createElement('button');b.textContent=name;
+      b.onclick=()=>{if(confirm('放弃本次竞速，'+name+'？'))fn()};
+      row.append(b);
+    }
+    section.append(row);
+    const panel=$('pause-tools');
+    panel.scrollTop+=section.parentElement.getBoundingClientRect().top-panel.getBoundingClientRect().top-8;
+  }
+  function report(screen,won){
+    const s=active(),ms=score(),old=read(s);
+    let text=won?'个人最佳 '+time(old.ms):'未完赛，本次不计成绩';
+    if(won&&(!old.ms||ms<old.ms)){
+      text=old.ms?'刷新纪录 · 快了 '+time(old.ms-ms):'首次完赛';
+      try{localStorage.setItem(key(s),JSON.stringify({ms,splits}))}catch{text='浏览器未允许保存纪录'}
+    }
+    screen.querySelector('header time').textContent='用时 '+time(gameData.skillClock);
+    screen.querySelector('.report-map').textContent='竞速防线 · '+s.name;
+    const result=document.createElement('section');result.className='trial-result race-result';
+    result.innerHTML='<b>'+(won?medal(s,ms)+'　'+time(ms):'未完赛')+'</b><div>漏怪 '+leaks+' 只 · 罚时 '+leaks*5+' 秒</div><div>'+text+'</div>';
+    checkpoints(result,old);
+    screen.querySelector('footer').before(result);
+    const home=screen.querySelector('.report-home');home.textContent='赛道列表';home.onclick=back;
+    const retry=screen.querySelector('footer button:last-child');retry.textContent='重试赛道';retry.onclick=()=>startGame('normal');
+  }
+  return {active,final,current,reset,random,show,frame,status,brief,report,score,breach:()=>leaks++};
 })();
 
 </script>
@@ -17764,7 +18152,7 @@ const trials=(()=>{
 // 蓝图只描述位置和索敌偏好。部署必须经由正常建造流程，由当前版本结算费用。
 const blueprints=(()=>{
   const key=sessionKey+'.blueprints.v1';
-  const modes=new Set(['nearest','farthest','highest','lowest','core']);
+  const modes=new Set(['nearest','farthest','highest','lowest','core','boss','air']);
   const $=id=>document.getElementById(id);
   let slot=0;
   function read(){
@@ -17872,7 +18260,7 @@ const blueprints=(()=>{
           g.selectedTower=t.type;placeTower(t.x,t.y,true);
           if(g.towers.length!==n+1)break;
           const tower=g.towers[n];
-          if(supportsAim(tower)&&modes.has(t.aim))tower.targetMode=t.aim;
+          if(supportsMode(tower,t.aim)&&modes.has(t.aim))tower.targetMode=t.aim;
           placed.push({t:tower,voucher});
         }
         fieldOps.remember(placed);
@@ -18167,7 +18555,7 @@ const coverage=(()=>{
 </script>
   <script>
 // 显示版本号
-console.log('终极塔防 V6.2.0');
+console.log('终极塔防 V6.3.0');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -18238,7 +18626,7 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V6.2.0';
+  versionElement.textContent = 'V6.3.0';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();

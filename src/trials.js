@@ -179,5 +179,5 @@ const trials=(()=>{
       footer.append(next);
     }
   }
-  return {show,active,current,final,number,label,report,pause,brief,status};
+  return {lineup,show,active,current,final,number,label,report,pause,brief,status};
 })();

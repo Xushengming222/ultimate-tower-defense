@@ -1,6 +1,7 @@
 // 每个设备、版本各自保留三个独立战局。
 const sessionKey = 'td.session.v1.' + document.documentElement.dataset.device + '.' + document.documentElement.dataset.edition;
 const alertRanges = {ground: 6, air: 5, airEnabled:true};
+let intelFilter='all';
 const routeLengths = new WeakMap();
 let lastSaved = 0, pauseStarted = 0, noticeTimeout;
 
@@ -623,6 +624,18 @@ function showBattleIntel(){
   }
   const section=details.querySelector('section');
   section.replaceChildren();
+  const filter=document.createElement('select');
+  filter.className='intel-filter';
+  filter.setAttribute('aria-label','筛选敌人类型');
+  filter.add(new Option('全部敌人','all'));
+  [...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting).forEach(row=>{
+    const type=g.monsterTypes.find(m=>m.id===row.type);
+    filter.add(new Option((type?.name||row.type)+' · '+(row.alive+row.waiting),row.type));
+  });
+  if(![...filter.options].some(o=>o.value===intelFilter))intelFilter='all';
+  filter.value=intelFilter;
+  filter.onchange=()=>{intelFilter=filter.value;showBattleIntel()};
+  section.append(filter);
   const line=(kind,...texts)=>{
     const row=document.createElement('div');
     row.className=kind;
@@ -684,6 +697,7 @@ function showBattleIntel(){
     line('intel-head','点按看对策','在场','待入场');
     const sorted=[...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting);
     for(const row of sorted){
+      if(intelFilter!=='all'&&row.type!==intelFilter)continue;
       const type=g.monsterTypes.find(m=>m.id===row.type);
       const item=line('intel-enemy',type?.name||row.type,row.alive||'—',row.waiting||'—');
       const forms=row.type==='boss'?[...new Set(g.monsters.filter(m=>m.type==='boss'&&m.health>0).map(m=>m.form))]:null;

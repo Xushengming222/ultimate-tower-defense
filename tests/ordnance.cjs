@@ -94,6 +94,10 @@ const assert=require('node:assert/strict');
    assert.ok(await page.evaluate(()=>gameData.isPaused));
    assert.match(await page.innerText('#battle-intel'),/待入场 2/);
    assert.match(await page.innerText('#battle-intel'),/最先到达/);
+   await page.selectOption('#battle-intel .intel-filter','drone');
+   assert.equal(await page.locator('#battle-intel .intel-enemy').count(),1);
+   assert.match(await page.innerText('#battle-intel .intel-enemy'),/无人机/);
+   await page.selectOption('#battle-intel .intel-filter','all');
    if(phone){
     await page.evaluate(()=>document.getElementById('battle-intel').open=false);
     await press('#mobile-intel-btn');

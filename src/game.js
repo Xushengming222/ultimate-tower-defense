@@ -1426,6 +1426,8 @@ const contracts=[
   {id:'overdrive',name:'超载协议',icon:'fire',text:'炮塔攻击伤害 +28%',risk:'新怪物生命 +14%',max:5},
   {id:'rush',name:'极速悬赏',icon:'forward',text:'击杀赏金 +35%',risk:'新怪物移速 +10%',max:4},
   {id:'focus',name:'远距聚焦',icon:'bullseye',text:'炮塔射程 +1 格',risk:'建筑受到的伤害 +20%',max:3},
+  {id:'overclock',name:'脉冲超频',icon:'tachometer',text:'炮塔攻速 +6%',max:5},
+  {id:'salvage',name:'战场回收',icon:'recycle',text:'立即获得 450 金币，并恢复 8 点核心生命'},
   {id:'supply',name:'战地补给',icon:'medkit',text:'立即恢复 20 点生命和 40 点护盾'},
   {id:'charge',name:'能量补给',icon:'battery-full',text:'立即补满技能点，获得 20 点护盾'},
   {id:'credit',name:'紧急融资',icon:'bank',text:'立即获得金币'},
@@ -1489,6 +1491,7 @@ function showContracts() {
       if(card.max)run.ranks[id]=contractRank(id)+1;
       if(id==='credit')earnGold(cash);
       if(id==='loan'){earnGold(2*cash);g.coreHealth=Math.max(1,g.coreHealth-20)}
+      if(id==='salvage'){earnGold(450);g.coreHealth=Math.min(100,g.coreHealth+8)}
       if(id==='supply'){g.coreHealth=Math.min(100,g.coreHealth+20);addCoreShield(40)}
       if(id==='charge'){g.skillPoints=skillCapacity;addCoreShield(20)}
       dialog.close();
@@ -2351,6 +2354,7 @@ function activateSkill(skillId) {
   }
   if(gameData.towers.some(t=>t.type===skillId)) recordCast('tower-',skillId);
   activateSkillEffect(skillId);
+  soundManager.playSound('skillSound');
 
   // 设置冷却时间（根据等级减少冷却）
   const currentCooldownTime = skill.cooldown * Math.max(0.5, 1 - (skill.level - 1) * 0.125);
@@ -2652,6 +2656,7 @@ function startWave() {
     gameData.totalMonstersInWave = 0;
   }
   gameData.currentWave++;
+  soundManager.playSound('waveStartSound');
   updateAchievementMaxWave(gameData.currentWave);
   gameData.pendingWaveGold += waveBonus(gameData.currentWave);
   updateGameInfo();
@@ -2985,6 +2990,11 @@ function triggerEndlessEvent() {
 }
 
 // 生成怪物
+const eliteAffixes = [
+  {id:'armored',name:'装甲',health:1.24,speed:1,reward:1.2},
+  {id:'swift',name:'迅捷',health:.92,speed:1.28,reward:1.15},
+  {id:'regenerator',name:'再生',health:1.08,speed:1,reward:1.25}
+];
 function generateMonsters() {
   const isBossWave = gameData.currentWave === gameData.waveSettings.bossWave ||
     (gameData.currentWave % 20 === 0) ||
@@ -3144,11 +3154,13 @@ function generateMonsters() {
     let {health, speed, coreDamage} = monsterStats(monsterData, gameData.currentWave, difficulty);
 
     // 生成精英怪物
-    let isElite = false;
+    let isElite = false, eliteAffix = null;
     if (gameData.waveSettings.endlessMode && Math.random() < eliteMonsterChance) {
       isElite = true;
+      eliteAffix = eliteAffixes[Math.floor(Math.random()*eliteAffixes.length)];
       health *= gameData.waveSettings.eliteMonsterHealthMultiplier;
-      speed *= gameData.waveSettings.eliteMonsterSpeedMultiplier;
+      health *= eliteAffix.health;
+      speed *= gameData.waveSettings.eliteMonsterSpeedMultiplier * eliteAffix.speed;
       coreDamage = Math.round(coreDamage * 1.35);
     }
 
@@ -3157,7 +3169,7 @@ function generateMonsters() {
       id: `monster-${gameData.currentWave}-${Date.now()}-${i}`,
       type: monsterType,
       spawnWave: gameData.currentWave,
-      name: isElite ? `精英${monsterData.name}` : monsterData.name,
+      name: isElite ? `${eliteAffix.name}精英${monsterData.name}` : monsterData.name,
       health: health,
       maxHealth: health,
       speed: speed,
@@ -3172,7 +3184,9 @@ function generateMonsters() {
       knockbackDuration: 0,
       slowDuration: 0,
       isElite: isElite,
-      reward: isElite ? Math.floor(monsterData.reward * gameData.waveSettings.eliteMonsterRewardMultiplier) : monsterData.reward,
+      eliteAffix: eliteAffix?.id || null,
+      eliteAffixTimer: 0,
+      reward: isElite ? Math.floor(monsterData.reward * gameData.waveSettings.eliteMonsterRewardMultiplier * eliteAffix.reward) : monsterData.reward,
       isInvulnerable: false,
       invulnerableDuration: 0,
       isBomberActivated: false,
@@ -3262,6 +3276,8 @@ function generateBoss() {
     console.error('未找到BOSS数据:', gameData.waveSettings.bossMonster);
     return;
   }
+
+  soundManager.playSound('bossAlertSound');
 
   // 应用难度乘数和波数加成
   const difficulty = gameData.difficultySettings[gameData.difficulty];
@@ -4305,6 +4321,7 @@ function executePlayerSkill(skill) {
   // 更新统计
   gameData.gameStats.skillsUsed++;
   recordCast('player-',skill.id);
+  soundManager.playSound('skillSound');
 
   switch (skill.id) {
     case 'force':

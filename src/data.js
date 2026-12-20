@@ -1,92 +1,76 @@
-// 音效管理
+// 离线音频管理。使用 WebAudio 生成短音效和低占用环境音乐，不依赖外部文件。
 const soundManager = {
-  musicEnabled: true,
-  sfxEnabled: true,
-  musicVolume: 0.5,
-  sfxVolume: 0.7,
-
+  musicEnabled: true, sfxEnabled: true, musicVolume: .32, sfxVolume: .62,
+  context: null, musicGain: null, sfxGain: null, musicTimer: null, musicStep: 0, unlocked: false,
+  lastPlayed: new Map(), settingsKey: 'td.audioSettings',
   init() {
-    this.setMusicVolume(this.musicVolume);
-    this.setSfxVolume(this.sfxVolume);
-    document.addEventListener('click', this.tryPlayBackgroundMusic.bind(this), { once: true });
+    try {
+      const saved=JSON.parse(localStorage.getItem(this.settingsKey)||'{}');
+      if(typeof saved.musicEnabled==='boolean')this.musicEnabled=saved.musicEnabled;
+      if(typeof saved.sfxEnabled==='boolean')this.sfxEnabled=saved.sfxEnabled;
+      if(Number.isFinite(saved.musicVolume))this.musicVolume=saved.musicVolume;
+      if(Number.isFinite(saved.sfxVolume))this.sfxVolume=saved.sfxVolume;
+    } catch {}
+    document.addEventListener('pointerdown',()=>{this.unlocked=true;this.tryPlayBackgroundMusic()},{once:true,passive:true});
   },
-
-  tryPlayBackgroundMusic() {
-    if (this.musicEnabled) {
-      const bgMusic = document.getElementById('bgMusic');
-      if (bgMusic) {
-        bgMusic.play().catch(e => {
-          console.log('背景音乐播放失败，需要用户交互:', e);
-        });
-      }
-    }
+  save(){try{localStorage.setItem(this.settingsKey,JSON.stringify({musicEnabled:this.musicEnabled,sfxEnabled:this.sfxEnabled,musicVolume:this.musicVolume,sfxVolume:this.sfxVolume}))}catch{}},
+  ensureContext(){
+    if(this.context)return this.context;
+    const AudioContext=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContext)return null;
+    try{
+      this.context=new AudioContext();
+      this.musicGain=this.context.createGain(); this.sfxGain=this.context.createGain();
+      this.musicGain.gain.value=this.musicEnabled?this.musicVolume:0;
+      this.sfxGain.gain.value=this.sfxEnabled?this.sfxVolume:0;
+      this.musicGain.connect(this.context.destination); this.sfxGain.connect(this.context.destination);
+    }catch{this.context=null}
+    return this.context;
   },
-
-  // 群攻可在同一帧触发上千次命中，合并短时间内相同的战斗音效。
-  lastPlayed: new Map(),
-  playSound(id) {
-    if (!this.sfxEnabled) return;
-
-    if (id === 'enemyHitSound' || id === 'shieldHitSound' || id === 'enemyDieSound') {
-      const now = performance.now();
-      if (now - (this.lastPlayed.get(id) ?? -Infinity) < 50) return;
-      this.lastPlayed.set(id, now);
-    }
-    const sound = document.getElementById(id);
-    if (sound) {
-      const soundClone = sound.cloneNode();
-      soundClone.volume = this.sfxVolume;
-      soundClone.play().catch(e => {
-        console.log(`音效播放失败: ${id}`, e);
-      });
-    }
+  resume(){const c=this.ensureContext();if(c?.state==='suspended')c.resume().catch(()=>{});return c},
+  tryPlayBackgroundMusic(){if(this.musicEnabled)this.playBackgroundMusic()},
+  tone(frequency,duration=.08,type='sine',volume=.18,offset=0,group='sfx',slide=0){
+    const c=this.resume(),out=group==='music'?this.musicGain:this.sfxGain;
+    if(!c||!out||!frequency)return;
+    const start=c.currentTime+offset,osc=c.createOscillator(),gain=c.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(frequency,start);
+    if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(30,frequency+slide),start+duration);
+    gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0001,volume),start+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(out);osc.start(start);osc.stop(start+duration+.03);
   },
-
-  playBackgroundMusic() {
-    if (!this.musicEnabled) return;
-
-    const bgMusic = document.getElementById('bgMusic');
-    if (bgMusic) {
-      bgMusic.volume = this.musicVolume;
-      bgMusic.play().catch(e => {
-        console.log('背景音乐播放失败:', e);
-      });
-    }
+  playSound(id){
+    if(!this.sfxEnabled || !this.unlocked)return;
+    const now=performance.now(),rapid=['enemyHitSound','shieldHitSound','enemyDieSound'];
+    if(rapid.includes(id)&&now-(this.lastPlayed.get(id)||-Infinity)<55)return;
+    this.lastPlayed.set(id,now);
+    const patterns={
+      buttonClickSound:[[520,.045,'sine',.12,0,80]],
+      towerPlaceSound:[[260,.08,'triangle',.18,0,180],[520,.1,'sine',.12,.06,120]],
+      towerUpgradeSound:[[392,.08,'triangle',.15,0,120],[587,.1,'triangle',.16,.07,180],[784,.13,'sine',.13,.14,220]],
+      enemyHitSound:[[150,.035,'square',.045,0,-50]], enemyDieSound:[[360,.08,'triangle',.08,0,-160]],
+      shieldHitSound:[[95,.12,'sawtooth',.1,0,45]], unfreezeSound:[[300,.08,'sine',.08,0,180],[600,.12,'sine',.06,.07,220]],
+      alertSound:[[330,.13,'square',.08,0,100],[660,.17,'square',.06,.16,120]],
+      waveStartSound:[[392,.12,'triangle',.08,0,120],[523,.16,'triangle',.07,.11,160]],
+      bossAlertSound:[[110,.2,'sawtooth',.1,0,35],[165,.22,'sawtooth',.08,.17,55],[220,.3,'square',.06,.35,80]],
+      coreDamageSound:[[82,.16,'sawtooth',.13,0,-35]], skillSound:[[260,.08,'sine',.08,0,180],[520,.12,'sine',.07,.06,260],[780,.16,'sine',.05,.14,300]],
+      gameOverSound:[[220,.2,'sawtooth',.11,0,-50],[147,.25,'sawtooth',.09,.18,-40],[98,.38,'sine',.07,.4,-30]],
+      victorySound:[[523,.1,'triangle',.08,0,80],[659,.1,'triangle',.08,.09,80],[784,.14,'triangle',.09,.18,110],[1047,.24,'sine',.08,.31,150]]
+    }[id];
+    if(!patterns)return;
+    for(const [f,d,t,v,o,s] of patterns)this.tone(f,d,t,v,o,'sfx',s);
   },
-
-  pauseBackgroundMusic() {
-    const bgMusic = document.getElementById('bgMusic');
-    if (bgMusic) {
-      bgMusic.pause();
-    }
+  playBackgroundMusic(){
+    if(!this.musicEnabled || !this.unlocked)return;
+    this.resume(); if(this.musicTimer)return;
+    const notes=[196,246.94,293.66,246.94,174.61,220,261.63,220];
+    const tick=()=>{if(!this.musicEnabled)return;const n=notes[this.musicStep++%notes.length];this.tone(n,.7,'sine',.045,0,'music',n*.015);this.tone(n*2,.32,'triangle',.018,.18,'music',0)};
+    tick();this.musicTimer=setInterval(tick,900);
   },
-
-  setMusicVolume(volume) {
-    this.musicVolume = volume;
-    const bgMusic = document.getElementById('bgMusic');
-    if (bgMusic) {
-      bgMusic.volume = volume;
-    }
-  },
-
-  setSfxVolume(volume) {
-    this.sfxVolume = volume;
-  },
-
-  toggleMusic() {
-    this.musicEnabled = !this.musicEnabled;
-    if (this.musicEnabled) {
-      this.playBackgroundMusic();
-    } else {
-      this.pauseBackgroundMusic();
-    }
-    return this.musicEnabled;
-  },
-
-  toggleSfx() {
-    this.sfxEnabled = !this.sfxEnabled;
-    return this.sfxEnabled;
-  }
+  pauseBackgroundMusic(){if(this.musicTimer){clearInterval(this.musicTimer);this.musicTimer=null}if(this.context&&this.musicGain)this.musicGain.gain.setTargetAtTime(0,this.context.currentTime,.04)},
+  setMusicVolume(volume){this.musicVolume=Math.max(0,Math.min(1,Number(volume)||0));if(this.musicGain)this.musicGain.gain.setTargetAtTime(this.musicEnabled?this.musicVolume:0,this.context.currentTime,.03);this.save()},
+  setSfxVolume(volume){this.sfxVolume=Math.max(0,Math.min(1,Number(volume)||0));if(this.sfxGain)this.sfxGain.gain.setTargetAtTime(this.sfxEnabled?this.sfxVolume:0,this.context.currentTime,.03);this.save()},
+  toggleMusic(){this.musicEnabled=!this.musicEnabled;if(this.musicEnabled){if(this.musicGain)this.musicGain.gain.setTargetAtTime(this.musicVolume,this.context.currentTime,.03);this.playBackgroundMusic()}else{this.pauseBackgroundMusic()}this.save();return this.musicEnabled},
+  toggleSfx(){this.sfxEnabled=!this.sfxEnabled;if(this.sfxGain)this.sfxGain.gain.setTargetAtTime(this.sfxEnabled?this.sfxVolume:0,this.context.currentTime,.03);this.save();return this.sfxEnabled}
 };
 
 // 游戏数据

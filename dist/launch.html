@@ -3807,95 +3807,79 @@ ${gameControls}
 
 </script>
   <script>
-// 音效管理
+// 离线音频管理。使用 WebAudio 生成短音效和低占用环境音乐，不依赖外部文件。
 const soundManager = {
-  musicEnabled: true,
-  sfxEnabled: true,
-  musicVolume: 0.5,
-  sfxVolume: 0.7,
-
+  musicEnabled: true, sfxEnabled: true, musicVolume: .32, sfxVolume: .62,
+  context: null, musicGain: null, sfxGain: null, musicTimer: null, musicStep: 0, unlocked: false,
+  lastPlayed: new Map(), settingsKey: 'td.audioSettings',
   init() {
-    this.setMusicVolume(this.musicVolume);
-    this.setSfxVolume(this.sfxVolume);
-    document.addEventListener('click', this.tryPlayBackgroundMusic.bind(this), { once: true });
+    try {
+      const saved=JSON.parse(localStorage.getItem(this.settingsKey)||'{}');
+      if(typeof saved.musicEnabled==='boolean')this.musicEnabled=saved.musicEnabled;
+      if(typeof saved.sfxEnabled==='boolean')this.sfxEnabled=saved.sfxEnabled;
+      if(Number.isFinite(saved.musicVolume))this.musicVolume=saved.musicVolume;
+      if(Number.isFinite(saved.sfxVolume))this.sfxVolume=saved.sfxVolume;
+    } catch {}
+    document.addEventListener('pointerdown',()=>{this.unlocked=true;this.tryPlayBackgroundMusic()},{once:true,passive:true});
   },
-
-  tryPlayBackgroundMusic() {
-    if (this.musicEnabled) {
-      const bgMusic = document.getElementById('bgMusic');
-      if (bgMusic) {
-        bgMusic.play().catch(e => {
-          console.log('背景音乐播放失败，需要用户交互:', e);
-        });
-      }
-    }
+  save(){try{localStorage.setItem(this.settingsKey,JSON.stringify({musicEnabled:this.musicEnabled,sfxEnabled:this.sfxEnabled,musicVolume:this.musicVolume,sfxVolume:this.sfxVolume}))}catch{}},
+  ensureContext(){
+    if(this.context)return this.context;
+    const AudioContext=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContext)return null;
+    try{
+      this.context=new AudioContext();
+      this.musicGain=this.context.createGain(); this.sfxGain=this.context.createGain();
+      this.musicGain.gain.value=this.musicEnabled?this.musicVolume:0;
+      this.sfxGain.gain.value=this.sfxEnabled?this.sfxVolume:0;
+      this.musicGain.connect(this.context.destination); this.sfxGain.connect(this.context.destination);
+    }catch{this.context=null}
+    return this.context;
   },
-
-  // 群攻可在同一帧触发上千次命中，合并短时间内相同的战斗音效。
-  lastPlayed: new Map(),
-  playSound(id) {
-    if (!this.sfxEnabled) return;
-
-    if (id === 'enemyHitSound' || id === 'shieldHitSound' || id === 'enemyDieSound') {
-      const now = performance.now();
-      if (now - (this.lastPlayed.get(id) ?? -Infinity) < 50) return;
-      this.lastPlayed.set(id, now);
-    }
-    const sound = document.getElementById(id);
-    if (sound) {
-      const soundClone = sound.cloneNode();
-      soundClone.volume = this.sfxVolume;
-      soundClone.play().catch(e => {
-        console.log(`音效播放失败: ${id}`, e);
-      });
-    }
+  resume(){const c=this.ensureContext();if(c?.state==='suspended')c.resume().catch(()=>{});return c},
+  tryPlayBackgroundMusic(){if(this.musicEnabled)this.playBackgroundMusic()},
+  tone(frequency,duration=.08,type='sine',volume=.18,offset=0,group='sfx',slide=0){
+    const c=this.resume(),out=group==='music'?this.musicGain:this.sfxGain;
+    if(!c||!out||!frequency)return;
+    const start=c.currentTime+offset,osc=c.createOscillator(),gain=c.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(frequency,start);
+    if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(30,frequency+slide),start+duration);
+    gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0001,volume),start+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(out);osc.start(start);osc.stop(start+duration+.03);
   },
-
-  playBackgroundMusic() {
-    if (!this.musicEnabled) return;
-
-    const bgMusic = document.getElementById('bgMusic');
-    if (bgMusic) {
-      bgMusic.volume = this.musicVolume;
-      bgMusic.play().catch(e => {
-        console.log('背景音乐播放失败:', e);
-      });
-    }
+  playSound(id){
+    if(!this.sfxEnabled || !this.unlocked)return;
+    const now=performance.now(),rapid=['enemyHitSound','shieldHitSound','enemyDieSound'];
+    if(rapid.includes(id)&&now-(this.lastPlayed.get(id)||-Infinity)<55)return;
+    this.lastPlayed.set(id,now);
+    const patterns={
+      buttonClickSound:[[520,.045,'sine',.12,0,80]],
+      towerPlaceSound:[[260,.08,'triangle',.18,0,180],[520,.1,'sine',.12,.06,120]],
+      towerUpgradeSound:[[392,.08,'triangle',.15,0,120],[587,.1,'triangle',.16,.07,180],[784,.13,'sine',.13,.14,220]],
+      enemyHitSound:[[150,.035,'square',.045,0,-50]], enemyDieSound:[[360,.08,'triangle',.08,0,-160]],
+      shieldHitSound:[[95,.12,'sawtooth',.1,0,45]], unfreezeSound:[[300,.08,'sine',.08,0,180],[600,.12,'sine',.06,.07,220]],
+      alertSound:[[330,.13,'square',.08,0,100],[660,.17,'square',.06,.16,120]],
+      waveStartSound:[[392,.12,'triangle',.08,0,120],[523,.16,'triangle',.07,.11,160]],
+      bossAlertSound:[[110,.2,'sawtooth',.1,0,35],[165,.22,'sawtooth',.08,.17,55],[220,.3,'square',.06,.35,80]],
+      coreDamageSound:[[82,.16,'sawtooth',.13,0,-35]], skillSound:[[260,.08,'sine',.08,0,180],[520,.12,'sine',.07,.06,260],[780,.16,'sine',.05,.14,300]],
+      gameOverSound:[[220,.2,'sawtooth',.11,0,-50],[147,.25,'sawtooth',.09,.18,-40],[98,.38,'sine',.07,.4,-30]],
+      victorySound:[[523,.1,'triangle',.08,0,80],[659,.1,'triangle',.08,.09,80],[784,.14,'triangle',.09,.18,110],[1047,.24,'sine',.08,.31,150]]
+    }[id];
+    if(!patterns)return;
+    for(const [f,d,t,v,o,s] of patterns)this.tone(f,d,t,v,o,'sfx',s);
   },
-
-  pauseBackgroundMusic() {
-    const bgMusic = document.getElementById('bgMusic');
-    if (bgMusic) {
-      bgMusic.pause();
-    }
+  playBackgroundMusic(){
+    if(!this.musicEnabled || !this.unlocked)return;
+    this.resume(); if(this.musicTimer)return;
+    const notes=[196,246.94,293.66,246.94,174.61,220,261.63,220];
+    const tick=()=>{if(!this.musicEnabled)return;const n=notes[this.musicStep++%notes.length];this.tone(n,.7,'sine',.045,0,'music',n*.015);this.tone(n*2,.32,'triangle',.018,.18,'music',0)};
+    tick();this.musicTimer=setInterval(tick,900);
   },
-
-  setMusicVolume(volume) {
-    this.musicVolume = volume;
-    const bgMusic = document.getElementById('bgMusic');
-    if (bgMusic) {
-      bgMusic.volume = volume;
-    }
-  },
-
-  setSfxVolume(volume) {
-    this.sfxVolume = volume;
-  },
-
-  toggleMusic() {
-    this.musicEnabled = !this.musicEnabled;
-    if (this.musicEnabled) {
-      this.playBackgroundMusic();
-    } else {
-      this.pauseBackgroundMusic();
-    }
-    return this.musicEnabled;
-  },
-
-  toggleSfx() {
-    this.sfxEnabled = !this.sfxEnabled;
-    return this.sfxEnabled;
-  }
+  pauseBackgroundMusic(){if(this.musicTimer){clearInterval(this.musicTimer);this.musicTimer=null}if(this.context&&this.musicGain)this.musicGain.gain.setTargetAtTime(0,this.context.currentTime,.04)},
+  setMusicVolume(volume){this.musicVolume=Math.max(0,Math.min(1,Number(volume)||0));if(this.musicGain)this.musicGain.gain.setTargetAtTime(this.musicEnabled?this.musicVolume:0,this.context.currentTime,.03);this.save()},
+  setSfxVolume(volume){this.sfxVolume=Math.max(0,Math.min(1,Number(volume)||0));if(this.sfxGain)this.sfxGain.gain.setTargetAtTime(this.sfxEnabled?this.sfxVolume:0,this.context.currentTime,.03);this.save()},
+  toggleMusic(){this.musicEnabled=!this.musicEnabled;if(this.musicEnabled){if(this.musicGain)this.musicGain.gain.setTargetAtTime(this.musicVolume,this.context.currentTime,.03);this.playBackgroundMusic()}else{this.pauseBackgroundMusic()}this.save();return this.musicEnabled},
+  toggleSfx(){this.sfxEnabled=!this.sfxEnabled;if(this.sfxGain)this.sfxGain.gain.setTargetAtTime(this.sfxEnabled?this.sfxVolume:0,this.context.currentTime,.03);this.save();return this.sfxEnabled}
 };
 
 // 游戏数据
@@ -6189,6 +6173,8 @@ const contracts=[
   {id:'overdrive',name:'超载协议',icon:'fire',text:'炮塔攻击伤害 +28%',risk:'新怪物生命 +14%',max:5},
   {id:'rush',name:'极速悬赏',icon:'forward',text:'击杀赏金 +35%',risk:'新怪物移速 +10%',max:4},
   {id:'focus',name:'远距聚焦',icon:'bullseye',text:'炮塔射程 +1 格',risk:'建筑受到的伤害 +20%',max:3},
+  {id:'overclock',name:'脉冲超频',icon:'tachometer',text:'炮塔攻速 +6%',max:5},
+  {id:'salvage',name:'战场回收',icon:'recycle',text:'立即获得 450 金币，并恢复 8 点核心生命'},
   {id:'supply',name:'战地补给',icon:'medkit',text:'立即恢复 20 点生命和 40 点护盾'},
   {id:'charge',name:'能量补给',icon:'battery-full',text:'立即补满技能点，获得 20 点护盾'},
   {id:'credit',name:'紧急融资',icon:'bank',text:'立即获得金币'},
@@ -6252,6 +6238,7 @@ function showContracts() {
       if(card.max)run.ranks[id]=contractRank(id)+1;
       if(id==='credit')earnGold(cash);
       if(id==='loan'){earnGold(2*cash);g.coreHealth=Math.max(1,g.coreHealth-20)}
+      if(id==='salvage'){earnGold(450);g.coreHealth=Math.min(100,g.coreHealth+8)}
       if(id==='supply'){g.coreHealth=Math.min(100,g.coreHealth+20);addCoreShield(40)}
       if(id==='charge'){g.skillPoints=skillCapacity;addCoreShield(20)}
       dialog.close();
@@ -7114,6 +7101,7 @@ function activateSkill(skillId) {
   }
   if(gameData.towers.some(t=>t.type===skillId)) recordCast('tower-',skillId);
   activateSkillEffect(skillId);
+  soundManager.playSound('skillSound');
 
   // 设置冷却时间（根据等级减少冷却）
   const currentCooldownTime = skill.cooldown * Math.max(0.5, 1 - (skill.level - 1) * 0.125);
@@ -7415,6 +7403,7 @@ function startWave() {
     gameData.totalMonstersInWave = 0;
   }
   gameData.currentWave++;
+  soundManager.playSound('waveStartSound');
   updateAchievementMaxWave(gameData.currentWave);
   gameData.pendingWaveGold += waveBonus(gameData.currentWave);
   updateGameInfo();
@@ -7748,6 +7737,11 @@ function triggerEndlessEvent() {
 }
 
 // 生成怪物
+const eliteAffixes = [
+  {id:'armored',name:'装甲',health:1.24,speed:1,reward:1.2},
+  {id:'swift',name:'迅捷',health:.92,speed:1.28,reward:1.15},
+  {id:'regenerator',name:'再生',health:1.08,speed:1,reward:1.25}
+];
 function generateMonsters() {
   const isBossWave = gameData.currentWave === gameData.waveSettings.bossWave ||
     (gameData.currentWave % 20 === 0) ||
@@ -7907,11 +7901,13 @@ function generateMonsters() {
     let {health, speed, coreDamage} = monsterStats(monsterData, gameData.currentWave, difficulty);
 
     // 生成精英怪物
-    let isElite = false;
+    let isElite = false, eliteAffix = null;
     if (gameData.waveSettings.endlessMode && Math.random() < eliteMonsterChance) {
       isElite = true;
+      eliteAffix = eliteAffixes[Math.floor(Math.random()*eliteAffixes.length)];
       health *= gameData.waveSettings.eliteMonsterHealthMultiplier;
-      speed *= gameData.waveSettings.eliteMonsterSpeedMultiplier;
+      health *= eliteAffix.health;
+      speed *= gameData.waveSettings.eliteMonsterSpeedMultiplier * eliteAffix.speed;
       coreDamage = Math.round(coreDamage * 1.35);
     }
 
@@ -7920,7 +7916,7 @@ function generateMonsters() {
       id: `monster-${gameData.currentWave}-${Date.now()}-${i}`,
       type: monsterType,
       spawnWave: gameData.currentWave,
-      name: isElite ? `精英${monsterData.name}` : monsterData.name,
+      name: isElite ? `${eliteAffix.name}精英${monsterData.name}` : monsterData.name,
       health: health,
       maxHealth: health,
       speed: speed,
@@ -7935,7 +7931,9 @@ function generateMonsters() {
       knockbackDuration: 0,
       slowDuration: 0,
       isElite: isElite,
-      reward: isElite ? Math.floor(monsterData.reward * gameData.waveSettings.eliteMonsterRewardMultiplier) : monsterData.reward,
+      eliteAffix: eliteAffix?.id || null,
+      eliteAffixTimer: 0,
+      reward: isElite ? Math.floor(monsterData.reward * gameData.waveSettings.eliteMonsterRewardMultiplier * eliteAffix.reward) : monsterData.reward,
       isInvulnerable: false,
       invulnerableDuration: 0,
       isBomberActivated: false,
@@ -8025,6 +8023,8 @@ function generateBoss() {
     console.error('未找到BOSS数据:', gameData.waveSettings.bossMonster);
     return;
   }
+
+  soundManager.playSound('bossAlertSound');
 
   // 应用难度乘数和波数加成
   const difficulty = gameData.difficultySettings[gameData.difficulty];
@@ -9068,6 +9068,7 @@ function executePlayerSkill(skill) {
   // 更新统计
   gameData.gameStats.skillsUsed++;
   recordCast('player-',skill.id);
+  soundManager.playSound('skillSound');
 
   switch (skill.id) {
     case 'force':
@@ -9897,7 +9898,7 @@ function updateTowers() {
   gameData.repairTime += gameData.effectiveDeltaTime;
   let hasRepair = false;
   const event = gameData.endlessMode.event;
-  const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1);
+  const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1) * (1+.06*contractRank('overclock'));
   handleFlameTowerProtection();
   updateSupportAuras();
 
@@ -11015,6 +11016,13 @@ function advanceMonsters() {
       monster.quiet=(monster.quiet||0)+gameData.effectiveDeltaTime;
       if(monster.quiet>=2 && !(monster.healBlockedUntil>gameData.skillClock))monster.health=Math.min(monster.maxHealth,monster.health+.05*monster.maxHealth*gameData.effectiveDeltaTime);
     }
+    if(monster.eliteAffix==='regenerator' && monster.health>0 && !(monster.healBlockedUntil>gameData.skillClock)) {
+      monster.eliteAffixTimer=(monster.eliteAffixTimer||0)+gameData.effectiveDeltaTime;
+      if(monster.eliteAffixTimer>=2) {
+        monster.eliteAffixTimer=0;
+        monster.health=Math.min(monster.maxHealth,monster.health+.018*monster.maxHealth);
+      }
+    }
     if(monster.type==='phase')monster.cycle=((monster.cycle||0)+gameData.effectiveDeltaTime)%4;
     if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
     const route = monsterRoute(monster);
@@ -11601,9 +11609,11 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
+  if(monster.eliteAffix==='regenerator')monster.healBlockedUntil=(gameData.skillClock||0)+1.5;
   damage *= vulnerability(monster);
   if(monster.type==='mender' && damage>0)monster.quiet=0;
   if(!isTrueDamage){
+    if(monster.eliteAffix==='armored')damage*=.78;
     if(monster.type==='bulwark' && (monster.shells??2)>0 && damage>0){
       monster.shells=(monster.shells??2)-1;
       damage*=.25;
@@ -11712,6 +11722,7 @@ function resolveBreach(index, endPoint) {
 }
 
 function damageCore(amount, endPoint = mapCores()[0]) {
+  soundManager.playSound('coreDamageSound');
   const cell = gameData.effectiveCellSize || gameData.cellSize;
 
   gameData.currentGameDamageTaken += amount;
@@ -15387,6 +15398,11 @@ function initVolumeControls() {
   sfxVolume.addEventListener('input', () => {
     soundManager.setSfxVolume(parseFloat(sfxVolume.value));
   });
+
+  musicVolume.value=String(soundManager.musicVolume);
+  sfxVolume.value=String(soundManager.sfxVolume);
+  musicToggle.className=soundManager.musicEnabled?'fa fa-music audio-toggle':'fa fa-music audio-toggle muted';
+  sfxToggle.className=soundManager.sfxEnabled?'fa fa-volume-up audio-toggle':'fa fa-volume-off audio-toggle muted';
 }
 
 // DOM加载完成后初始化游戏

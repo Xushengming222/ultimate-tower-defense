@@ -411,7 +411,7 @@ function updateTowers() {
   gameData.repairTime += gameData.effectiveDeltaTime;
   let hasRepair = false;
   const event = gameData.endlessMode.event;
-  const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1);
+  const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1) * (1+.06*contractRank('overclock'));
   handleFlameTowerProtection();
   updateSupportAuras();
 
@@ -1529,6 +1529,13 @@ function advanceMonsters() {
       monster.quiet=(monster.quiet||0)+gameData.effectiveDeltaTime;
       if(monster.quiet>=2 && !(monster.healBlockedUntil>gameData.skillClock))monster.health=Math.min(monster.maxHealth,monster.health+.05*monster.maxHealth*gameData.effectiveDeltaTime);
     }
+    if(monster.eliteAffix==='regenerator' && monster.health>0 && !(monster.healBlockedUntil>gameData.skillClock)) {
+      monster.eliteAffixTimer=(monster.eliteAffixTimer||0)+gameData.effectiveDeltaTime;
+      if(monster.eliteAffixTimer>=2) {
+        monster.eliteAffixTimer=0;
+        monster.health=Math.min(monster.maxHealth,monster.health+.018*monster.maxHealth);
+      }
+    }
     if(monster.type==='phase')monster.cycle=((monster.cycle||0)+gameData.effectiveDeltaTime)%4;
     if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
     const route = monsterRoute(monster);
@@ -2115,9 +2122,11 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
+  if(monster.eliteAffix==='regenerator')monster.healBlockedUntil=(gameData.skillClock||0)+1.5;
   damage *= vulnerability(monster);
   if(monster.type==='mender' && damage>0)monster.quiet=0;
   if(!isTrueDamage){
+    if(monster.eliteAffix==='armored')damage*=.78;
     if(monster.type==='bulwark' && (monster.shells??2)>0 && damage>0){
       monster.shells=(monster.shells??2)-1;
       damage*=.25;
@@ -2226,6 +2235,7 @@ function resolveBreach(index, endPoint) {
 }
 
 function damageCore(amount, endPoint = mapCores()[0]) {
+  soundManager.playSound('coreDamageSound');
   const cell = gameData.effectiveCellSize || gameData.cellSize;
 
   gameData.currentGameDamageTaken += amount;

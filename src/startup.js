@@ -40,6 +40,11 @@ function initVolumeControls() {
   sfxVolume.addEventListener('input', () => {
     soundManager.setSfxVolume(parseFloat(sfxVolume.value));
   });
+
+  musicVolume.value=String(soundManager.musicVolume);
+  sfxVolume.value=String(soundManager.sfxVolume);
+  musicToggle.className=soundManager.musicEnabled?'fa fa-music audio-toggle':'fa fa-music audio-toggle muted';
+  sfxToggle.className=soundManager.sfxEnabled?'fa fa-volume-up audio-toggle':'fa fa-volume-off audio-toggle muted';
 }
 
 // DOM加载完成后初始化游戏

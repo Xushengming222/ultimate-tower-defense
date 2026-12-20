@@ -317,7 +317,7 @@ function hitTower(tower, amount) {
   // 无尽第 51 至 300 波逐步增加攻城压力。契约和穹顶分别结算。
   const siege=gameData.endlessMode.active?1+Math.min(.25,Math.max(0,gameData.currentWave-50)/1000):1;
   const contract=1-.12*contractRank("armor")+.2*contractRank("focus");
-  amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0)));
+  amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0))) * currentChallengeRule().towerDamage;
   tower.health = Math.max(0, tower.health - amount);
   if (!tower.guardUsed && tower.health <= tower.maxHealth * 0.25) {
     tower.health = Math.max(1,tower.health);

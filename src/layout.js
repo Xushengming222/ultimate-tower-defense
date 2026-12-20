@@ -340,6 +340,14 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             <div class="mode-row"><strong>无尽模式</strong>
               <button id="endless-mode-toggle" class="endless-mode-toggle" aria-label="无尽模式">已启用</button></div>
             <small>关闭时守住 50 波即可通关，之后可继续无尽。</small>
+            <div class="mode-row challenge-row"><strong>挑战规则</strong>
+              <select id="challenge-mode" aria-label="挑战规则">
+                <option value="standard">标准规则</option>
+                <option value="austerity">紧缩补给</option>
+                <option value="onslaught">高速入侵</option>
+                <option value="attrition">消耗战</option>
+              </select></div>
+            <small>挑战规则只影响本局，标准规则保持原有平衡。</small>
           </div>
           <div id="mission-levels">
             <div class="level-labels"><span>难度</span><span>开局金币</span><span>初始血量</span><span>初始移速</span></div>

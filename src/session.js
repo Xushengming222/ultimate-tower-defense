@@ -211,7 +211,7 @@ function decodeSession(text) {
   return values[0];
 }
 
-const savedFields = ('selectedMap difficulty currentWave waveStartTime money coreHealth coreShield isWaveActive currentBoss '+
+const savedFields = ('selectedMap difficulty challengeMode currentWave waveStartTime money coreHealth coreShield isWaveActive currentBoss '+
   'currentGameKills currentGameDamageTaken gameStats endlessMode waveSettings monstersSpawned totalMonstersInWave '+
   'killStreak killStreakReward killStreakTimer pendingWaveGold repairHistory repairUsed repairTime '+
   'towers monsters projectiles effects explosions pendingActions skillClock forceMultiplier forceUntil '+
@@ -227,6 +227,7 @@ let activeSlot=1,storageAvailable=true;
 function slotSummary({state,map,savedAt,now}) {
   if(!state.currentWave || !map.routes?.length || !state.waveSettings) throw Error('存档不完整');
   const mode=[{easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty],
+    challengeRules[state.challengeMode]?.name,
     state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':''].filter(Boolean).join(' · ');
   return {wave:state.currentWave,map,mode,hp:state.coreHealth,gold:Math.floor(state.money),time:savedAt||now};
 }
@@ -377,6 +378,7 @@ function resumeSession(slot=activeSlot) {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
     state.rogue??=null;state.gifts??=[];state.vouchers??=[];
+    state.challengeMode=challengeRules[state.challengeMode]?state.challengeMode:'standard';
     state.playerSkillCooldowns={};
     for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
     if (!state.desktopRules) {
@@ -442,6 +444,8 @@ function resumeSession(slot=activeSlot) {
     mode.classList.toggle('active',gameData.waveSettings.endlessMode);
     mode.classList.toggle('inactive',!gameData.waveSettings.endlessMode);
     mode.textContent = gameData.waveSettings.endlessMode ? '已启用':'已禁用';
+    const challenge=document.getElementById('challenge-mode');
+    if(challenge)challenge.value=gameData.challengeMode||'standard';
     pauseBtn.textContent = '继续';
     syncPauseTools();
     const toggle=document.getElementById('rogue-toggle');

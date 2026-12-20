@@ -1990,6 +1990,8 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #endless-mode-toggle.active {background:#143d42;border-color:#3cac9c;color:#80f8d9}
 #endless-mode-toggle::before {content:'';position:static;display:block;width:9px;height:9px;background:currentColor;border-radius:50%;transform:none}
 #endless-mode-toggle::after {display:none}
+#challenge-mode {min-width:132px;padding:7px 10px;border:1px solid #476182;border-radius:18px;background:#182e44;color:#e5efff;font:inherit;outline:none}
+#challenge-mode:focus {border-color:#67e8d5;box-shadow:0 0 0 2px #67e8d533}
 #mission-levels .difficulty-button,.level-labels {display:grid;grid-template-columns:1.1fr repeat(3,1fr) 14px;align-items:center;text-align:center;padding:0 12px;font-variant-numeric:tabular-nums}
 .level-labels {color:#a8bfdc;font-size:13px;margin:3px 0 13px}
 #mission-levels .difficulty-button {background:#192f4b;width:100%;height:65px;margin:0 0 10px;border-radius:11px;

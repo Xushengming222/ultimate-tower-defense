@@ -2860,6 +2860,8 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #endless-mode-toggle.active {background:#143d42;border-color:#3cac9c;color:#80f8d9}
 #endless-mode-toggle::before {content:'';position:static;display:block;width:9px;height:9px;background:currentColor;border-radius:50%;transform:none}
 #endless-mode-toggle::after {display:none}
+#challenge-mode {min-width:132px;padding:7px 10px;border:1px solid #476182;border-radius:18px;background:#182e44;color:#e5efff;font:inherit;outline:none}
+#challenge-mode:focus {border-color:#67e8d5;box-shadow:0 0 0 2px #67e8d533}
 #mission-levels .difficulty-button,.level-labels {display:grid;grid-template-columns:1.1fr repeat(3,1fr) 14px;align-items:center;text-align:center;padding:0 12px;font-variant-numeric:tabular-nums}
 .level-labels {color:#a8bfdc;font-size:13px;margin:3px 0 13px}
 #mission-levels .difficulty-button {background:#192f4b;width:100%;height:65px;margin:0 0 10px;border-radius:11px;
@@ -4114,6 +4116,14 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             <div class="mode-row"><strong>无尽模式</strong>
               <button id="endless-mode-toggle" class="endless-mode-toggle" aria-label="无尽模式">已启用</button></div>
             <small>关闭时守住 50 波即可通关，之后可继续无尽。</small>
+            <div class="mode-row challenge-row"><strong>挑战规则</strong>
+              <select id="challenge-mode" aria-label="挑战规则">
+                <option value="standard">标准规则</option>
+                <option value="austerity">紧缩补给</option>
+                <option value="onslaught">高速入侵</option>
+                <option value="attrition">消耗战</option>
+              </select></div>
+            <small>挑战规则只影响本局，标准规则保持原有平衡。</small>
           </div>
           <div id="mission-levels">
             <div class="level-labels"><span>难度</span><span>开局金币</span><span>初始血量</span><span>初始移速</span></div>
@@ -4474,6 +4484,7 @@ const gameData = {
   lastBuildCell: null,
   currentWave: 1,
   difficulty: 'easy',
+  challengeMode: 'standard',
   money: 1000,
   coreHealth: 100,
   isGameOver: false,
@@ -5178,10 +5189,18 @@ const endlessTuning={
   hard:{horizon:150,pressure:1.38,stipend:1.5},
   hell:{horizon:115,pressure:1.8,stipend:0}
 };
+const challengeRules={
+  standard:{name:'标准规则',initial:1,reward:1,health:1,speed:1,coreDamage:1,towerDamage:1},
+  austerity:{name:'紧缩补给',initial:.78,reward:.84,health:1,speed:1,coreDamage:1,towerDamage:1},
+  onslaught:{name:'高速入侵',initial:.95,reward:1.12,health:1.1,speed:1.12,coreDamage:1.1,towerDamage:1},
+  attrition:{name:'消耗战',initial:.9,reward:.95,health:1.06,speed:1.04,coreDamage:1.08,towerDamage:1.18}
+};
+function currentChallengeRule(){return challengeRules[gameData.challengeMode]||challengeRules.standard}
 function monsterStats(base, wave, difficulty) {
   const n = Math.max(0, wave - 1);
   const late = Math.max(0, wave - 20);
   const boss = base.id === 'boss';
+  const challenge=currentChallengeRule();
   // 普通波同时增加人数与单体血量；20 波后改为较缓的独立曲线。
   const early = Math.min(n, 19);
   const pressure = Math.max(0, wave - 70);
@@ -5198,9 +5217,9 @@ function monsterStats(base, wave, difficulty) {
   const spread = 1 - 0.78 * late / (late + 45);
   const adjust = multiplier => multiplier > 1 ? 1 + (multiplier - 1) * spread : multiplier;
   return {
-    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * (1+.14*contractRank("overdrive"))),
-    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1+.1*contractRank("rush")) * (1 + 0.55 * n / (n + 55)),
-    coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * (1 + 0.6 * n / (n + 45)))
+    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * challenge.health * (1+.14*contractRank("overdrive"))),
+    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * challenge.speed * (1+.1*contractRank("rush")) * (1 + 0.55 * n / (n + 55)),
+    coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * challenge.coreDamage * (1 + 0.6 * n / (n + 45)))
   };
 }
 
@@ -5240,7 +5259,7 @@ function awardKill(monster,player=false) {
   // 同波怪物使用出生时的赏金。召唤、分裂不能反复赚取完整奖励。
   const bounty = monster.type === 'boss' ? base + Math.min(3000, late * 12)
     : base * (1 + 0.45 * late / (late + 120));
-  const amount = Math.round(bounty * multiplier * (1+.15*contractRank("bounty")+.35*contractRank("rush")) * (monster.isInitialMonster === false ? 0.2 : 1));
+  const amount = Math.round(bounty * multiplier * currentChallengeRule().reward * (1+.15*contractRank("bounty")+.35*contractRank("rush")) * (monster.isInitialMonster === false ? 0.2 : 1));
   earnGold(amount);
   return amount;
 }
@@ -5250,9 +5269,9 @@ function waveBonus(wave) {
   // 无尽模式按难度提供后期补给，不依赖击杀数或随机事件。
   if(gameData.waveSettings.endlessMode) {
     const rate=endlessTuning[gameData.difficulty].stipend;
-    return base + Math.floor(Math.min(750,Math.max(0,wave-50)*rate));
+    return Math.floor((base + Math.floor(Math.min(750,Math.max(0,wave-50)*rate))) * currentChallengeRule().reward);
   }
-  return base;
+  return Math.floor(base * currentChallengeRule().reward);
 }
 
 function shieldCapacity(health, wave) {
@@ -5655,6 +5674,12 @@ function initEventListeners() {
       endlessModeToggle.classList.add('inactive');
     }
   }
+
+  const challengeModeSelect=document.getElementById('challenge-mode');
+  if(challengeModeSelect) challengeModeSelect.addEventListener('change',()=>{
+    gameData.challengeMode=challengeModeSelect.value;
+    soundManager.playSound('buttonClickSound');
+  });
 
   // 返回按钮
   document.getElementById('back-from-difficulty').addEventListener('click', () => {
@@ -6204,6 +6229,8 @@ function changeGameState(state) {
       case 'difficulty':
         difficultyScreen.classList.remove('hidden');
         document.getElementById('endless-mode-toggle').setAttribute('aria-pressed',String(gameData.waveSettings.endlessMode));
+        const challengeModeSelect=document.getElementById('challenge-mode');
+        if(challengeModeSelect)challengeModeSelect.value=gameData.challengeMode||'standard';
         const mission = mapConfigs[gameData.selectedMap];
         drawPreview(document.getElementById('mission-preview'),mission);
         document.getElementById('mission-name').textContent = mission.name;
@@ -6958,7 +6985,7 @@ function startGame(difficulty) {
   gameData.difficulty = difficulty;
 
   // 设置初始金钱
-  gameData.money = gameData.difficultySettings[difficulty].initialMoney;
+  gameData.money = Math.floor(gameData.difficultySettings[difficulty].initialMoney * currentChallengeRule().initial);
 
   // 更新显示
   updateGameInfo();
@@ -10460,7 +10487,7 @@ function hitTower(tower, amount) {
   // 无尽第 51 至 300 波逐步增加攻城压力。契约和穹顶分别结算。
   const siege=gameData.endlessMode.active?1+Math.min(.25,Math.max(0,gameData.currentWave-50)/1000):1;
   const contract=1-.12*contractRank("armor")+.2*contractRank("focus");
-  amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0)));
+  amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0))) * currentChallengeRule().towerDamage;
   tower.health = Math.max(0, tower.health - amount);
   if (!tower.guardUsed && tower.health <= tower.maxHealth * 0.25) {
     tower.health = Math.max(1,tower.health);
@@ -15518,7 +15545,7 @@ function decodeSession(text) {
   return values[0];
 }
 
-const savedFields = ('selectedMap difficulty currentWave waveStartTime money coreHealth coreShield isWaveActive currentBoss '+
+const savedFields = ('selectedMap difficulty challengeMode currentWave waveStartTime money coreHealth coreShield isWaveActive currentBoss '+
   'currentGameKills currentGameDamageTaken gameStats endlessMode waveSettings monstersSpawned totalMonstersInWave '+
   'killStreak killStreakReward killStreakTimer pendingWaveGold repairHistory repairUsed repairTime '+
   'towers monsters projectiles effects explosions pendingActions skillClock forceMultiplier forceUntil '+
@@ -15534,6 +15561,7 @@ let activeSlot=1,storageAvailable=true;
 function slotSummary({state,map,savedAt,now}) {
   if(!state.currentWave || !map.routes?.length || !state.waveSettings) throw Error('存档不完整');
   const mode=[{easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty],
+    challengeRules[state.challengeMode]?.name,
     state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':''].filter(Boolean).join(' · ');
   return {wave:state.currentWave,map,mode,hp:state.coreHealth,gold:Math.floor(state.money),time:savedAt||now};
 }
@@ -15684,6 +15712,7 @@ function resumeSession(slot=activeSlot) {
       tower.special = state.towerTypes.find(item=>item.id===tower.type)?.special || tower.special;
     }
     state.rogue??=null;state.gifts??=[];state.vouchers??=[];
+    state.challengeMode=challengeRules[state.challengeMode]?state.challengeMode:'standard';
     state.playerSkillCooldowns={};
     for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
     if (!state.desktopRules) {
@@ -15749,6 +15778,8 @@ function resumeSession(slot=activeSlot) {
     mode.classList.toggle('active',gameData.waveSettings.endlessMode);
     mode.classList.toggle('inactive',!gameData.waveSettings.endlessMode);
     mode.textContent = gameData.waveSettings.endlessMode ? '已启用':'已禁用';
+    const challenge=document.getElementById('challenge-mode');
+    if(challenge)challenge.value=gameData.challengeMode||'standard';
     pauseBtn.textContent = '继续';
     syncPauseTools();
     const toggle=document.getElementById('rogue-toggle');

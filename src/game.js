@@ -253,6 +253,12 @@ function initEventListeners() {
     }
   }
 
+  const challengeModeSelect=document.getElementById('challenge-mode');
+  if(challengeModeSelect) challengeModeSelect.addEventListener('change',()=>{
+    gameData.challengeMode=challengeModeSelect.value;
+    soundManager.playSound('buttonClickSound');
+  });
+
   // 返回按钮
   document.getElementById('back-from-difficulty').addEventListener('click', () => {
     changeGameState('menu');
@@ -801,6 +807,8 @@ function changeGameState(state) {
       case 'difficulty':
         difficultyScreen.classList.remove('hidden');
         document.getElementById('endless-mode-toggle').setAttribute('aria-pressed',String(gameData.waveSettings.endlessMode));
+        const challengeModeSelect=document.getElementById('challenge-mode');
+        if(challengeModeSelect)challengeModeSelect.value=gameData.challengeMode||'standard';
         const mission = mapConfigs[gameData.selectedMap];
         drawPreview(document.getElementById('mission-preview'),mission);
         document.getElementById('mission-name').textContent = mission.name;
@@ -1555,7 +1563,7 @@ function startGame(difficulty) {
   gameData.difficulty = difficulty;
 
   // 设置初始金钱
-  gameData.money = gameData.difficultySettings[difficulty].initialMoney;
+  gameData.money = Math.floor(gameData.difficultySettings[difficulty].initialMoney * currentChallengeRule().initial);
 
   // 更新显示
   updateGameInfo();

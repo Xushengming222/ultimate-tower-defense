@@ -90,6 +90,7 @@ const gameData = {
   lastBuildCell: null,
   currentWave: 1,
   difficulty: 'easy',
+  challengeMode: 'standard',
   money: 1000,
   coreHealth: 100,
   isGameOver: false,
@@ -794,10 +795,18 @@ const endlessTuning={
   hard:{horizon:150,pressure:1.38,stipend:1.5},
   hell:{horizon:115,pressure:1.8,stipend:0}
 };
+const challengeRules={
+  standard:{name:'标准规则',initial:1,reward:1,health:1,speed:1,coreDamage:1,towerDamage:1},
+  austerity:{name:'紧缩补给',initial:.78,reward:.84,health:1,speed:1,coreDamage:1,towerDamage:1},
+  onslaught:{name:'高速入侵',initial:.95,reward:1.12,health:1.1,speed:1.12,coreDamage:1.1,towerDamage:1},
+  attrition:{name:'消耗战',initial:.9,reward:.95,health:1.06,speed:1.04,coreDamage:1.08,towerDamage:1.18}
+};
+function currentChallengeRule(){return challengeRules[gameData.challengeMode]||challengeRules.standard}
 function monsterStats(base, wave, difficulty) {
   const n = Math.max(0, wave - 1);
   const late = Math.max(0, wave - 20);
   const boss = base.id === 'boss';
+  const challenge=currentChallengeRule();
   // 普通波同时增加人数与单体血量；20 波后改为较缓的独立曲线。
   const early = Math.min(n, 19);
   const pressure = Math.max(0, wave - 70);
@@ -814,9 +823,9 @@ function monsterStats(base, wave, difficulty) {
   const spread = 1 - 0.78 * late / (late + 45);
   const adjust = multiplier => multiplier > 1 ? 1 + (multiplier - 1) * spread : multiplier;
   return {
-    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * (1+.14*contractRank("overdrive"))),
-    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * (1+.1*contractRank("rush")) * (1 + 0.55 * n / (n + 55)),
-    coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * (1 + 0.6 * n / (n + 45)))
+    health: Math.round(base.health * adjust(difficulty.monsterHealthMultiplier) * growth * endurance * challenge.health * (1+.14*contractRank("overdrive"))),
+    speed: base.speed * adjust(difficulty.monsterSpeedMultiplier) * challenge.speed * (1+.1*contractRank("rush")) * (1 + 0.55 * n / (n + 55)),
+    coreDamage: boss ? BOSS_CORE_DAMAGE : Math.round(base.coreDamage * difficulty.monsterCoreDamageMultiplier * challenge.coreDamage * (1 + 0.6 * n / (n + 45)))
   };
 }
 
@@ -856,7 +865,7 @@ function awardKill(monster,player=false) {
   // 同波怪物使用出生时的赏金。召唤、分裂不能反复赚取完整奖励。
   const bounty = monster.type === 'boss' ? base + Math.min(3000, late * 12)
     : base * (1 + 0.45 * late / (late + 120));
-  const amount = Math.round(bounty * multiplier * (1+.15*contractRank("bounty")+.35*contractRank("rush")) * (monster.isInitialMonster === false ? 0.2 : 1));
+  const amount = Math.round(bounty * multiplier * currentChallengeRule().reward * (1+.15*contractRank("bounty")+.35*contractRank("rush")) * (monster.isInitialMonster === false ? 0.2 : 1));
   earnGold(amount);
   return amount;
 }
@@ -866,9 +875,9 @@ function waveBonus(wave) {
   // 无尽模式按难度提供后期补给，不依赖击杀数或随机事件。
   if(gameData.waveSettings.endlessMode) {
     const rate=endlessTuning[gameData.difficulty].stipend;
-    return base + Math.floor(Math.min(750,Math.max(0,wave-50)*rate));
+    return Math.floor((base + Math.floor(Math.min(750,Math.max(0,wave-50)*rate))) * currentChallengeRule().reward);
   }
-  return base;
+  return Math.floor(base * currentChallengeRule().reward);
 }
 
 function shieldCapacity(health, wave) {

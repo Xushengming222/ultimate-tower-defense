@@ -16113,10 +16113,14 @@ function showBattleIntel(){
   line('intel-head','核心方向','地面剩余','空中直距');
   const distance=d=>Number.isFinite(d)?Number(d.toFixed(1))+' 格':'—';
   const eta=d=>Number.isFinite(d)?'约 '+Math.max(1,Math.ceil(d))+' 秒':'—';
+  const laneEtas=lanes.map(l=>Math.min(l.groundEta,l.airEta));
+  const firstEta=Math.min(...laneEtas);
   lanes.forEach((lane,i)=>{
-    const row=line('intel-route','核心 '+(i+1)+' · '+lane.count+' 只',
+    const urgent=Number.isFinite(firstEta)&&Math.abs(laneEtas[i]-firstEta)<.001;
+    const row=line('intel-route','核心 '+(i+1)+' · '+lane.count+' 只'+(urgent?' · 最先到达':''),
       lane.ground<Infinity?'地面 '+distance(lane.ground)+' · '+eta(lane.groundEta):'地面 —',
       lane.air<Infinity?'空中 '+distance(lane.air)+' · '+eta(lane.airEta):'空中 —');
+    if(urgent)row.classList.add('intel-danger');
     if(alertRanges.ground && lane.ground<=alertRanges.ground)row.children[1].className='intel-danger';
     if(alertRanges.airEnabled && alertRanges.air && lane.air<=alertRanges.air)row.children[2].className='intel-danger';
     if(miniMap){

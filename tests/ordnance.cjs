@@ -93,6 +93,7 @@ const assert=require('node:assert/strict');
    await press('#wave-status');
    assert.ok(await page.evaluate(()=>gameData.isPaused));
    assert.match(await page.innerText('#battle-intel'),/待入场 2/);
+   assert.match(await page.innerText('#battle-intel'),/最先到达/);
    if(phone){
     await page.evaluate(()=>document.getElementById('battle-intel').open=false);
     await press('#mobile-intel-btn');

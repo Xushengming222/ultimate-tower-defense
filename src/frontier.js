@@ -161,7 +161,7 @@ const frontier=(()=>{
     bag[key]=true;sessionNotice('获得遗物 · '+relics[key].join('  '));
   }
   function boss(m){
-    if(!gameData.rogue&&!practice?.form)return;
+    if(!gameData.rogue&&!practice?.form&&!practice?.gauntlet)return;
     const wave=m.spawnWave,forms=Object.keys(atlas.forms);
     m.form=practice?.form||forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length];
     m.name=m.form+'领主';m.formTime=0;
@@ -195,7 +195,9 @@ const frontier=(()=>{
     if(!practice)return;
     const g=gameData;
     g.rogue=null;g.currentWave=practice.wave-1;
-    g.waveSettings.endlessMode=true;
+    // 首领远征使用固定 12 波并在清场后结算，普通沙盒仍保持无尽演练。
+    g.waveSettings.endlessMode=!practice.gauntlet;
+    if(practice.gauntlet)g.waveSettings.maxBaseWave=practice.waves||12;
     if(practice.trial)g.endlessMode.active=true;
     g.challengeMode='standard';
   }
@@ -207,7 +209,7 @@ const frontier=(()=>{
     for(const k of ['waveSettings','achievements','towerSkins'])g[k]=structuredClone(g[k]);
     g.selectedMap=map;
     if(lab.open)lab.close();
-    startGame('normal');
+    startGame(options.difficulty||'normal');
   }
   function leave(){
     if(!practice)return;
@@ -325,6 +327,27 @@ const frontier=(()=>{
       simulate({wave:$('sim-wave').valueAsNumber,gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,type:$('sim-mob').value,form:$('sim-mob').value==='boss'?$('sim-form').value:''},maps.value);
     };
   }
+  function gauntlet(){
+    const g=gameData;
+    main.innerHTML=`<div class="op-pair"><div><canvas class="op-board"></canvas><p>首领远征不写入存档、成就和历史战报。每波一名变体首领，伴随逐渐增强的护卫。清场后手动开下一波，完成 12 波即胜利。</p></div>
+      <div class="op-controls"><h3>首领远征</h3><p>灵感来自塔防游戏的 Boss Rush。每一波首领形态不同，首领伤害和护卫数量随波次提升。</p>
+      <select id="gauntlet-map" aria-label="远征地图"></select>
+      <select id="gauntlet-difficulty" aria-label="远征难度"><option value="normal">普通远征</option><option value="hard">困难远征</option><option value="hell">地狱远征</option></select>
+      <button id="gauntlet-play">开始首领远征</button><p role="status"></p></div></div>`;
+    const maps=$('gauntlet-map');
+    for(const [id,map] of Object.entries(mapConfigs))if(map.routes.length)maps.add(new Option(map.name,id,false,g.selectedMap===id));
+    maps.onchange=()=>drawPreview(main.querySelector('canvas'),mapConfigs[maps.value]);maps.onchange();
+    $('gauntlet-play').onclick=()=>{
+      mapConfigs.random={...mapConfigs[maps.value],name:'首领远征 · '+mapConfigs[maps.value].name};
+      gameData.selectedMap='random';
+      gameData.waveSettings.endlessMode=false;
+      const toggle=$('rogue-toggle');
+      if(toggle?.getAttribute('aria-pressed')==='true')toggle.click();
+      lab.close();
+      const difficulty=$('gauntlet-difficulty').value;
+      simulate({gauntlet:true,wave:1,difficulty,gold:Math.floor(gameData.difficultySettings[difficulty].initialMoney*1.35),waves:12},'random');
+    };
+  }
   function daily(){
     const d=new Date(),day=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
     const pool=Object.values(mapConfigs).filter(m=>m!==mapConfigs.random&&m.routes.length);
@@ -343,7 +366,7 @@ const frontier=(()=>{
     };
   }
   function show(key){
-    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],trials:['战术试炼',()=>trials.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
+    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],gauntlet:['首领远征',gauntlet],trials:['战术试炼',()=>trials.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
       models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory]};
     const nav=lab.querySelector('nav');nav.replaceChildren();
     for(const [id,[title]] of Object.entries(tabs)){

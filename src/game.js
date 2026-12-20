@@ -681,7 +681,7 @@ function showBattleReport(won) {
         <button id="${won?'victory-restart':'restart-game'}">再来一局</button></footer>
     </section>`;
   screen.querySelector('.report-map').textContent=[map.name,getDifficultyName(g.difficulty),
-    g.waveSettings.endlessMode?'无尽模式':'经典模式',currentChallengeRule().name,g.rogue?'肉鸽':''].filter(Boolean).join('  ·  ');
+    frontier.practice?.gauntlet?'首领远征':g.waveSettings.endlessMode?'无尽模式':'经典模式',currentChallengeRule().name,g.rogue?'肉鸽':''].filter(Boolean).join('  ·  ');
   drawPreview(screen.querySelector('canvas'),map);
   const statsButton=document.createElement('button');
   statsButton.className='op-report';statsButton.textContent='战斗分析  ↗';
@@ -2761,6 +2761,7 @@ function startWaveEarly() {
 
 function startWave() {
   if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
+  if(frontier.practice?.gauntlet && gameData.currentWave >= (frontier.practice.waves||12))return;
   if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
   if (offerContracts()) return;
   const early = gameData.isWaveActive;
@@ -3117,11 +3118,23 @@ const eliteAffixes = [
   {id:'regenerator',name:'再生',health:1.08,speed:1,reward:1.25}
 ];
 function generateMonsters(random=Math.random) {
+  const sim=frontier.practice;
+  // 首领远征每波固定生成一名首领，再用普通波队列补充护卫。
+  // 复用普通波生成逻辑可以保留多路线、精英和性能限制，且不会把远征状态写入正式战局。
+  if(sim?.gauntlet){
+    generateBoss();
+    const count=5+Math.min(24,Math.floor(gameData.currentWave*1.7));
+    sim.gauntlet=false;
+    sim.count=count;
+    generateMonsters(random);
+    delete sim.count;
+    sim.gauntlet=true;
+    return;
+  }
   const isBossWave = gameData.currentWave === gameData.waveSettings.bossWave ||
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  const sim=frontier.practice;
   const scripted=trials.current();
   if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();

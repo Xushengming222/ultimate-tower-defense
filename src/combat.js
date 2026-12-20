@@ -215,7 +215,8 @@ function updateStep() {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `波次完成: +${waveReward}`, '#10B981', 2);
 
     // 检查是否是最后一波
-    if (trials.final()||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
+    const gauntletFinal=frontier.practice?.gauntlet && gameData.currentWave >= (frontier.practice.waves||12);
+    if (trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
@@ -269,7 +270,8 @@ function updateStep() {
 let lastWaveLabel='';
 function updateWaveStatus() {
   if(trials.active()){lastWaveLabel='';trials.status();return}
-  const final=!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES;
+  const final=(frontier.practice?.gauntlet && gameData.currentWave >= (frontier.practice.waves||12))||
+    (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES);
   const map=mapConfigs[gameData.selectedMap];
   const switchTo=map?.rotation&&gameData.currentWave%map.rotation===0
     ?String.fromCharCode(65+atlas.stage(map,gameData.currentWave+1)):'';

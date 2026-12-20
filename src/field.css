@@ -116,7 +116,7 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 }
 
 /* 工坊与进化图鉴 */
-#workshop nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+#workshop nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:4px}
 #workshop nav button{padding-inline:2px}
 .atlas-tabs,.catalog-head{display:flex;gap:7px}
 .atlas-tabs{margin:12px 0}

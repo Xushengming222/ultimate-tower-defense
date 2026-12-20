@@ -25,6 +25,10 @@ const assert=require('node:assert/strict');
         let seed=962;Math.random=()=>((seed=seed*16807%2147483647)/2147483647);
       });
       await p.goto(url);
+      if(process.env.AUDIO==='1'){
+        await p.click('#start-game');
+        await p.waitForFunction(()=>soundManager.context?.state==='running',{},{timeout:4000,polling:40});
+      }
       const result=await p.evaluate(async({count,mixed})=>{
         startGame('normal');resetWaveQueues();
         await new Promise(r=>setTimeout(r,400));
@@ -73,7 +77,7 @@ const assert=require('node:assert/strict');
         }
         const mean=a=>+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2);
         const p95=a=>+a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1].toFixed(2);
-        return {visuals,casualties:g.currentGameKills,worst:+Math.max(...frames).toFixed(2),targets:seen.size,speed:g.gameSpeed,towers:g.towers.length,mobs:g.monsters.length,peakEffects:peak,
+        return {audio:soundManager.context?.state,voices:soundManager.voices,visuals,casualties:g.currentGameKills,worst:+Math.max(...frames).toFixed(2),targets:seen.size,speed:g.gameSpeed,towers:g.towers.length,mobs:g.monsters.length,peakEffects:peak,
           frameMs:mean(frames),p95:p95(frames),over33:frames.filter(t=>t>33.4).length,
           logicMs:mean(logic),drawMs:mean(draw),draw95:p95(draw),damage:Math.round(g.gameStats.totalDamage)};
       },{count,mixed});

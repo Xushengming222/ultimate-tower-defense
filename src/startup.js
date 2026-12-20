@@ -3,48 +3,57 @@ console.log('终极塔防 V5.8.2');
 
 // 初始化音量控制
 function initVolumeControls() {
-  // 音乐开关
-  const musicToggle = document.getElementById('music-toggle');
-  musicToggle.addEventListener('click', () => {
-    const enabled = soundManager.toggleMusic();
-    if (enabled) {
-      musicToggle.classList.remove('muted');
-      musicToggle.className = 'fa fa-music audio-toggle';
-    } else {
-      musicToggle.classList.add('muted');
-      musicToggle.className = 'fa fa-music audio-toggle muted';
+  const audio=soundManager,controls=[];
+  document.getElementById('pause-tools').insertAdjacentHTML('beforeend',
+    '<details name="pause-sections"><summary>声音设置</summary><div class="mixer"></div></details>');
+  for(const panel of document.querySelectorAll('.mixer')){
+    for(const [key,name] of Object.entries({masterVolume:'总音量',musicVolume:'音乐',sfxVolume:'音效',muted:'全部静音',importantOnly:'只听重要提示'})){
+      const label=document.createElement('label'),input=document.createElement('input');
+      label.textContent=name;
+      input.dataset.audio=key;
+      if(typeof audio[key]==='number'){
+        Object.assign(input,{type:'range',min:0,max:1,step:.01});
+        label.append(input,document.createElement('output'));
+      }else{
+        input.type='checkbox';label.append(input);
+      }
+      input.oninput=()=>{
+        audio.set(key,input.type==='checkbox'?input.checked:input.valueAsNumber);
+        if(input.type==='range' && key!=='masterVolume' && input.valueAsNumber>0)audio.set(key==='musicVolume'?'musicEnabled':'sfxEnabled',true);
+      };
+      input.onchange=()=>audio.playSound('buttonClickSound');
+      panel.append(label);controls.push(input);
     }
+  }
+  const channels=['music','sfx'].map(id=>{
+    const icon=document.getElementById(id+'-toggle'),slider=document.getElementById(id+'-volume');
+    const name=id==='music'?'音乐':'音效';
+    icon.tabIndex=0;icon.setAttribute('role','button');icon.setAttribute('aria-label',name+'开关');
+    slider.setAttribute('aria-label',name+'音量');slider.step=.01;
+    icon.onclick=()=>audio.set(id+'Enabled',!audio[id+'Enabled']);
+    icon.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();icon.click()}};
+    slider.oninput=()=>audio.set(id+'Volume',slider.valueAsNumber);
+    return {id,icon,slider};
   });
-
-  // 音效开关
-  const sfxToggle = document.getElementById('sfx-toggle');
-  sfxToggle.addEventListener('click', () => {
-    const enabled = soundManager.toggleSfx();
-    if (enabled) {
-      sfxToggle.classList.remove('muted');
-      sfxToggle.className = 'fa fa-volume-up audio-toggle';
-    } else {
-      sfxToggle.classList.add('muted');
-      sfxToggle.className = 'fa fa-volume-off audio-toggle muted';
+  audio.syncControls=()=>{
+    for(const input of controls){
+      const key=input.dataset.audio;
+      if(input.type==='checkbox')input.checked=audio[key];
+      else{
+        input.value=audio[key];
+        const off=key!=='masterVolume' && !audio[key.replace('Volume','Enabled')];
+        input.nextSibling.textContent=off?'已关':Math.round(audio[key]*100)+'%';
+      }
     }
-  });
-
-  // 音乐音量滑块
-  const musicVolume = document.getElementById('music-volume');
-  musicVolume.addEventListener('input', () => {
-    soundManager.setMusicVolume(parseFloat(musicVolume.value));
-  });
-
-  // 音效音量滑块
-  const sfxVolume = document.getElementById('sfx-volume');
-  sfxVolume.addEventListener('input', () => {
-    soundManager.setSfxVolume(parseFloat(sfxVolume.value));
-  });
-
-  musicVolume.value=String(soundManager.musicVolume);
-  sfxVolume.value=String(soundManager.sfxVolume);
-  musicToggle.className=soundManager.musicEnabled?'fa fa-music audio-toggle':'fa fa-music audio-toggle muted';
-  sfxToggle.className=soundManager.sfxEnabled?'fa fa-volume-up audio-toggle':'fa fa-volume-off audio-toggle muted';
+    for(const {id,icon,slider} of channels){
+      const enabled=audio[id+'Enabled'];
+      icon.setAttribute('aria-pressed',String(enabled));
+      icon.classList.toggle('muted',!enabled || audio.muted);
+      if(id==='sfx'){icon.classList.toggle('fa-volume-up',enabled);icon.classList.toggle('fa-volume-off',!enabled)}
+      slider.value=audio[id+'Volume'];
+    }
+  };
+  audio.syncControls();
 }
 
 // DOM加载完成后初始化游戏

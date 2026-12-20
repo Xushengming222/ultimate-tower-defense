@@ -301,6 +301,7 @@ function recordShot(tower, target) {
   }
   if (now - shot.time < 65) return;
   shot.time = now;
+  if(target && tower.type!=='repair')soundManager.playSound(gunSounds[tower.type]||'shot');
   shot.duration = heavyGuns.has(tower.type) ? 205 : target ? 125 : 310;
 }
 
@@ -363,14 +364,14 @@ function drawDischarge(type, shot, progress, x, y) {
 }
 
 // 碎片沿不同半径旋转散开；同一批死亡事件复用原来的寿命和绘制预算。
-function drawDefeatBurst(effect, p) {
+function drawDefeatBurst(effect, p, local=false) {
   const fade = 1 - p;
-  const size = effect.maxSize;
+  const size = local?effect.size*1.12:effect.maxSize;
   const radius = size * (1 - fade * fade * fade);
   const detail = gameData.displaySettings.particleQuality !== 'low' && gameData.gameSpeed < 8;
   const pieces = detail ? (effect.elite ? 12 : 8) : 4;
   ctx.save();
-  ctx.translate(effect.x, effect.y);
+  if(!local)ctx.translate(effect.x, effect.y);
   ctx.rotate((effect.x + effect.y) * 0.47 + p * 0.46);
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = fade * fade;
@@ -1506,13 +1507,13 @@ function renderEffects() {
         ctx.globalAlpha=fade;
         ctx.lineCap='round';ctx.lineJoin='round';
         if(theme==='classic'){
-          drawDefeatBurst({...effect,maxSize:size*1.5,color:rgb},p);
+          drawDefeatBurst(effect,p,true);
           ctx.strokeStyle=`rgba(${rgb},${fade*.8})`;ctx.lineWidth=Math.max(1,size*.045);
           ctx.beginPath();ctx.arc(0,0,size*(.2+p*.9),0,Math.PI*2);ctx.stroke();
         } else if(theme==='soul'){
           ctx.strokeStyle=`rgba(${accent},${fade*.82})`;ctx.lineWidth=Math.max(1,size*.055);
           for(let i=0;i<(effect.boss?5:3);i++){
-            const x=(i-1)*size*.16;
+            const x=(i-(effect.boss?2:1))*size*.16;
             ctx.beginPath();ctx.moveTo(x,size*.2);
             ctx.bezierCurveTo(x-size*.18,-size*(.1+p*.25),x+size*.22,-size*(.35+p*.38),x+Math.sin(spin+i)*size*.12,-size*(.45+p*.7));
             ctx.stroke();
@@ -1530,6 +1531,25 @@ function renderEffects() {
           }
           ctx.fillStyle=`rgba(${rgb},${fade*.5})`;ctx.fillRect(-size*.11,-size*.11,size*.22,size*.22);
           ctx.strokeStyle=`rgba(255,255,255,${fade*.5})`;ctx.beginPath();ctx.moveTo(-box,0);ctx.lineTo(box,0);ctx.stroke();
+        } else if(theme==='shards'){
+          // 两层晶面共用路径批次，不为每枚碎片分配粒子。
+          const count=effect.maxTime<=.28?4:effect.boss?10:effect.elite?8:6;
+          const reach=size*(.12+.74*(1-fade*fade));
+          ctx.rotate(spin);
+          for(let side=0;side<2;side++){
+            ctx.beginPath();
+            for(let i=0;i<count;i++){
+              const a=i*Math.PI*2/count,dx=Math.cos(a),dy=Math.sin(a);
+              const r=reach*(i%2?.74:1),len=size*(i%2?.23:.33)*fade,w=len*(side?-.28:.42);
+              ctx.moveTo(dx*(r+len),dy*(r+len));
+              ctx.lineTo(dx*r-dy*w,dy*r+dx*w);
+              ctx.lineTo(dx*(r-len*.55),dy*(r-len*.55));
+              ctx.closePath();
+            }
+            ctx.fillStyle=side?'#c1f5ff':'rgb('+accent+')';ctx.fill();
+          }
+          ctx.strokeStyle='rgba(147,226,255,.55)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.arc(0,0,reach*.7,0,Math.PI*2);ctx.stroke();
         } else {
           const petals=effect.boss?8:effect.elite?6:4;
           ctx.globalCompositeOperation='lighter';
@@ -1537,9 +1557,7 @@ function renderEffects() {
           ctx.beginPath();ctx.arc(0,0,size*(.24+p*.8),0,Math.PI*2);ctx.stroke();
           for(let i=0;i<petals;i++){
             const a=spin+i*Math.PI*2/petals, r=size*(.15+p*.62), px=Math.cos(a)*r,py=Math.sin(a)*r;
-            ctx.save();ctx.translate(px,py);ctx.rotate(a);
-            ctx.fillStyle=`rgba(${accent},${fade*.7})`;ctx.beginPath();ctx.ellipse(0,0,size*(.14+.05*fade),size*(.27+.08*fade),0,0,Math.PI*2);ctx.fill();
-            ctx.restore();
+            ctx.fillStyle=`rgba(${accent},${fade*.7})`;ctx.beginPath();ctx.ellipse(px,py-p*p*size*.38,size*(.1+.05*fade),size*(.16+.08*fade),a,0,Math.PI*2);ctx.fill();
           }
           ctx.fillStyle=`rgba(255,255,255,${fade*.7})`;ctx.beginPath();ctx.arc(0,0,size*.08,0,Math.PI*2);ctx.fill();
         }
@@ -1676,13 +1694,16 @@ function renderMonsterTooltip() {
   const lineHeight = 20;
 
   const lines = [
-    `${monsterInfo.name} ${monster.isElite ? '(精英)' : ''}`,
+    monster.name || monsterInfo.name,
     `生命: ${Math.floor(monster.health)}/${monster.maxHealth} (${healthPercent}%)`,
-    `速度: ${monsterInfo.speed}`,
-    `核心伤害: ${monsterInfo.coreDamage}`,
-    `奖励: ${monsterInfo.reward} 金币`
+    `速度: ${Number((monster.speed??monsterInfo.speed).toFixed(2))}`,
+    `核心伤害: ${monster.coreDamage??monsterInfo.coreDamage}`,
+    `基础赏金: ${monster.reward??monsterInfo.reward} 金币`
   ];
 
+  if(monster.eliteAffix==='regenerator')lines.push('再生 · 每 2 秒恢复 1.8%，受伤中断');
+  if(monster.eliteAffix==='armored')lines.push('装甲 · 非真实伤害降低 22%');
+  if(monster.eliteAffix==='swift')lines.push('迅捷 · 精英移速额外提高 28%');
   if (monsterInfo.special && monsterInfo.special !== '') {
     lines.push(`能力: ${monsterInfo.special}`);
   }

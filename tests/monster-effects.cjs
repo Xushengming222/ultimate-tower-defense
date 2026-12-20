@@ -24,12 +24,12 @@ const assert=require('node:assert/strict');
         g.effects=[];g.displaySettings.monsterEffectTheme='soul';
         showMonsterDefeat({type:'boss',health:0,maxHealth:100,position:{x:4,y:4},isElite:false});
         const boss=g.effects[0];
-        for(let i=0;i<8;i++){updateEffects();renderEffects()}
+        g.deltaTime=.05;for(let i=0;i<22;i++){updateEffects();renderEffects()}
         return {samples,boss:boss?.boss,expired:g.effects.length,particles:g.particles.length};
       });
       assert.deepEqual(errors,[]);assert.deepEqual(result.samples.map(v=>v[1]),['monster_death','monster_death','monster_death','monster_death','monster_death']);
       assert.deepEqual(result.samples.map(v=>v[2]),['shards','soul','tech','spores','classic']);
-      assert.equal(result.boss,true);console.log(file,'themes',result);
+      assert.equal(result.boss,true);assert.equal(result.expired,0);assert.equal(result.particles,0);console.log(file,'themes',result);
       await page.close();
     }
   }finally{await browser.close()}

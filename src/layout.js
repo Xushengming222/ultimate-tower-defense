@@ -129,34 +129,6 @@ const gameControls = isMobileVersion ? String.raw`
 `;
 
 document.body.insertAdjacentHTML("beforeend", String.raw`
-  <!-- 音频元素 -->
-  <audio id="bgMusic" loop preload="auto">
-    <source src="https://example.com/background-music.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="buttonClickSound" preload="auto">
-    <source src="https://example.com/button-click.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="towerPlaceSound" preload="auto">
-    <source src="https://example.com/tower-place.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="towerUpgradeSound" preload="auto">
-    <source src="https://example.com/tower-upgrade.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="enemyHitSound" preload="auto">
-    <source src="https://example.com/enemy-hit.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="enemyDieSound" preload="auto">
-    <source src="https://example.com/enemy-die.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="shieldHitSound" preload="auto">
-    <source src="https://example.com/shield-hit.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="gameOverSound" preload="auto">
-    <source src="https://example.com/game-over.mp3" type="audio/mpeg">
-  </audio>
-  <audio id="victorySound" preload="auto">
-    <source src="https://example.com/victory.mp3" type="audio/mpeg">
-  </audio>
   <div class="game-container">
     <!-- 主菜单 -->
     <div class="menu-screen" id="menu-screen">
@@ -478,6 +450,10 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
     <div class="settings-screen hidden" id="settings-screen">
       <h2 class="text-2xl mb-4">游戏设置</h2>
       <div class="settings-container">
+        <div class="settings-section" id="sound-settings">
+          <h3 class="settings-section-title">声音</h3>
+          <div class="mixer"></div>
+        </div>
         <div class="settings-section" id="alert-section">
           <h3 class="settings-section-title">核心预警 · 自动降至 1 倍速</h3>
           <div id="alert-settings"></div>

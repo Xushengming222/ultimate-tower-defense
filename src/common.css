@@ -1324,6 +1324,18 @@ body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px
   line-height: 1.5;
 }
 
+.mixer {display:grid;gap:6px;max-width:480px}
+.mixer label {display:grid;grid-template-columns: 74px minmax(68px,1fr) 46px;align-items:center;gap:8px;font:14px system-ui;min-height:34px}
+.mixer label:has(input[type=checkbox]) {display:flex;justify-content:space-between;cursor:pointer}
+.mixer input {accent-color:#59dfc3;min-width:0;width:100%;cursor:pointer}
+.mixer input[type=checkbox] {width:18px;height:18px}
+.mixer output {text-align:right;font-variant-numeric:tabular-nums}
+#pause-tools .mixer {padding:8px 0}
+#menu-screen .audio-toggle.muted {opacity:.42}
+@media(max-height:560px),(max-width:760px){
+  .challenge-row {margin-top:5px!important;padding-top:5px!important}
+  #challenge-mode {min-width:108px!important;padding:5px 9px!important;font-size:13px!important}
+}
 .settings-screen * {
   color: white !important;
 }
@@ -1990,6 +2002,8 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #endless-mode-toggle.active {background:#143d42;border-color:#3cac9c;color:#80f8d9}
 #endless-mode-toggle::before {content:'';position:static;display:block;width:9px;height:9px;background:currentColor;border-radius:50%;transform:none}
 #endless-mode-toggle::after {display:none}
+.challenge-row {margin-top:10px;border-top:1px solid #304665;padding-top:10px}
+#difficulty-screen {overflow-y:auto}
 #challenge-mode {min-width:132px;padding:7px 10px;border:1px solid #476182;border-radius:18px;background:#182e44;color:#e5efff;font:inherit;outline:none}
 #challenge-mode:focus {border-color:#67e8d5;box-shadow:0 0 0 2px #67e8d533}
 #mission-levels .difficulty-button,.level-labels {display:grid;grid-template-columns:1.1fr repeat(3,1fr) 14px;align-items:center;text-align:center;padding:0 12px;font-variant-numeric:tabular-nums}

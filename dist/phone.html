@@ -2194,6 +2194,18 @@ body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px
   line-height: 1.5;
 }
 
+.mixer {display:grid;gap:6px;max-width:480px}
+.mixer label {display:grid;grid-template-columns: 74px minmax(68px,1fr) 46px;align-items:center;gap:8px;font:14px system-ui;min-height:34px}
+.mixer label:has(input[type=checkbox]) {display:flex;justify-content:space-between;cursor:pointer}
+.mixer input {accent-color:#59dfc3;min-width:0;width:100%;cursor:pointer}
+.mixer input[type=checkbox] {width:18px;height:18px}
+.mixer output {text-align:right;font-variant-numeric:tabular-nums}
+#pause-tools .mixer {padding:8px 0}
+#menu-screen .audio-toggle.muted {opacity:.42}
+@media(max-height:560px),(max-width:760px){
+  .challenge-row {margin-top:5px!important;padding-top:5px!important}
+  #challenge-mode {min-width:108px!important;padding:5px 9px!important;font-size:13px!important}
+}
 .settings-screen * {
   color: white !important;
 }
@@ -2860,6 +2872,8 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #endless-mode-toggle.active {background:#143d42;border-color:#3cac9c;color:#80f8d9}
 #endless-mode-toggle::before {content:'';position:static;display:block;width:9px;height:9px;background:currentColor;border-radius:50%;transform:none}
 #endless-mode-toggle::after {display:none}
+.challenge-row {margin-top:10px;border-top:1px solid #304665;padding-top:10px}
+#difficulty-screen {overflow-y:auto}
 #challenge-mode {min-width:132px;padding:7px 10px;border:1px solid #476182;border-radius:18px;background:#182e44;color:#e5efff;font:inherit;outline:none}
 #challenge-mode:focus {border-color:#67e8d5;box-shadow:0 0 0 2px #67e8d533}
 #mission-levels .difficulty-button,.level-labels {display:grid;grid-template-columns:1.1fr repeat(3,1fr) 14px;align-items:center;text-align:center;padding:0 12px;font-variant-numeric:tabular-nums}
@@ -3905,34 +3919,6 @@ const gameControls = isMobileVersion ? String.raw`
 `;
 
 document.body.insertAdjacentHTML("beforeend", String.raw`
-  <!-- 音频元素 -->
-  <audio id="bgMusic" loop preload="auto">
-    
-  </audio>
-  <audio id="buttonClickSound" preload="auto">
-    
-  </audio>
-  <audio id="towerPlaceSound" preload="auto">
-    
-  </audio>
-  <audio id="towerUpgradeSound" preload="auto">
-    
-  </audio>
-  <audio id="enemyHitSound" preload="auto">
-    
-  </audio>
-  <audio id="enemyDieSound" preload="auto">
-    
-  </audio>
-  <audio id="shieldHitSound" preload="auto">
-    
-  </audio>
-  <audio id="gameOverSound" preload="auto">
-    
-  </audio>
-  <audio id="victorySound" preload="auto">
-    
-  </audio>
   <div class="game-container">
     <!-- 主菜单 -->
     <div class="menu-screen" id="menu-screen">
@@ -4254,6 +4240,10 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
     <div class="settings-screen hidden" id="settings-screen">
       <h2 class="text-2xl mb-4">游戏设置</h2>
       <div class="settings-container">
+        <div class="settings-section" id="sound-settings">
+          <h3 class="settings-section-title">声音</h3>
+          <div class="mixer"></div>
+        </div>
         <div class="settings-section" id="alert-section">
           <h3 class="settings-section-title">核心预警 · 自动降至 1 倍速</h3>
           <div id="alert-settings"></div>
@@ -4392,81 +4382,6 @@ ${gameControls}
 
 </script>
   <script>
-// 离线音频管理。使用 WebAudio 生成短音效和低占用环境音乐，不依赖外部文件。
-const soundManager = {
-  musicEnabled: true, sfxEnabled: true, musicVolume: .32, sfxVolume: .62,
-  context: null, musicGain: null, sfxGain: null, musicTimer: null, musicStep: 0, unlocked: false,
-  lastPlayed: new Map(), settingsKey: 'td.audioSettings',
-  init() {
-    try {
-      const saved=JSON.parse(localStorage.getItem(this.settingsKey)||'{}');
-      if(typeof saved.musicEnabled==='boolean')this.musicEnabled=saved.musicEnabled;
-      if(typeof saved.sfxEnabled==='boolean')this.sfxEnabled=saved.sfxEnabled;
-      if(Number.isFinite(saved.musicVolume))this.musicVolume=saved.musicVolume;
-      if(Number.isFinite(saved.sfxVolume))this.sfxVolume=saved.sfxVolume;
-    } catch {}
-    document.addEventListener('pointerdown',()=>{this.unlocked=true;this.tryPlayBackgroundMusic()},{once:true,passive:true});
-  },
-  save(){try{localStorage.setItem(this.settingsKey,JSON.stringify({musicEnabled:this.musicEnabled,sfxEnabled:this.sfxEnabled,musicVolume:this.musicVolume,sfxVolume:this.sfxVolume}))}catch{}},
-  ensureContext(){
-    if(this.context)return this.context;
-    const AudioContext=window.AudioContext||window.webkitAudioContext;
-    if(!AudioContext)return null;
-    try{
-      this.context=new AudioContext();
-      this.musicGain=this.context.createGain(); this.sfxGain=this.context.createGain();
-      this.musicGain.gain.value=this.musicEnabled?this.musicVolume:0;
-      this.sfxGain.gain.value=this.sfxEnabled?this.sfxVolume:0;
-      this.musicGain.connect(this.context.destination); this.sfxGain.connect(this.context.destination);
-    }catch{this.context=null}
-    return this.context;
-  },
-  resume(){const c=this.ensureContext();if(c?.state==='suspended')c.resume().catch(()=>{});return c},
-  tryPlayBackgroundMusic(){if(this.musicEnabled)this.playBackgroundMusic()},
-  tone(frequency,duration=.08,type='sine',volume=.18,offset=0,group='sfx',slide=0){
-    const c=this.resume(),out=group==='music'?this.musicGain:this.sfxGain;
-    if(!c||!out||!frequency)return;
-    const start=c.currentTime+offset,osc=c.createOscillator(),gain=c.createGain();
-    osc.type=type;osc.frequency.setValueAtTime(frequency,start);
-    if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(30,frequency+slide),start+duration);
-    gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0001,volume),start+.012);
-    gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(out);osc.start(start);osc.stop(start+duration+.03);
-  },
-  playSound(id){
-    if(!this.sfxEnabled || !this.unlocked)return;
-    const now=performance.now(),rapid=['enemyHitSound','shieldHitSound','enemyDieSound'];
-    if(rapid.includes(id)&&now-(this.lastPlayed.get(id)||-Infinity)<55)return;
-    this.lastPlayed.set(id,now);
-    const patterns={
-      buttonClickSound:[[520,.045,'sine',.12,0,80]],
-      towerPlaceSound:[[260,.08,'triangle',.18,0,180],[520,.1,'sine',.12,.06,120]],
-      towerUpgradeSound:[[392,.08,'triangle',.15,0,120],[587,.1,'triangle',.16,.07,180],[784,.13,'sine',.13,.14,220]],
-      enemyHitSound:[[150,.035,'square',.045,0,-50]], enemyDieSound:[[360,.08,'triangle',.08,0,-160]],
-      shieldHitSound:[[95,.12,'sawtooth',.1,0,45]], unfreezeSound:[[300,.08,'sine',.08,0,180],[600,.12,'sine',.06,.07,220]],
-      alertSound:[[330,.13,'square',.08,0,100],[660,.17,'square',.06,.16,120]],
-      waveStartSound:[[392,.12,'triangle',.08,0,120],[523,.16,'triangle',.07,.11,160]],
-      bossAlertSound:[[110,.2,'sawtooth',.1,0,35],[165,.22,'sawtooth',.08,.17,55],[220,.3,'square',.06,.35,80]],
-      coreDamageSound:[[82,.16,'sawtooth',.13,0,-35]], skillSound:[[260,.08,'sine',.08,0,180],[520,.12,'sine',.07,.06,260],[780,.16,'sine',.05,.14,300]],
-      gameOverSound:[[220,.2,'sawtooth',.11,0,-50],[147,.25,'sawtooth',.09,.18,-40],[98,.38,'sine',.07,.4,-30]],
-      victorySound:[[523,.1,'triangle',.08,0,80],[659,.1,'triangle',.08,.09,80],[784,.14,'triangle',.09,.18,110],[1047,.24,'sine',.08,.31,150]]
-    }[id];
-    if(!patterns)return;
-    for(const [f,d,t,v,o,s] of patterns)this.tone(f,d,t,v,o,'sfx',s);
-  },
-  playBackgroundMusic(){
-    if(!this.musicEnabled || !this.unlocked)return;
-    this.resume(); if(this.musicTimer)return;
-    const notes=[196,246.94,293.66,246.94,174.61,220,261.63,220];
-    const tick=()=>{if(!this.musicEnabled)return;const n=notes[this.musicStep++%notes.length];this.tone(n,.7,'sine',.045,0,'music',n*.015);this.tone(n*2,.32,'triangle',.018,.18,'music',0)};
-    tick();this.musicTimer=setInterval(tick,900);
-  },
-  pauseBackgroundMusic(){if(this.musicTimer){clearInterval(this.musicTimer);this.musicTimer=null}if(this.context&&this.musicGain)this.musicGain.gain.setTargetAtTime(0,this.context.currentTime,.04)},
-  setMusicVolume(volume){this.musicVolume=Math.max(0,Math.min(1,Number(volume)||0));if(this.musicGain)this.musicGain.gain.setTargetAtTime(this.musicEnabled?this.musicVolume:0,this.context.currentTime,.03);this.save()},
-  setSfxVolume(volume){this.sfxVolume=Math.max(0,Math.min(1,Number(volume)||0));if(this.sfxGain)this.sfxGain.gain.setTargetAtTime(this.sfxEnabled?this.sfxVolume:0,this.context.currentTime,.03);this.save()},
-  toggleMusic(){this.musicEnabled=!this.musicEnabled;if(this.musicEnabled){if(this.musicGain)this.musicGain.gain.setTargetAtTime(this.musicVolume,this.context.currentTime,.03);this.playBackgroundMusic()}else{this.pauseBackgroundMusic()}this.save();return this.musicEnabled},
-  toggleSfx(){this.sfxEnabled=!this.sfxEnabled;if(this.sfxGain)this.sfxGain.gain.setTargetAtTime(this.sfxEnabled?this.sfxVolume:0,this.context.currentTime,.03);this.save();return this.sfxEnabled}
-};
-
 // 游戏数据
 const CORE_SHIELD_CAP = 100;
 const BOSS_CORE_DAMAGE = 200;
@@ -5280,6 +5195,158 @@ function shieldCapacity(health, wave) {
 
 </script>
   <script>
+// 音高为 MIDI 音符编号。每曲四段，低音、旋律和鼓点共用音频时钟。
+const scores={
+  menu:{step:.36,bass:[50,46,53,48],lead:[69,0,72,74,0,76,72,0,65,69,0,72,0,69,65,0,69,72,77,0,76,0,72,69,67,0,64,67,72,0,0,0]},
+  battle:{step:.235,bass:[38,41,34,36],lead:[62,69,65,69,74,0,72,69,65,72,69,72,77,0,76,72,58,65,62,65,70,0,69,65,60,67,64,67,72,74,72,67]},
+  boss:{step:.18,bass:[38,39,34,33],lead:[50,50,0,57,50,62,0,57,51,51,0,58,51,63,62,58,46,46,0,53,46,58,0,53,45,52,57,0,61,0,57,52]},
+  draft:{step:.42,bass:[46,48,50,53],lead:[74,77,81,0,0,77,0,0,76,79,84,0,0,79,0,0,77,81,86,0,84,81,0,0,72,77,81,0,79,0,77,0]}
+};
+const soundPatterns={
+  buttonClickSound:[[520,.045,'sine',.12,0,80]],
+  towerPlaceSound:[[260,.08,'triangle',.18,0,180],[520,.1,'sine',.12,.06,120]],
+  towerUpgradeSound:[[392,.08,'triangle',.15,0,120],[587,.1,'triangle',.16,.07,180],[784,.13,'sine',.13,.14,220]],
+  enemyHitSound:[[150,.035,'square',.045,0,-50]], enemyDieSound:[[360,.08,'triangle',.08,0,-160]],
+  shieldHitSound:[[95,.12,'sawtooth',.1,0,45]], unfreezeSound:[[300,.08,'sine',.08,0,180],[600,.12,'sine',.06,.07,220]],
+  alertSound:[[330,.13,'square',.08,0,100],[660,.17,'square',.06,.16,120]],
+  waveStartSound:[[392,.12,'triangle',.08,0,120],[523,.16,'triangle',.07,.11,160]],
+  bossAlertSound:[[110,.2,'sawtooth',.1,0,35],[165,.22,'sawtooth',.08,.17,55],[220,.3,'square',.06,.35,80]],
+  coreDamageSound:[[82,.16,'sawtooth',.13,0,-35]], skillSound:[[260,.08,'sine',.08,0,180],[520,.12,'sine',.07,.06,260],[780,.16,'sine',.05,.14,300]],
+  gameOverSound:[[220,.2,'sawtooth',.11,0,-50],[147,.25,'sawtooth',.09,.18,-40],[98,.38,'sine',.07,.4,-30]],
+  victorySound:[[523,.1,'triangle',.08,0,80],[659,.1,'triangle',.08,.09,80],[784,.14,'triangle',.09,.18,110],[1047,.24,'sine',.08,.31,150]],
+  sellSound:[[659,.11,'sine',.1,0,-130],[392,.15,'triangle',.1,.09,-75]],
+  cannon:[[145,.095,'triangle',.11,0,-95]],
+  beam:[[770,.085,'sine',.054,0,-465]],
+  shot:[[360,.05,'triangle',.07,0,-200]],
+  frost:[[920,.1,'sine',.04,0,225]],
+  pulse:[[185,.12,'sine',.075,0,245]]
+};
+const gunSounds={laser:'beam',prism:'beam',electro:'pulse',magnetic:'pulse',shockwave:'pulse',ice:'frost',storm:'frost',
+  titan:'cannon',howitzer:'cannon',sniper:'cannon',rocket:'cannon'};
+const ambientSfx=new Set(['enemyHitSound','enemyDieSound','shieldHitSound','unfreezeSound','shot','pulse','frost','beam','cannon']);
+const audioDefaults={musicEnabled:true,sfxEnabled:true,muted:false,importantOnly:false,masterVolume:.8,musicVolume:.32,sfxVolume:.62};
+const soundManager={
+  ...audioDefaults,context:null,unlocked:false,musicTimer:null,scene:'',voices:0,lastPlayed:new Map(),
+  init(){
+    try{
+      const saved=JSON.parse(localStorage.getItem('td.audioSettings')||'{}');
+      for(const [k,v] of Object.entries(audioDefaults)){
+        if(typeof v==='boolean' && typeof saved[k]==='boolean')this[k]=saved[k];
+        if(typeof v==='number' && Number.isFinite(saved[k]))this[k]=Math.min(1,Math.max(0,saved[k]));
+      }
+    }catch{}
+    const unlock=event=>{
+      if(!event.isTrusted)return;
+      if(this.context?.state==='running' || this.muted || (!this.musicEnabled && !this.sfxEnabled))return;
+      this.unlocked=true;
+      this.ensureContext();
+      this.context?.resume().catch(()=>{});
+      this.playBackgroundMusic();
+    };
+    for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,unlock,{capture:true,passive:true});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){this.pauseBackgroundMusic();this.context?.suspend().catch(()=>{})}
+      else if(this.unlocked){this.context?.resume().catch(()=>{});this.playBackgroundMusic()}
+    });
+  },
+  ensureContext(){
+    if(this.context)return this.context;
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return null;
+    try{
+      const c=new Audio();
+      this.master=c.createGain();this.musicGain=c.createGain();this.sfxGain=c.createGain();
+      this.musicGain.connect(this.master);this.sfxGain.connect(this.master);this.master.connect(c.destination);
+      this.context=c;
+      this.master.gain.value=this.muted?0:this.masterVolume;
+      this.musicGain.gain.value=this.musicEnabled?this.musicVolume:0;
+      this.sfxGain.gain.value=this.sfxEnabled?this.sfxVolume:0;
+    }catch{return null}
+    return this.context;
+  },
+  set(key,value){
+    this[key]=typeof audioDefaults[key]==='number'?Math.max(0,Math.min(1,Number(value)||0)):!!value;
+    try{localStorage.setItem('td.audioSettings',JSON.stringify(Object.fromEntries(Object.keys(audioDefaults).map(k=>[k,this[k]]))))}catch{}
+    if(this.context){
+      const t=this.context.currentTime;
+      this.master.gain.setTargetAtTime(this.muted?0:this.masterVolume,t,.012);
+      this.sfxGain.gain.setTargetAtTime(this.sfxEnabled?this.sfxVolume:0,t,.012);
+      this.musicGain.gain.setTargetAtTime(this.musicEnabled?this.musicVolume:0,t,.025);
+    }
+    if(!this.muted && (this.sfxEnabled||this.musicEnabled) && !this.context && navigator.userActivation?.isActive){
+      this.unlocked=true;
+      this.ensureContext()?.resume().catch(()=>{});
+    }
+    if(this.muted||!this.musicEnabled)this.pauseBackgroundMusic();
+    else this.playBackgroundMusic();
+    this.syncControls?.();
+    return this[key];
+  },
+  toggleMusic(){return this.set('musicEnabled',!this.musicEnabled)},
+  toggleSfx(){return this.set('sfxEnabled',!this.sfxEnabled)},
+  setMusicVolume(v){this.set('musicVolume',v)},
+  setSfxVolume(v){this.set('sfxVolume',v)},
+  tone(f,d,type,level,delay,music,slide=0){
+    const c=this.context,start=c.currentTime+Math.max(0,delay),osc=c.createOscillator(),gain=c.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(f,start);
+    if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),start+d);
+    gain.gain.setValueAtTime(.0001,start);
+    gain.gain.exponentialRampToValueAtTime(level,start+Math.min(.025,d*.17));
+    gain.gain.exponentialRampToValueAtTime(.0001,start+d);
+    osc.connect(gain);gain.connect(music?this.musicGain:this.sfxGain);
+    if(!music){this.voices++;osc.onended=()=>{this.voices--}}
+    osc.start(start);osc.stop(start+d+.01);
+  },
+  playSound(id){
+    if(!this.sfxEnabled || !this.unlocked || this.muted || !this.sfxVolume || !this.masterVolume ||
+       this.context?.state!=='running' || document.hidden)return;
+    const minor=ambientSfx.has(id),pattern=soundPatterns[id];
+    if(!pattern || (minor && this.importantOnly) || this.voices+pattern.length>(minor?6:14))return;
+    const now=performance.now(),gap=minor?(gameData.gameSpeed>=4?180:95):75;
+    if(now-(this.lastPlayed.get(id)??-Infinity)<gap)return;
+    this.lastPlayed.set(id,now);
+    for(const [f,d,t,v,o,s] of pattern)this.tone(f,d,t,v,o,false,s);
+  },
+  track(){
+    if(['victory','game-over'].includes(gameData.gameState))return '';
+    if(gameData.gameState!=='game')return 'menu';
+    return gameData.rogue?.offer?'draft':gameData.currentBoss?'boss':'battle';
+  },
+  playBackgroundMusic(){
+    if(!this.unlocked||!this.musicEnabled||this.muted||document.hidden||this.musicTimer||!this.track())return;
+    const c=this.ensureContext();
+    if(!c)return;
+    c.resume().catch(()=>{});
+    this.musicGain.gain.setTargetAtTime(this.musicVolume,c.currentTime,.045);
+    const hz=n=>440*2**((n-69)/12);
+    const tick=()=>{
+      const scene=this.track();
+      if(!scene){this.pauseBackgroundMusic();return}
+      if(c.state!=='running')return;
+      if(scene!==this.scene){this.scene=scene;this.nextBeat=c.currentTime;this.beat=0}
+      const {step,bass,lead}=scores[scene],combat=scene==='battle'||scene==='boss';
+      // 后台或卡顿恢复后跳过过期音符，禁止积压后集中播放。
+      if(this.nextBeat<c.currentTime-.1)this.nextBeat=c.currentTime;
+      while(this.nextBeat<c.currentTime+.12){
+        const i=this.beat++%32,offset=this.nextBeat-c.currentTime;
+        const root=hz(bass[i>>3]);
+        if(i%4===0)this.tone(root,step*3.8,'sine',.115,offset,true);
+        if(lead[i])this.tone(hz(lead[i]),step*(combat?1.45:2.75),combat?'triangle':'sine',.065,offset,true);
+        if(combat && (i%4===0 || scene==='boss' && i%8===3))this.tone(130,.13,'sine',.14,offset,true,-88);
+        if(!combat && i%8===2)this.tone(root*1.5,step*4,'triangle',.036,offset,true);
+        this.nextBeat+=step;
+      }
+    };
+    this.musicTimer=setInterval(tick,65);tick();
+  },
+  pauseBackgroundMusic(){
+    clearInterval(this.musicTimer);this.musicTimer=null;this.scene='';
+    if(this.context)this.musicGain.gain.setTargetAtTime(0,this.context.currentTime,.025);
+  }
+};
+
+</script>
+  <script>
 // 画面、预览和触摸使用同一套 CSS 像素坐标，旋转屏幕时重新对齐。
 function resizeCanvas() {
   const container=gameCanvas.parentElement;
@@ -5678,6 +5745,7 @@ function initEventListeners() {
   const challengeModeSelect=document.getElementById('challenge-mode');
   if(challengeModeSelect) challengeModeSelect.addEventListener('change',()=>{
     gameData.challengeMode=challengeModeSelect.value;
+    refreshMissionStats();
     soundManager.playSound('buttonClickSound');
   });
 
@@ -6097,7 +6165,7 @@ function showBattleReport(won) {
         <button id="${won?'victory-restart':'restart-game'}">再来一局</button></footer>
     </section>`;
   screen.querySelector('.report-map').textContent=[map.name,getDifficultyName(g.difficulty),
-    g.waveSettings.endlessMode?'无尽模式':'经典模式'].join('  ·  ');
+    g.waveSettings.endlessMode?'无尽模式':'经典模式',currentChallengeRule().name,g.rogue?'肉鸽':''].filter(Boolean).join('  ·  ');
   drawPreview(screen.querySelector('canvas'),map);
   screen.querySelector('.report-home').onclick=()=>changeGameState('menu');
   const action=screen.querySelector('button:last-child');
@@ -6167,6 +6235,22 @@ function setupMapPages() {
   });
 }
 
+function refreshMissionStats() {
+  const rule=currentChallengeRule();
+  const pct=value=>Math.round(value*100)+'%';
+  const ratio=value=>Number(value.toFixed(3))+'×';
+  for(const btn of difficultyScreen.querySelectorAll('[data-difficulty]')){
+    const d=gameData.difficultySettings[btn.dataset.difficulty];
+    const stats=[Math.floor(d.initialMoney*rule.initial),ratio(d.monsterHealthMultiplier*rule.health),ratio(d.monsterSpeedMultiplier*rule.speed)];
+    btn.querySelectorAll('span').forEach((span,i)=>span.textContent=stats[i]);
+  }
+  const info=document.querySelector('.challenge-row + small');
+  info.setAttribute('aria-live','polite');
+  info.textContent=rule===challengeRules.standard?'保留标准收入与伤害，可叠加肉鸽和无尽。':
+    '开局 '+pct(rule.initial)+' · 赏金及波间补给 '+pct(rule.reward)+' · 普通敌人对核心伤害 '+pct(rule.coreDamage)+
+    (rule.towerDamage===1?'':' · 建筑承伤 '+pct(rule.towerDamage));
+}
+
 function changeGameState(state) {
   if (state!=='game') {clearCanvasHover();updateTowerReadout()}
   hideAbilityTip();
@@ -6179,6 +6263,7 @@ function changeGameState(state) {
       document.getElementById('battle-intel').open=false;
     }
     gameData.gameState = state;
+    soundManager.playBackgroundMusic();
 
     menuScreen.classList.add('hidden');
     mapScreen.classList.add('hidden');
@@ -6235,11 +6320,7 @@ function changeGameState(state) {
         drawPreview(document.getElementById('mission-preview'),mission);
         document.getElementById('mission-name').textContent = mission.name;
         document.getElementById('mission-cores').textContent = mission.cores.length + ' 个核心';
-        for (const btn of difficultyScreen.querySelectorAll('[data-difficulty]')) {
-          const d = gameData.difficultySettings[btn.dataset.difficulty];
-          const stats = [d.initialMoney,d.monsterHealthMultiplier+'×',d.monsterSpeedMultiplier+'×'];
-          btn.querySelectorAll('span').forEach((span,i)=>span.textContent=stats[i]);
-        }
+        refreshMissionStats();
         break;
       case 'encyclopedia':
         encyclopediaScreen.classList.remove('hidden');
@@ -6866,7 +6947,7 @@ const contracts=[
 function contractRank(id) { return gameData.rogue?.ranks[id] || 0 }
 function setupRogue() {
   const row=document.querySelector('.brief-map');
-  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，可与无尽模式同时开启。</small>');
+  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，第 10 波起可接取支线任务。</small>');
   const toggle=document.getElementById('rogue-toggle');
   toggle.onclick=()=>{
     const enabled=toggle.getAttribute('aria-pressed')!=='true';
@@ -6877,6 +6958,39 @@ function setupRogue() {
   const dialog=document.getElementById('rogue-draft');
   dialog.oncancel=e=>e.preventDefault();
   dialog.onkeydown=e=>e.stopPropagation();
+}
+// 支线占用现有选卡位，任务和待选奖励都随本局存档保存。
+const expeditionCards={
+  escort:{name:'护送补给队',icon:'truck',goal:20,text:'立即获得 25 护盾。击杀 20 名新入场的主力，期间核心不能失血。',hint:'解锁支援塔或应急补给'},
+  trial:{name:'前线试射',icon:'crosshairs',goal:40,text:'任务期间炮塔伤害 +18%。击杀 40 名新入场的主力。',risk:'新波次非首领移速 +12%',hint:'解锁火力塔或武器充能'},
+  outpost:{name:'移动哨站',icon:'signal',tower:'beacon',text:'获得一次免费建造速率信标的机会'},
+  rescue:{name:'医疗车队',icon:'ambulance',text:'恢复 35 点核心生命、80 点护盾并补满技能点'},
+  prototype:{name:'试制炮台',icon:'rocket',tower:'hunter',text:'获得一次免费建造追猎炮的机会'},
+  recharge:{name:'战术再装填',icon:'refresh',text:'立即清空所有建筑技能冷却，补满技能点并获得 30 护盾'}
+};
+function expeditionStatus(){
+  const task=gameData.rogue?.task;
+  if(!task)return '';
+  const card=expeditionCards[task.id];
+  return card.name+' · 主力击杀 '+task.count+'/'+card.goal+' · '+(task.failed?'核心失血，任务失败':'第 '+task.due+' 波后结算');
+}
+function resolveExpedition(id){
+  const g=gameData,run=g.rogue,card=expeditionCards[id];
+  run.task=null;
+  if(!card)return;
+  if(card.goal){
+    run.task={id,due:g.currentWave+5,count:0,failed:false};
+    if(id==='escort')addCoreShield(25);
+  }else if(card.tower){
+    g.vouchers.push({type:card.tower,level:giftLevel(g.currentWave)});
+    g.vouchers.sort((a,b)=>b.level-a.level);
+    updateVoucherLabels();
+  }else{
+    if(id==='rescue')g.coreHealth=Math.min(100,g.coreHealth+35);
+    if(id==='recharge'){g.skillCooldowns={};updateSkillSelection()}
+    addCoreShield(id==='rescue'?80:30);
+    g.skillPoints=skillCapacity;
+  }
 }
 function offerContracts() {
   const g=gameData,run=g.rogue;
@@ -6889,6 +7003,12 @@ function offerContracts() {
   const risk=pick(pool.filter(c=>c.risk));
   const third=pick(pool.filter(c=>c!==safe&&c!==risk));
   run.offer=[safe.id,risk.id,third.id];
+  const task=run.task;
+  if(task){
+    if(!task.failed && task.count>=expeditionCards[task.id].goal){
+      run.offer=task.id==='escort'?[safe.id,'outpost','rescue']:[safe.id,'prototype','recharge'];
+    }
+  }else if(g.currentWave%15===10)run.offer=[safe.id,'escort','trial'];
   run.wasPaused=g.isPaused;
   if(!g.isPaused){g.isPaused=true;syncPauseTools()}
   saveSession();
@@ -6905,8 +7025,17 @@ function showContracts() {
     '<h2 id="draft-title">选择一项强化</h2><p>战斗已暂停，选择后进入下一波。持续强化在本局内叠加。</p>'+
     '<div class="draft-cards"></div><footer>已有强化　'+(owned.join('　·　')||'暂无')+'</footer>';
   const offer=run.offer;
+  const task=run.task;
+  if(task || offer.includes('escort')){
+    const success=task && !task.failed && task.count>=expeditionCards[task.id].goal;
+    dialog.querySelector('h2').textContent=task?expeditionCards[task.id].name+(success?' · 完成':' · 未完成'):'前线委托';
+    dialog.querySelector('p').textContent=task?
+      '主力击杀 '+task.count+' / '+expeditionCards[task.id].goal+(task.failed?' · 核心失血':'')+(success?'。选择一项奖励或常规强化。':'。本轮仍可正常选卡。'):
+      '可直接拿强化，或接受一项任务。第 '+(g.currentWave+5)+' 波后结算，仅统计接取后新波次的初始敌人。';
+  }
   for(const id of offer) {
-    const card=contracts.find(c=>c.id===id);
+    const special=expeditionCards[id];
+    const card=special || contracts.find(c=>c.id===id);
     const button=document.createElement('button');
     button.dataset.contract=id;
     button.className=card.risk?'hazard':card.max?'boost':'supply';
@@ -6914,10 +7043,16 @@ function showContracts() {
     button.innerHTML='<span><i class="fa fa-'+card.icon+'"></i>'+(card.risk?'风险契约':card.max?'持续强化':'即时补给')+'</span>'+
       '<strong>'+card.name+'</strong><b>'+text+'</b>'+(card.risk?'<em>'+card.risk+'</em>':'')+
       '<small>'+(card.max?'选择后 '+(contractRank(id)+1)+' / '+card.max+' 层':'立即生效')+'　→</small>';
+    if(special){
+      button.querySelector('span').lastChild.textContent=card.goal?'支线任务':'任务奖励';
+      button.querySelector('small').textContent=card.hint || (card.tower?'免费建造 · Lv.'+giftLevel(g.currentWave):'立即领取')+' →';
+    }
     button.onclick=()=>{
       if(run.offer!==offer || g.rogue!==run)return;
       run.offer=null;
       run.last=g.currentWave;
+      resolveExpedition(id);
+      soundManager.playSound('towerUpgradeSound');
       if(card.max)run.ranks[id]=contractRank(id)+1;
       if(id==='credit')earnGold(cash);
       if(id==='loan'){earnGold(2*cash);g.coreHealth=Math.max(1,g.coreHealth-20)}
@@ -7114,6 +7249,11 @@ function handleKillStreak(monster,defer=false) {
   gameData.killStreakTimer = 3; // 3秒内击杀下一个怪物算连杀
 
   gameData.currentGameKills++;
+  const task=gameData.rogue?.task;
+  if(task && !task.failed && monster.isInitialMonster && monster.spawnWave>task.due-5 && monster.spawnWave<=task.due){
+    const goal=expeditionCards[task.id].goal;
+    if(task.count<goal)task.count++;
+  }
   updateAchievementKills(monster,defer);
 
   if (gameData.killStreak>=3 && gameData.displaySettings.showFloatingText)comboDirty=true;
@@ -7462,6 +7602,7 @@ function reduceHealth(monster,amount) {
   const health=Number.isFinite(monster.health)?Math.max(0,monster.health):0;
   const actual=Math.min(health,safe);
   monster.health=health-actual;
+  if(actual>0 && monster.eliteAffix==='regenerator')monster.eliteAffixTimer=0;
   if(actual>0 && monster.health>0)woundedThisStep?.add(monster);
   gameData.gameStats.totalDamage+=actual;
   gameData.achievements.totalDamage+=actual;
@@ -7796,7 +7937,6 @@ function activateSkill(skillId) {
   // 显示技能激活提示
   if(!skill.auto){
     sessionNotice(skill.name+' · 已激活');
-    soundManager.playSound('alertSound');
   }
 }
 
@@ -8648,6 +8788,7 @@ function generateMonsters() {
         applyStun(monster,2);
         break;
     }
+    if(gameData.rogue?.task?.id==='trial')monster.speed*=1.12;
     monstersByType[monsterType].push(monster);
   }
 
@@ -9366,6 +9507,7 @@ function placeTower(x, y) {
 
   // 添加炮塔
   gameData.towers.push(tower);
+  soundManager.playSound('towerPlaceSound');
   updateSupportAuras();
   updateSkillSelection();
   if(gameData.isPaused)showBattleIntel();
@@ -9670,6 +9812,7 @@ function sellTower() {
 
   // 添加金钱
   gameData.money += sellAmountValue;
+  soundManager.playSound('sellSound');
   checkAchievements();
   updateGameInfo();
 
@@ -10471,7 +10614,7 @@ function shotDamage(tower) {
   const boost = event === 'damageBoost' ? 1.25 : event === 'towerBonus' ? 1.1 : 1;
   const factor=tower.type==='hunter'?1+.2*(tower.skillActive?5:tower.focusStacks||0):
     tower.type==='pierce' && tower.pierceCount?2:1;
-  return tower.damage * factor * force * boost * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
+  return tower.damage * factor * force * boost * (gameData.rogue?.task?.id==='trial'?1.18:1) * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
     (tower.isPoisoned ? 0.5 : 1) * (tower.supportDamageMultiplier || 1);
 }
 
@@ -11219,6 +11362,7 @@ function createMagneticEffect(tower) {
   if(tower.supportDamageMultiplier>1)autoAuraFor(tower,'amplifier');
   autoCastSkills(tower);
   if (gameData.effects.some(e=>e.type==='magnetic-field' && e.x===x && e.y===y)) return;
+  soundManager.playSound('pulse');
   gameData.effects.push({type:'magnetic-field',x,y,angle,boost:tower.skillActive,lifetime:.16,maxLifetime:.16});
 }
 
@@ -11701,7 +11845,7 @@ function advanceMonsters() {
     }
     if(monster.eliteAffix==='regenerator' && monster.health>0 && !(monster.healBlockedUntil>gameData.skillClock)) {
       monster.eliteAffixTimer=(monster.eliteAffixTimer||0)+gameData.effectiveDeltaTime;
-      if(monster.eliteAffixTimer>=2) {
+      if(monster.eliteAffixTimer>=2-1e-8) {
         monster.eliteAffixTimer=0;
         monster.health=Math.min(monster.maxHealth,monster.health+.018*monster.maxHealth);
       }
@@ -12292,7 +12436,6 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
-  if(monster.eliteAffix==='regenerator')monster.healBlockedUntil=(gameData.skillClock||0)+1.5;
   damage *= vulnerability(monster);
   if(monster.type==='mender' && damage>0)monster.quiet=0;
   if(!isTrueDamage){
@@ -12421,6 +12564,7 @@ function damageCore(amount, endPoint = mapCores()[0]) {
   }
 
   if (damageToHealth > 0) {
+    if(gameData.rogue?.task?.id==='escort')gameData.rogue.task.failed=true;
     gameData.coreHealth -= damageToHealth;
     gameData.coreHealth = Math.max(0, gameData.coreHealth);
     if (gameData.displaySettings.showDamageNumbers) {
@@ -13628,6 +13772,7 @@ function recordShot(tower, target) {
   }
   if (now - shot.time < 65) return;
   shot.time = now;
+  if(target && tower.type!=='repair')soundManager.playSound(gunSounds[tower.type]||'shot');
   shot.duration = heavyGuns.has(tower.type) ? 205 : target ? 125 : 310;
 }
 
@@ -13690,14 +13835,14 @@ function drawDischarge(type, shot, progress, x, y) {
 }
 
 // 碎片沿不同半径旋转散开；同一批死亡事件复用原来的寿命和绘制预算。
-function drawDefeatBurst(effect, p) {
+function drawDefeatBurst(effect, p, local=false) {
   const fade = 1 - p;
-  const size = effect.maxSize;
+  const size = local?effect.size*1.12:effect.maxSize;
   const radius = size * (1 - fade * fade * fade);
   const detail = gameData.displaySettings.particleQuality !== 'low' && gameData.gameSpeed < 8;
   const pieces = detail ? (effect.elite ? 12 : 8) : 4;
   ctx.save();
-  ctx.translate(effect.x, effect.y);
+  if(!local)ctx.translate(effect.x, effect.y);
   ctx.rotate((effect.x + effect.y) * 0.47 + p * 0.46);
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = fade * fade;
@@ -14833,13 +14978,13 @@ function renderEffects() {
         ctx.globalAlpha=fade;
         ctx.lineCap='round';ctx.lineJoin='round';
         if(theme==='classic'){
-          drawDefeatBurst({...effect,maxSize:size*1.5,color:rgb},p);
+          drawDefeatBurst(effect,p,true);
           ctx.strokeStyle=`rgba(${rgb},${fade*.8})`;ctx.lineWidth=Math.max(1,size*.045);
           ctx.beginPath();ctx.arc(0,0,size*(.2+p*.9),0,Math.PI*2);ctx.stroke();
         } else if(theme==='soul'){
           ctx.strokeStyle=`rgba(${accent},${fade*.82})`;ctx.lineWidth=Math.max(1,size*.055);
           for(let i=0;i<(effect.boss?5:3);i++){
-            const x=(i-1)*size*.16;
+            const x=(i-(effect.boss?2:1))*size*.16;
             ctx.beginPath();ctx.moveTo(x,size*.2);
             ctx.bezierCurveTo(x-size*.18,-size*(.1+p*.25),x+size*.22,-size*(.35+p*.38),x+Math.sin(spin+i)*size*.12,-size*(.45+p*.7));
             ctx.stroke();
@@ -14857,6 +15002,25 @@ function renderEffects() {
           }
           ctx.fillStyle=`rgba(${rgb},${fade*.5})`;ctx.fillRect(-size*.11,-size*.11,size*.22,size*.22);
           ctx.strokeStyle=`rgba(255,255,255,${fade*.5})`;ctx.beginPath();ctx.moveTo(-box,0);ctx.lineTo(box,0);ctx.stroke();
+        } else if(theme==='shards'){
+          // 两层晶面共用路径批次，不为每枚碎片分配粒子。
+          const count=effect.maxTime<=.28?4:effect.boss?10:effect.elite?8:6;
+          const reach=size*(.12+.74*(1-fade*fade));
+          ctx.rotate(spin);
+          for(let side=0;side<2;side++){
+            ctx.beginPath();
+            for(let i=0;i<count;i++){
+              const a=i*Math.PI*2/count,dx=Math.cos(a),dy=Math.sin(a);
+              const r=reach*(i%2?.74:1),len=size*(i%2?.23:.33)*fade,w=len*(side?-.28:.42);
+              ctx.moveTo(dx*(r+len),dy*(r+len));
+              ctx.lineTo(dx*r-dy*w,dy*r+dx*w);
+              ctx.lineTo(dx*(r-len*.55),dy*(r-len*.55));
+              ctx.closePath();
+            }
+            ctx.fillStyle=side?'#c1f5ff':'rgb('+accent+')';ctx.fill();
+          }
+          ctx.strokeStyle='rgba(147,226,255,.55)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.arc(0,0,reach*.7,0,Math.PI*2);ctx.stroke();
         } else {
           const petals=effect.boss?8:effect.elite?6:4;
           ctx.globalCompositeOperation='lighter';
@@ -14864,9 +15028,7 @@ function renderEffects() {
           ctx.beginPath();ctx.arc(0,0,size*(.24+p*.8),0,Math.PI*2);ctx.stroke();
           for(let i=0;i<petals;i++){
             const a=spin+i*Math.PI*2/petals, r=size*(.15+p*.62), px=Math.cos(a)*r,py=Math.sin(a)*r;
-            ctx.save();ctx.translate(px,py);ctx.rotate(a);
-            ctx.fillStyle=`rgba(${accent},${fade*.7})`;ctx.beginPath();ctx.ellipse(0,0,size*(.14+.05*fade),size*(.27+.08*fade),0,0,Math.PI*2);ctx.fill();
-            ctx.restore();
+            ctx.fillStyle=`rgba(${accent},${fade*.7})`;ctx.beginPath();ctx.ellipse(px,py-p*p*size*.38,size*(.1+.05*fade),size*(.16+.08*fade),a,0,Math.PI*2);ctx.fill();
           }
           ctx.fillStyle=`rgba(255,255,255,${fade*.7})`;ctx.beginPath();ctx.arc(0,0,size*.08,0,Math.PI*2);ctx.fill();
         }
@@ -15003,13 +15165,16 @@ function renderMonsterTooltip() {
   const lineHeight = 20;
 
   const lines = [
-    `${monsterInfo.name} ${monster.isElite ? '(精英)' : ''}`,
+    monster.name || monsterInfo.name,
     `生命: ${Math.floor(monster.health)}/${monster.maxHealth} (${healthPercent}%)`,
-    `速度: ${monsterInfo.speed}`,
-    `核心伤害: ${monsterInfo.coreDamage}`,
-    `奖励: ${monsterInfo.reward} 金币`
+    `速度: ${Number((monster.speed??monsterInfo.speed).toFixed(2))}`,
+    `核心伤害: ${monster.coreDamage??monsterInfo.coreDamage}`,
+    `基础赏金: ${monster.reward??monsterInfo.reward} 金币`
   ];
 
+  if(monster.eliteAffix==='regenerator')lines.push('再生 · 每 2 秒恢复 1.8%，受伤中断');
+  if(monster.eliteAffix==='armored')lines.push('装甲 · 非真实伤害降低 22%');
+  if(monster.eliteAffix==='swift')lines.push('迅捷 · 精英移速额外提高 28%');
   if (monsterInfo.special && monsterInfo.special !== '') {
     lines.push(`能力: ${monsterInfo.special}`);
   }
@@ -15375,6 +15540,7 @@ function checkCoreAlert() {
   const m=coreThreat();
   if (!m) return;
   normalSpeed();
+  soundManager.playSound('alertSound');
   sessionNotice((m.isFlying ? '无人机' : '地面怪')+'接近核心 · 已降至 1 倍速');
 }
 
@@ -15864,6 +16030,8 @@ function showBattleIntel(){
     return row;
   };
   line('intel-total','在场 '+alive,'待入场 '+waiting,'首领 '+bosses);
+  if(g.challengeMode!=='standard')line('intel-legend','挑战 · '+currentChallengeRule().name);
+  if(g.rogue?.task)line('intel-warning',expeditionStatus());
   const airTowersReady=g.towers.some(t=>t.health>0 && !t.isFrozen && airTowers.has(t.type) && t.type!=='howitzer');
   if((air || counts.get('drone')?.waiting) && !airTowersReady)
     line('intel-warning','有无人机来袭，当前没有可自动对空的建筑');
@@ -16048,48 +16216,57 @@ console.log('终极塔防 V5.8.2');
 
 // 初始化音量控制
 function initVolumeControls() {
-  // 音乐开关
-  const musicToggle = document.getElementById('music-toggle');
-  musicToggle.addEventListener('click', () => {
-    const enabled = soundManager.toggleMusic();
-    if (enabled) {
-      musicToggle.classList.remove('muted');
-      musicToggle.className = 'fa fa-music audio-toggle';
-    } else {
-      musicToggle.classList.add('muted');
-      musicToggle.className = 'fa fa-music audio-toggle muted';
+  const audio=soundManager,controls=[];
+  document.getElementById('pause-tools').insertAdjacentHTML('beforeend',
+    '<details name="pause-sections"><summary>声音设置</summary><div class="mixer"></div></details>');
+  for(const panel of document.querySelectorAll('.mixer')){
+    for(const [key,name] of Object.entries({masterVolume:'总音量',musicVolume:'音乐',sfxVolume:'音效',muted:'全部静音',importantOnly:'只听重要提示'})){
+      const label=document.createElement('label'),input=document.createElement('input');
+      label.textContent=name;
+      input.dataset.audio=key;
+      if(typeof audio[key]==='number'){
+        Object.assign(input,{type:'range',min:0,max:1,step:.01});
+        label.append(input,document.createElement('output'));
+      }else{
+        input.type='checkbox';label.append(input);
+      }
+      input.oninput=()=>{
+        audio.set(key,input.type==='checkbox'?input.checked:input.valueAsNumber);
+        if(input.type==='range' && key!=='masterVolume' && input.valueAsNumber>0)audio.set(key==='musicVolume'?'musicEnabled':'sfxEnabled',true);
+      };
+      input.onchange=()=>audio.playSound('buttonClickSound');
+      panel.append(label);controls.push(input);
     }
+  }
+  const channels=['music','sfx'].map(id=>{
+    const icon=document.getElementById(id+'-toggle'),slider=document.getElementById(id+'-volume');
+    const name=id==='music'?'音乐':'音效';
+    icon.tabIndex=0;icon.setAttribute('role','button');icon.setAttribute('aria-label',name+'开关');
+    slider.setAttribute('aria-label',name+'音量');slider.step=.01;
+    icon.onclick=()=>audio.set(id+'Enabled',!audio[id+'Enabled']);
+    icon.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();icon.click()}};
+    slider.oninput=()=>audio.set(id+'Volume',slider.valueAsNumber);
+    return {id,icon,slider};
   });
-
-  // 音效开关
-  const sfxToggle = document.getElementById('sfx-toggle');
-  sfxToggle.addEventListener('click', () => {
-    const enabled = soundManager.toggleSfx();
-    if (enabled) {
-      sfxToggle.classList.remove('muted');
-      sfxToggle.className = 'fa fa-volume-up audio-toggle';
-    } else {
-      sfxToggle.classList.add('muted');
-      sfxToggle.className = 'fa fa-volume-off audio-toggle muted';
+  audio.syncControls=()=>{
+    for(const input of controls){
+      const key=input.dataset.audio;
+      if(input.type==='checkbox')input.checked=audio[key];
+      else{
+        input.value=audio[key];
+        const off=key!=='masterVolume' && !audio[key.replace('Volume','Enabled')];
+        input.nextSibling.textContent=off?'已关':Math.round(audio[key]*100)+'%';
+      }
     }
-  });
-
-  // 音乐音量滑块
-  const musicVolume = document.getElementById('music-volume');
-  musicVolume.addEventListener('input', () => {
-    soundManager.setMusicVolume(parseFloat(musicVolume.value));
-  });
-
-  // 音效音量滑块
-  const sfxVolume = document.getElementById('sfx-volume');
-  sfxVolume.addEventListener('input', () => {
-    soundManager.setSfxVolume(parseFloat(sfxVolume.value));
-  });
-
-  musicVolume.value=String(soundManager.musicVolume);
-  sfxVolume.value=String(soundManager.sfxVolume);
-  musicToggle.className=soundManager.musicEnabled?'fa fa-music audio-toggle':'fa fa-music audio-toggle muted';
-  sfxToggle.className=soundManager.sfxEnabled?'fa fa-volume-up audio-toggle':'fa fa-volume-off audio-toggle muted';
+    for(const {id,icon,slider} of channels){
+      const enabled=audio[id+'Enabled'];
+      icon.setAttribute('aria-pressed',String(enabled));
+      icon.classList.toggle('muted',!enabled || audio.muted);
+      if(id==='sfx'){icon.classList.toggle('fa-volume-up',enabled);icon.classList.toggle('fa-volume-off',!enabled)}
+      slider.value=audio[id+'Volume'];
+    }
+  };
+  audio.syncControls();
 }
 
 // DOM加载完成后初始化游戏

@@ -301,7 +301,7 @@ function shotDamage(tower) {
   const boost = event === 'damageBoost' ? 1.25 : event === 'towerBonus' ? 1.1 : 1;
   const factor=tower.type==='hunter'?1+.2*(tower.skillActive?5:tower.focusStacks||0):
     tower.type==='pierce' && tower.pierceCount?2:1;
-  return tower.damage * factor * force * boost * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
+  return tower.damage * factor * force * boost * (gameData.rogue?.task?.id==='trial'?1.18:1) * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
     (tower.isPoisoned ? 0.5 : 1) * (tower.supportDamageMultiplier || 1);
 }
 
@@ -1049,6 +1049,7 @@ function createMagneticEffect(tower) {
   if(tower.supportDamageMultiplier>1)autoAuraFor(tower,'amplifier');
   autoCastSkills(tower);
   if (gameData.effects.some(e=>e.type==='magnetic-field' && e.x===x && e.y===y)) return;
+  soundManager.playSound('pulse');
   gameData.effects.push({type:'magnetic-field',x,y,angle,boost:tower.skillActive,lifetime:.16,maxLifetime:.16});
 }
 
@@ -1531,7 +1532,7 @@ function advanceMonsters() {
     }
     if(monster.eliteAffix==='regenerator' && monster.health>0 && !(monster.healBlockedUntil>gameData.skillClock)) {
       monster.eliteAffixTimer=(monster.eliteAffixTimer||0)+gameData.effectiveDeltaTime;
-      if(monster.eliteAffixTimer>=2) {
+      if(monster.eliteAffixTimer>=2-1e-8) {
         monster.eliteAffixTimer=0;
         monster.health=Math.min(monster.maxHealth,monster.health+.018*monster.maxHealth);
       }
@@ -2122,7 +2123,6 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null) 
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;
   if (towerType && !validLayer(towerType,monster)) return;
   if (monster.isInvulnerable && !isTrueDamage) return;
-  if(monster.eliteAffix==='regenerator')monster.healBlockedUntil=(gameData.skillClock||0)+1.5;
   damage *= vulnerability(monster);
   if(monster.type==='mender' && damage>0)monster.quiet=0;
   if(!isTrueDamage){
@@ -2251,6 +2251,7 @@ function damageCore(amount, endPoint = mapCores()[0]) {
   }
 
   if (damageToHealth > 0) {
+    if(gameData.rogue?.task?.id==='escort')gameData.rogue.task.failed=true;
     gameData.coreHealth -= damageToHealth;
     gameData.coreHealth = Math.max(0, gameData.coreHealth);
     if (gameData.displaySettings.showDamageNumbers) {

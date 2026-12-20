@@ -256,6 +256,7 @@ function initEventListeners() {
   const challengeModeSelect=document.getElementById('challenge-mode');
   if(challengeModeSelect) challengeModeSelect.addEventListener('change',()=>{
     gameData.challengeMode=challengeModeSelect.value;
+    refreshMissionStats();
     soundManager.playSound('buttonClickSound');
   });
 
@@ -675,7 +676,7 @@ function showBattleReport(won) {
         <button id="${won?'victory-restart':'restart-game'}">再来一局</button></footer>
     </section>`;
   screen.querySelector('.report-map').textContent=[map.name,getDifficultyName(g.difficulty),
-    g.waveSettings.endlessMode?'无尽模式':'经典模式'].join('  ·  ');
+    g.waveSettings.endlessMode?'无尽模式':'经典模式',currentChallengeRule().name,g.rogue?'肉鸽':''].filter(Boolean).join('  ·  ');
   drawPreview(screen.querySelector('canvas'),map);
   screen.querySelector('.report-home').onclick=()=>changeGameState('menu');
   const action=screen.querySelector('button:last-child');
@@ -745,6 +746,22 @@ function setupMapPages() {
   });
 }
 
+function refreshMissionStats() {
+  const rule=currentChallengeRule();
+  const pct=value=>Math.round(value*100)+'%';
+  const ratio=value=>Number(value.toFixed(3))+'×';
+  for(const btn of difficultyScreen.querySelectorAll('[data-difficulty]')){
+    const d=gameData.difficultySettings[btn.dataset.difficulty];
+    const stats=[Math.floor(d.initialMoney*rule.initial),ratio(d.monsterHealthMultiplier*rule.health),ratio(d.monsterSpeedMultiplier*rule.speed)];
+    btn.querySelectorAll('span').forEach((span,i)=>span.textContent=stats[i]);
+  }
+  const info=document.querySelector('.challenge-row + small');
+  info.setAttribute('aria-live','polite');
+  info.textContent=rule===challengeRules.standard?'保留标准收入与伤害，可叠加肉鸽和无尽。':
+    '开局 '+pct(rule.initial)+' · 赏金及波间补给 '+pct(rule.reward)+' · 普通敌人对核心伤害 '+pct(rule.coreDamage)+
+    (rule.towerDamage===1?'':' · 建筑承伤 '+pct(rule.towerDamage));
+}
+
 function changeGameState(state) {
   if (state!=='game') {clearCanvasHover();updateTowerReadout()}
   hideAbilityTip();
@@ -757,6 +774,7 @@ function changeGameState(state) {
       document.getElementById('battle-intel').open=false;
     }
     gameData.gameState = state;
+    soundManager.playBackgroundMusic();
 
     menuScreen.classList.add('hidden');
     mapScreen.classList.add('hidden');
@@ -813,11 +831,7 @@ function changeGameState(state) {
         drawPreview(document.getElementById('mission-preview'),mission);
         document.getElementById('mission-name').textContent = mission.name;
         document.getElementById('mission-cores').textContent = mission.cores.length + ' 个核心';
-        for (const btn of difficultyScreen.querySelectorAll('[data-difficulty]')) {
-          const d = gameData.difficultySettings[btn.dataset.difficulty];
-          const stats = [d.initialMoney,d.monsterHealthMultiplier+'×',d.monsterSpeedMultiplier+'×'];
-          btn.querySelectorAll('span').forEach((span,i)=>span.textContent=stats[i]);
-        }
+        refreshMissionStats();
         break;
       case 'encyclopedia':
         encyclopediaScreen.classList.remove('hidden');
@@ -1444,7 +1458,7 @@ const contracts=[
 function contractRank(id) { return gameData.rogue?.ranks[id] || 0 }
 function setupRogue() {
   const row=document.querySelector('.brief-map');
-  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，可与无尽模式同时开启。</small>');
+  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，第 10 波起可接取支线任务。</small>');
   const toggle=document.getElementById('rogue-toggle');
   toggle.onclick=()=>{
     const enabled=toggle.getAttribute('aria-pressed')!=='true';
@@ -1455,6 +1469,39 @@ function setupRogue() {
   const dialog=document.getElementById('rogue-draft');
   dialog.oncancel=e=>e.preventDefault();
   dialog.onkeydown=e=>e.stopPropagation();
+}
+// 支线占用现有选卡位，任务和待选奖励都随本局存档保存。
+const expeditionCards={
+  escort:{name:'护送补给队',icon:'truck',goal:20,text:'立即获得 25 护盾。击杀 20 名新入场的主力，期间核心不能失血。',hint:'解锁支援塔或应急补给'},
+  trial:{name:'前线试射',icon:'crosshairs',goal:40,text:'任务期间炮塔伤害 +18%。击杀 40 名新入场的主力。',risk:'新波次非首领移速 +12%',hint:'解锁火力塔或武器充能'},
+  outpost:{name:'移动哨站',icon:'signal',tower:'beacon',text:'获得一次免费建造速率信标的机会'},
+  rescue:{name:'医疗车队',icon:'ambulance',text:'恢复 35 点核心生命、80 点护盾并补满技能点'},
+  prototype:{name:'试制炮台',icon:'rocket',tower:'hunter',text:'获得一次免费建造追猎炮的机会'},
+  recharge:{name:'战术再装填',icon:'refresh',text:'立即清空所有建筑技能冷却，补满技能点并获得 30 护盾'}
+};
+function expeditionStatus(){
+  const task=gameData.rogue?.task;
+  if(!task)return '';
+  const card=expeditionCards[task.id];
+  return card.name+' · 主力击杀 '+task.count+'/'+card.goal+' · '+(task.failed?'核心失血，任务失败':'第 '+task.due+' 波后结算');
+}
+function resolveExpedition(id){
+  const g=gameData,run=g.rogue,card=expeditionCards[id];
+  run.task=null;
+  if(!card)return;
+  if(card.goal){
+    run.task={id,due:g.currentWave+5,count:0,failed:false};
+    if(id==='escort')addCoreShield(25);
+  }else if(card.tower){
+    g.vouchers.push({type:card.tower,level:giftLevel(g.currentWave)});
+    g.vouchers.sort((a,b)=>b.level-a.level);
+    updateVoucherLabels();
+  }else{
+    if(id==='rescue')g.coreHealth=Math.min(100,g.coreHealth+35);
+    if(id==='recharge'){g.skillCooldowns={};updateSkillSelection()}
+    addCoreShield(id==='rescue'?80:30);
+    g.skillPoints=skillCapacity;
+  }
 }
 function offerContracts() {
   const g=gameData,run=g.rogue;
@@ -1467,6 +1514,12 @@ function offerContracts() {
   const risk=pick(pool.filter(c=>c.risk));
   const third=pick(pool.filter(c=>c!==safe&&c!==risk));
   run.offer=[safe.id,risk.id,third.id];
+  const task=run.task;
+  if(task){
+    if(!task.failed && task.count>=expeditionCards[task.id].goal){
+      run.offer=task.id==='escort'?[safe.id,'outpost','rescue']:[safe.id,'prototype','recharge'];
+    }
+  }else if(g.currentWave%15===10)run.offer=[safe.id,'escort','trial'];
   run.wasPaused=g.isPaused;
   if(!g.isPaused){g.isPaused=true;syncPauseTools()}
   saveSession();
@@ -1483,8 +1536,17 @@ function showContracts() {
     '<h2 id="draft-title">选择一项强化</h2><p>战斗已暂停，选择后进入下一波。持续强化在本局内叠加。</p>'+
     '<div class="draft-cards"></div><footer>已有强化　'+(owned.join('　·　')||'暂无')+'</footer>';
   const offer=run.offer;
+  const task=run.task;
+  if(task || offer.includes('escort')){
+    const success=task && !task.failed && task.count>=expeditionCards[task.id].goal;
+    dialog.querySelector('h2').textContent=task?expeditionCards[task.id].name+(success?' · 完成':' · 未完成'):'前线委托';
+    dialog.querySelector('p').textContent=task?
+      '主力击杀 '+task.count+' / '+expeditionCards[task.id].goal+(task.failed?' · 核心失血':'')+(success?'。选择一项奖励或常规强化。':'。本轮仍可正常选卡。'):
+      '可直接拿强化，或接受一项任务。第 '+(g.currentWave+5)+' 波后结算，仅统计接取后新波次的初始敌人。';
+  }
   for(const id of offer) {
-    const card=contracts.find(c=>c.id===id);
+    const special=expeditionCards[id];
+    const card=special || contracts.find(c=>c.id===id);
     const button=document.createElement('button');
     button.dataset.contract=id;
     button.className=card.risk?'hazard':card.max?'boost':'supply';
@@ -1492,10 +1554,16 @@ function showContracts() {
     button.innerHTML='<span><i class="fa fa-'+card.icon+'"></i>'+(card.risk?'风险契约':card.max?'持续强化':'即时补给')+'</span>'+
       '<strong>'+card.name+'</strong><b>'+text+'</b>'+(card.risk?'<em>'+card.risk+'</em>':'')+
       '<small>'+(card.max?'选择后 '+(contractRank(id)+1)+' / '+card.max+' 层':'立即生效')+'　→</small>';
+    if(special){
+      button.querySelector('span').lastChild.textContent=card.goal?'支线任务':'任务奖励';
+      button.querySelector('small').textContent=card.hint || (card.tower?'免费建造 · Lv.'+giftLevel(g.currentWave):'立即领取')+' →';
+    }
     button.onclick=()=>{
       if(run.offer!==offer || g.rogue!==run)return;
       run.offer=null;
       run.last=g.currentWave;
+      resolveExpedition(id);
+      soundManager.playSound('towerUpgradeSound');
       if(card.max)run.ranks[id]=contractRank(id)+1;
       if(id==='credit')earnGold(cash);
       if(id==='loan'){earnGold(2*cash);g.coreHealth=Math.max(1,g.coreHealth-20)}
@@ -1692,6 +1760,11 @@ function handleKillStreak(monster,defer=false) {
   gameData.killStreakTimer = 3; // 3秒内击杀下一个怪物算连杀
 
   gameData.currentGameKills++;
+  const task=gameData.rogue?.task;
+  if(task && !task.failed && monster.isInitialMonster && monster.spawnWave>task.due-5 && monster.spawnWave<=task.due){
+    const goal=expeditionCards[task.id].goal;
+    if(task.count<goal)task.count++;
+  }
   updateAchievementKills(monster,defer);
 
   if (gameData.killStreak>=3 && gameData.displaySettings.showFloatingText)comboDirty=true;
@@ -2040,6 +2113,7 @@ function reduceHealth(monster,amount) {
   const health=Number.isFinite(monster.health)?Math.max(0,monster.health):0;
   const actual=Math.min(health,safe);
   monster.health=health-actual;
+  if(actual>0 && monster.eliteAffix==='regenerator')monster.eliteAffixTimer=0;
   if(actual>0 && monster.health>0)woundedThisStep?.add(monster);
   gameData.gameStats.totalDamage+=actual;
   gameData.achievements.totalDamage+=actual;
@@ -2374,7 +2448,6 @@ function activateSkill(skillId) {
   // 显示技能激活提示
   if(!skill.auto){
     sessionNotice(skill.name+' · 已激活');
-    soundManager.playSound('alertSound');
   }
 }
 
@@ -3226,6 +3299,7 @@ function generateMonsters() {
         applyStun(monster,2);
         break;
     }
+    if(gameData.rogue?.task?.id==='trial')monster.speed*=1.12;
     monstersByType[monsterType].push(monster);
   }
 
@@ -3944,6 +4018,7 @@ function placeTower(x, y) {
 
   // 添加炮塔
   gameData.towers.push(tower);
+  soundManager.playSound('towerPlaceSound');
   updateSupportAuras();
   updateSkillSelection();
   if(gameData.isPaused)showBattleIntel();
@@ -4248,6 +4323,7 @@ function sellTower() {
 
   // 添加金钱
   gameData.money += sellAmountValue;
+  soundManager.playSound('sellSound');
   checkAchievements();
   updateGameInfo();
 

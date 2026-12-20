@@ -41,6 +41,7 @@ function checkCoreAlert() {
   const m=coreThreat();
   if (!m) return;
   normalSpeed();
+  soundManager.playSound('alertSound');
   sessionNotice((m.isFlying ? '无人机' : '地面怪')+'接近核心 · 已降至 1 倍速');
 }
 
@@ -530,6 +531,8 @@ function showBattleIntel(){
     return row;
   };
   line('intel-total','在场 '+alive,'待入场 '+waiting,'首领 '+bosses);
+  if(g.challengeMode!=='standard')line('intel-legend','挑战 · '+currentChallengeRule().name);
+  if(g.rogue?.task)line('intel-warning',expeditionStatus());
   const airTowersReady=g.towers.some(t=>t.health>0 && !t.isFrozen && airTowers.has(t.type) && t.type!=='howitzer');
   if((air || counts.get('drone')?.waiting) && !airTowersReady)
     line('intel-warning','有无人机来袭，当前没有可自动对空的建筑');

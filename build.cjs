@@ -48,8 +48,7 @@ async function build() {
         '<style>\n' + read(file) + '</style>')
       .replace(/<script src="(src\/[\w.-]+)"><\/script>/g, (_, file) => {
         if (file === 'src/theme.js') return '';
-        // 原版音频地址是占位符，离线文件保留控件但不请求网络。
-        const code = read(file).replace(/<source src="https:\/\/example\.com\/[^>]+>/g, '');
+        const code = read(file);
         return '<script>\n' + code.replace(/<\/script/gi, '<\\/script') + '\n</script>';
       })
       .replace('请检查同目录下是否有完整的 src 文件夹，或使用 dist 中的单文件版。', '请保存到电脑后，使用最新版 Edge 或 Chrome 打开。');

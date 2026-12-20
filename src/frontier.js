@@ -196,7 +196,18 @@ const frontier=(()=>{
     const g=gameData;
     g.rogue=null;g.currentWave=practice.wave-1;
     g.waveSettings.endlessMode=true;
+    if(practice.trial)g.endlessMode.active=true;
     g.challengeMode='standard';
+  }
+  function simulate(options,map){
+    const g=gameData;
+    if(practice)return;
+    practice=options;
+    previous={selectedMap:g.selectedMap,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
+    for(const k of ['waveSettings','achievements','towerSkins'])g[k]=structuredClone(g[k]);
+    g.selectedMap=map;
+    if(lab.open)lab.close();
+    startGame('normal');
   }
   function leave(){
     if(!practice)return;
@@ -311,10 +322,7 @@ const frontier=(()=>{
     $('sim-mob').onchange=()=>{$('sim-form').hidden=$('sim-mob').value!=='boss'};
     $('sim-play').onclick=()=>{
       if([...main.querySelectorAll('input')].some(el=>!el.value||!el.reportValidity()))return;
-      practice={wave:$('sim-wave').valueAsNumber,gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,type:$('sim-mob').value,form:$('sim-mob').value==='boss'?$('sim-form').value:''};
-      previous={selectedMap:g.selectedMap,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
-      for(const k of ['waveSettings','achievements','towerSkins'])g[k]=structuredClone(g[k]);
-      g.selectedMap=maps.value;lab.close();startGame('normal');
+      simulate({wave:$('sim-wave').valueAsNumber,gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,type:$('sim-mob').value,form:$('sim-mob').value==='boss'?$('sim-form').value:''},maps.value);
     };
   }
   function daily(){
@@ -335,7 +343,7 @@ const frontier=(()=>{
     };
   }
   function show(key){
-    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],lanes:['变轨防线',()=>atlas.switchboard(main)],
+    const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],trials:['战术试炼',()=>trials.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
       models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory]};
     const nav=lab.querySelector('nav');nav.replaceChildren();
     for(const [id,[title]] of Object.entries(tabs)){
@@ -375,6 +383,6 @@ const frontier=(()=>{
     };
   }
   function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)}
-  return {init,show,start,leave,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
+  return {init,show,start,leave,simulate,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
     validBuild,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,get practice(){return practice}};
 })();

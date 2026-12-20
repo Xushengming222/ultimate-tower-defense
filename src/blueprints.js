@@ -1,0 +1,190 @@
+// 蓝图只描述位置和索敌偏好。部署必须经由正常建造流程，由当前版本结算费用。
+const blueprints=(()=>{
+  const key=sessionKey+'.blueprints.v1';
+  const modes=new Set(['nearest','farthest','highest','lowest','core']);
+  const $=id=>document.getElementById(id);
+  let slot=0;
+  function read(){
+    try{
+      const plans=JSON.parse(localStorage.getItem(key));
+      if(Array.isArray(plans))return plans.slice(0,3);
+    }catch{}
+    return [];
+  }
+  function write(plans){
+    try{localStorage.setItem(key,JSON.stringify(plans));return true}
+    catch{return false}
+  }
+  function terrain(map){
+    return map.routes.map(r=>r.map(p=>p.x+18*p.y).join('.')).join('/');
+  }
+  function entries(plan){
+    if(!plan||!Array.isArray(plan.towers)||plan.towers.length>216)return [];
+    const cells=new Set();
+    return plan.towers.filter(t=>{
+      if(!t||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=18||t.y<0||t.y>=12||!gameData.towerTypes.some(b=>b.id===t.type))return false;
+      const id=t.x+18*t.y;
+      if(cells.has(id))return false;
+      cells.add(id);return true;
+    });
+  }
+  function show(host,board){
+    const g=gameData,map=mapConfigs[g.selectedMap],code=terrain(map);
+    let plans=read(),excluded=new Set(),rows=[],focus;
+    host.innerHTML=`<div class="atlas-tabs" id="bp-tabs"></div><div class="op-pair bp-grid">
+      <div><canvas class="op-board" aria-label="蓝图预览，点按建筑可排除或重新选中"></canvas>
+      <p id="bp-legend"><b>待建</b>　<span>超预算</span>　<i>占用</i>　已建或已排除</p>
+      <small id="bp-detail"></small></div>
+      <div class="op-controls"><h3 id="bp-name"></h3>
+      <div class="op-line"><button id="bp-store">存入当前布局</button><button class="op-danger" id="bp-delete">删除</button></div>
+      <div class="op-line"><button id="bp-export">导出蓝图</button><button id="bp-import">导入蓝图</button></div>
+      <label class="op-line">花费上限<input id="bp-budget" type="number" min="0" step="1" value="${Math.floor(g.money)}"></label>
+      <label class="op-check">允许使用免费建造额度<input id="bp-vouchers" type="checkbox"></label>
+      <p id="bp-summary"></p><div class="op-line"><button id="bp-reset">全选</button><button id="bp-apply"></button></div>
+      <p id="bp-note" role="status"></p><button id="bp-undo" hidden>撤销本次部署</button></div></div>
+      <p>蓝图仅保存塔位、塔型与索敌。按原建造顺序补齐所选空位，已有建筑保持原样。新塔从 1 级起，免费建造沿用额度等级。同一路线的战局可复用。</p>`;
+    const canvas=host.querySelector('canvas');
+    const tabs=$('bp-tabs'),budget=$('bp-budget'),useFree=$('bp-vouchers');
+    const apply=$('bp-apply'),note=$('bp-note');
+    function price(){
+      const limit=budget.valueAsNumber;
+      const valid=Number.isSafeInteger(limit)&&limit>=0;
+      const vouchers=Array.from(g.vouchers);
+      let paid=0;
+      const result=rows.map(t=>{
+        const type=g.towerTypes.find(b=>b.id===t.type);
+        const existing=g.towers.find(o=>o.position.x===t.x&&o.position.y===t.y);
+        if(existing)return {t,state:existing.type===t.type?'已建':'占用'};
+        if(g.blockedCells.has(t.x+','+t.y)||g.gifts.some(b=>b.x===t.x&&b.y===t.y)||!isPathValid(t.x,t.y))return {t,state:'占用'};
+        if(excluded.has(t))return {t,state:'已排除'};
+        const v=vouchers.findIndex(o=>o.type===t.type);
+        if(v>=0){
+          if(!useFree.checked)return {t,state:'保留额度'};
+          const [voucher]=vouchers.splice(v,1);
+          return {t,state:'待建',voucher,cost:0};
+        }
+        if(!valid||paid+type.price>Math.min(g.money,limit))return {t,state:'超预算'};
+        paid+=type.price;
+        return {t,state:'待建',cost:type.price};
+      });
+      return {result,paid,valid,picks:result.filter(r=>r.state==='待建')};
+    }
+    function refresh(message=''){
+      const plan=plans[slot],match=plan?.terrain===code;
+      const c=board(canvas);
+      for(const t of g.towers)unitArt.drawTower(c,t.type,t.position.x*40+20,t.position.y*40+20,36,0,0,t.level,undefined,t);
+      const {result,paid,picks,valid}=price();
+      const focused=result.find(r=>r.t===focus);
+      $('bp-detail').textContent=focused?g.towerTypes.find(b=>b.id===focus.type).name+' · '+(focus.x+1)+' 列 '+(focus.y+1)+' 行 · '+focused.state+(focused.voucher?' Lv.'+focused.voucher.level:''):'点按预览上的塔位，可排除或重新选中。';
+      for(const r of result){
+        if(r.state==='已建')continue;
+        const {t,state}=r,x=t.x*40,y=t.y*40;
+        c.save();c.globalAlpha=state==='待建' ? .92 : .42;
+        if(state!=='占用')unitArt.drawTower(c,t.type,x+20,y+20,36,0,0,r.voucher?.level||1);
+        c.globalAlpha=1;c.lineWidth=3;
+        c.strokeStyle=state==='待建'?'#68f2cb':state==='超预算'?'#f1c26f':state==='占用'?'#fa7c82':'#7d91a5';
+        c.strokeRect(x+2,y+2,36,36);c.restore();
+      }
+      const count=state=>result.filter(r=>r.state===state).length;
+      $('bp-name').textContent=plan?plan.name+' · '+entries(plan).length+' 座':'空白蓝图';
+      $('bp-store').disabled=!g.towers.length;
+      $('bp-delete').disabled=!plan;
+      $('bp-export').disabled=!plan;
+      $('bp-reset').disabled=!excluded.size;
+      apply.disabled=!valid||!picks.length||!match;
+      apply.textContent='部署 '+picks.length+' 座 · '+paid.toLocaleString('zh-CN')+' 金';
+      $('bp-summary').textContent=!plan?'暂停时把当前布局存入此格。':!match?'地图路线不同，无法部署。':!valid?'请输入非负整数预算。':
+        '已建 '+count('已建')+' · 占用 '+count('占用')+' · 超预算 '+count('超预算')+' · 已排除 '+count('已排除')+
+        (count('保留额度')?' · 保留额度跳过 '+count('保留额度'):'')+'。将使用 '+picks.filter(r=>r.voucher).length+' 份免费额度。';
+      note.textContent=message;
+      apply.onclick=()=>{
+        if(!valid||!match||!picks.length||!g.isPaused||g.gameState!=='game')return;
+        const now=price();
+        if(paid!==now.paid||picks.length!==now.picks.length||picks.some((p,i)=>p.t!==now.picks[i].t||p.voucher!==now.picks[i].voucher))return refresh('布局或余额变化，请重新确认。');
+        const placed=[];
+        const before=g.money;
+        for(const {t,voucher,cost} of picks){
+          if(bestVoucher(t.type)!==voucher||g.money<cost)break;
+          const n=g.towers.length;
+          g.selectedTower=t.type;placeTower(t.x,t.y,true);
+          if(g.towers.length!==n+1)break;
+          const tower=g.towers[n];
+          if(supportsAim(tower)&&modes.has(t.aim))tower.targetMode=t.aim;
+          placed.push({t:tower,voucher});
+        }
+        fieldOps.remember(placed);
+        clearBuildChoice();updateSupportAuras();updateGameInfo();updateSkillSelection();updateVoucherLabels();
+        if(isMobileVersion)syncMobileChoice();
+        showBattleIntel();trials.brief();saveSession();
+        if(placed.length)soundManager.playSound('towerPlaceSound');
+        fieldOps.header();
+        const spent=before-g.money,limit=budget.valueAsNumber;
+        budget.value=Math.max(0,limit-spent);
+        const undo=$('bp-undo');
+        undo.hidden=!placed.length;
+        undo.onclick=()=>{
+          undo.hidden=true;
+          if(!fieldOps.undo())return refresh('建筑状态已改变，无法撤销。');
+          if(budget.valueAsNumber===limit-spent)budget.value=limit;
+          fieldOps.header();
+          refresh('已撤销本次部署，金币与免费额度已退回。');
+        };
+        refresh('已部署 '+placed.length+' 座，花费 '+spent+' 金币。');
+      };
+    }
+    function select(i,message=''){
+      slot=i;excluded.clear();focus=null;
+      $('bp-undo').hidden=true;
+      rows=plans[i]?.terrain===code?entries(plans[i]):[];
+      for(const [j,b] of [...tabs.children].entries()){
+        b.setAttribute('aria-pressed',String(i===j));b.textContent='蓝图 '+(j+1)+(plans[j]?' · '+entries(plans[j]).length+' 座':' · 空');
+      }
+      refresh(message);
+    }
+    for(let i=0;i<3;i++){
+      const button=document.createElement('button');button.onclick=()=>select(i);tabs.append(button);
+    }
+    canvas.onclick=e=>{
+      const {x,y}=fieldOps.cell(canvas,e),t=rows.find(o=>o.x===x&&o.y===y);
+      if(!t)return;
+      focus=t;
+      if(!['已建','占用'].includes(price().result.find(r=>r.t===t).state)){
+        if(excluded.has(t))excluded.delete(t);else excluded.add(t);
+      }
+      refresh();
+    };
+    budget.oninput=useFree.onchange=()=>refresh();
+    $('bp-reset').onclick=()=>{excluded.clear();refresh()};
+    function store(plan){
+      const copy=plans.slice();copy[slot]=plan;
+      if(!write(copy)){note.textContent='写入失败，原蓝图已保留。';return}
+      plans=copy;select(slot,plan?'布局已保存。':'蓝图已删除。');
+    }
+    $('bp-store').onclick=()=>{
+      if(!g.towers.length||plans[slot]&&!confirm('覆盖蓝图 '+(slot+1)+' 的原布局？'))return;
+      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,aim:t.targetMode||'nearest'}))});
+    };
+    $('bp-delete').onclick=()=>{if(plans[slot]&&confirm('删除蓝图 '+(slot+1)+'？当前战局不受影响。'))store(null)};
+    $('bp-export').onclick=()=>{
+      const plan=plans[slot];
+      if(plan)fieldDownload('终极塔防-蓝图'+(slot+1)+'-'+plan.name+'.json',
+        {format:'td-plan-1',terrain:plan.terrain,towers:entries(plan)});
+    };
+    $('bp-import').onclick=()=>{
+      const target=slot;
+      const current=()=>target===slot&&canvas.isConnected&&host.closest('dialog')?.open;
+      fieldPick(65536,file=>{
+        if(!current())return;
+        if(file?.format!=='td-plan-1')throw Error();
+        if(file.terrain!==code){note.textContent='路线不匹配，请在相同地图中导入。';return}
+        const towers=entries(file),blocked=new Set(map.blockedCells);
+        for(const route of map.routes)for(const p of route)blocked.add(p.x+','+p.y);
+        if(!towers.length||towers.length!==file.towers.length||towers.some(t=>!modes.has(t.aim)||blocked.has(t.x+','+t.y)))throw Error();
+        if(!confirm('将 '+towers.length+' 个塔位导入蓝图 '+(slot+1)+'？'+(plans[slot]?'原蓝图会被覆盖。':'')+'导入不会自动建造。'))return;
+        store({name:map.name,terrain:code,towers:towers.map(({x,y,type,aim})=>({x,y,type,aim}))});
+      },()=>{if(current())note.textContent='蓝图无效，原布局已保留。'});
+    };
+    select(slot);
+  }
+  return {show};
+})();

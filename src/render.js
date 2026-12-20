@@ -678,7 +678,7 @@ function renderMonsters() {
         labels.push({x,y:ly,half,name,elite:false});
     }
     if ((!skipNames || boss) && !m.isGhostInvisible) {
-      const name=boss?(m.form||'BOSS')+' · '+(m.spawnWave??gameData.currentWave)+'波':m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
+      const name=boss?(m.form||'BOSS')+' · '+(trials.active()?trials.label(m.spawnWave):(m.spawnWave??gameData.currentWave)+'波'):m.name || gameData.monsterTypes.find(t=>t.id===m.type)?.name || m.type;
       const ly=y+s*.49+font*.42, half=name.length*font*.5+2;
       if (!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half)) {
         labels.push({x,y:ly,half,name,elite:m.isElite||boss});

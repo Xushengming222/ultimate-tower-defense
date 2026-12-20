@@ -48,8 +48,22 @@
 .op-list article i{display:block;margin:5px 0 5px 57px;height:4px;border-radius:4px;background:linear-gradient(to right,#6addce var(--fill),#263953 var(--fill))}
 .op-list canvas.unit-icon{float:left;width:48px;height:48px;margin:2px 9px 0 0}
 .op-leaks{color:#efbd94;line-height:1.9}
-#pause-tools .op-launch{margin:10px 0 4px;clear:both}
+#pause-tools .op-launch{margin:10px 0 4px;clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 #pause-tools .op-launch button{background:#1d4158;color:#b9f6ee;flex:1;padding:6px 4px;margin:0;font-size:13px}
+#pause-tools #pause-fold{color:#bdd6ee;background:#274361;float:right;margin:0 0 4px 6px;font-size:12px;min-height:32px}
+#pause-tools.folded,#fps-stats #pause-fold{display:none!important}
+body:has(#pause-tools.folded:not([hidden])) #fps-stats{position:relative;visibility:hidden}
+body:has(#pause-tools.folded:not([hidden])) #fps-stats #pause-fold{
+  display:block!important;visibility:visible;position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:42px;height:34px;padding:0;margin:0;font-size:12px;background:#17434e;border-color:#3b8288;color:#abf5e8
+}
+html[data-device=mobile] #pause-tools:not(.folded){max-height:calc(100dvh - 255px)}
+@media(orientation:portrait){
+  html[data-device=mobile] body:has(#pause-tools.folded) #quick-dock{visibility:visible}
+}
+@media(orientation:landscape){
+  html[data-device=mobile] #pause-tools:not(.folded){max-height:90dvh}
+}
 #pause-tools #op-undo{display:block;width:100%;margin:8px 0 2px;background:#3c3040;color:#ffdaa4;font-size:13px}
 #relic-list section{font-size:12px;max-width:280px;color:#bed4ea;line-height:1.8}
 #relic-list p{color:#c6ecdc;margin-top:5px}
@@ -102,7 +116,7 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 }
 
 /* 工坊与进化图鉴 */
-#workshop nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#workshop nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 #workshop nav button{padding-inline:2px}
 .atlas-tabs,.catalog-head{display:flex;gap:7px}
 .atlas-tabs{margin:12px 0}
@@ -160,4 +174,67 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
   #model-title{margin:0;font-size:15px}
   .catalog-layout .unit-icon{width:37px;height:37px}
   #workshop nav button{font-size:13px}
+}
+
+/* 战术试炼 */
+.trial-heading{display:flex;align-items:baseline;justify-content:space-between}
+.trial-heading b,.trial-goals,.trial-stages span,.trial-result b{color:#f4cc82}
+.trial-stages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:16px}
+#workshop .trial-stages button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px;padding:9px 6px}
+.trial-stages button small{font:700 11px/1.2 monospace;opacity:.8}
+.trial-stages button span{grid-column:1/-1;letter-spacing:3px;font-size:15px}
+.trial-stages button[aria-pressed=true] :is(small,span){color:#0a474b}
+.trial-grid .op-board{image-rendering:auto}
+.trial-grid .op-controls{padding:5px 0;gap:14px}
+.trial-grid h3{font-size:19px;margin:0}
+.trial-goals{padding:12px 14px;background:linear-gradient(110deg,#273443,#132339);border-radius:10px;line-height:2}
+.trial-units{display:flex;gap:6px;flex-wrap:wrap}
+.trial-units span{display:inline-flex;gap:4px;align-items:center;color:#c7dbef;font-size:12px;border:1px solid #293e57;border-radius:7px;padding:2px 7px 2px 2px}
+.trial-units canvas.unit-icon{height:30px;width:30px}
+.trial-units span[role=button],#battle-intel .intel-enemy[role=button]{cursor:pointer;min-height:36px;touch-action:manipulation}
+.trial-units span[aria-expanded=true],#battle-intel .intel-enemy[aria-expanded=true]{background:#18454e;color:#acf4e9;border-color:#68d4c8}
+.enemy-advice{flex-basis:100%;padding:10px 12px;background:#122c42;border-radius:9px;color:#c3d8ee;font-size:13px;line-height:1.65}
+.enemy-advice b{display:flex;align-items:center;gap:6px;margin-bottom:4px;color:#92ebdb}
+.enemy-advice b canvas.unit-icon{width:30px;height:30px}
+#pause-tools .enemy-advice button{display:block;width:100%;min-height:36px;margin:8px 0 0;background:#204963;color:#bbf4ee;font-size:13px}
+#workshop #trial-play{background:#79e2cf;color:#0b3037;font-weight:800;min-height:44px}
+#workshop .trial-foot{font-size:12px;margin:15px 0 0}
+#trial-brief section{font-size:13px;max-width:274px;color:#f9d593;line-height:1.75}
+#trial-brief .missed{color:#ff9887}
+#trial-brief p{color:#accbe5;margin:5px 0}
+#trial-brief[hidden]{display:none}
+.bp-grid .op-board{image-rendering:auto;touch-action:pan-y}
+#bp-legend b{color:#68f2cb}
+#bp-legend span{color:#f1c26f}
+#bp-legend i{font-style:normal;color:#fa7c82}
+#field-ops #bp-apply{background:#79e2cf;color:#0b3037;flex:3}
+#bp-note{color:#a6eedc}
+#field-ops #bp-vouchers{width:21px}
+#bp-tabs{margin-top:0}
+.review-tabs{margin-top:0}
+.coverage-grid .op-metrics{gap:5px;margin:3px 0}
+.coverage-grid .op-metrics>div{padding:10px 6px;text-align:center;font-size:12px}
+.coverage-grid .op-metrics b{font-size:15px;white-space:nowrap}
+.coverage-grid .op-board{touch-action:pan-y;image-rendering:auto}
+.coverage-key b{color:#59edc9}
+.coverage-key span{color:#ff917a}
+.field-dialog .coverage-key em{color:#ffda84}
+#field-ops #cov-place{background:#79e2cf;color:#0b3037}
+#cov-place[hidden]{display:none}
+#field-ops nav button{padding-inline:2px}
+@media(max-width:365px){#field-ops nav button{font-size:11px}}
+.trial-result{margin:0 0 15px;padding:8px 14px 12px;background:#172a42;border-radius:12px;font-size:13px}
+.trial-result b{font-size:22px;letter-spacing:3px}
+@media(max-width:740px){
+  .trial-stages{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:10px}
+  #workshop .trial-stages button{padding:5px 4px;font-size:13px}
+  .trial-stages button span{font-size:13px}
+  .trial-grid .op-controls{gap:8px}
+  #trial-waves button{font-size:12px}
+}
+@media(max-height:500px){
+  #workshop .trial-stages{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #workshop .trial-stages small{display:none}
+  #workshop .trial-stages button{grid-template-columns:1fr;font-size:12px;padding:4px 0}
+  .trial-grid .op-controls{gap:7px}
 }

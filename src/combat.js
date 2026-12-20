@@ -108,6 +108,9 @@ function updateStep() {
   if (gameData.isGameOver || gameData.isVictory) return;
 
   if (gameData.isPaused) return;
+  // 等待布防不会额外充能、修复或缩短技能冷却。
+  if(!gameData.isWaveActive&&(trials.active()||gameData.gameStats.field?.prefs?.manual)&&
+    Date.now()-gameData.waveStartTime>=gameData.waveDelay)return;
 
   checkCoreAlert();
   advanceActions(gameData.deltaTime * 1000);
@@ -212,18 +215,22 @@ function updateStep() {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `波次完成: +${waveReward}`, '#10B981', 2);
 
     // 检查是否是最后一波
-    if (!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES) {
+    if (trials.final()||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
     }
 
+    if(trials.active()){
+      trials.status();
+      sessionNotice('本波已守住 · 布防完成后手动开波');
+    }
     // 波次结束，等待5秒后自动增加波次
     // 注意：currentWave会在startWave()中自动增加
   }
 
   // 检查是否开始下一波
-  if (!gameData.isWaveActive && Date.now() - gameData.waveStartTime >= gameData.waveDelay) {
+  if (!gameData.isWaveActive && !trials.active() && !gameData.gameStats.field?.prefs?.manual && Date.now() - gameData.waveStartTime >= gameData.waveDelay) {
     startWave();
   }
 
@@ -261,10 +268,17 @@ function updateStep() {
 // 更新波次状态显示
 let lastWaveLabel='';
 function updateWaveStatus() {
+  if(trials.active()){lastWaveLabel='';trials.status();return}
   const final=!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES;
   const map=mapConfigs[gameData.selectedMap];
   const switchTo=map?.rotation&&gameData.currentWave%map.rotation===0
     ?String.fromCharCode(65+atlas.stage(map,gameData.currentWave+1)):'';
+  if(!final&&!gameData.isWaveActive&&gameData.gameStats.field?.prefs?.manual){
+    if(lastWaveLabel==='manual'+switchTo)return;
+    lastWaveLabel='manual'+switchTo;waveStatus.textContent='等待开波';
+    nextWaveBtn.disabled=false;nextWaveBtn.textContent=switchTo?'开启 '+switchTo+' 线':'开始下一波';
+    return;
+  }
   const key=switchTo+(final?'final'+gameData.monsters.length:gameData.isWaveActive?'active'+gameData.monsters.length:
     'wait'+Math.max(0,Math.ceil((gameData.waveDelay-Date.now()+gameData.waveStartTime)/1000)));
   if(lastWaveLabel===key)return;

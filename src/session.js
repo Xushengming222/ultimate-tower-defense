@@ -478,9 +478,24 @@ function selectingTarget() {
 function updatePauseVisibility() {
   document.getElementById('pause-tools').hidden = !gameData.isPaused || selectingTarget();
 }
+function foldPause(folded){
+  const panel=document.getElementById('pause-tools'),btn=document.getElementById('pause-fold');
+  panel.classList.toggle('folded',folded);
+  // 暂停时借用帧率显示的位置，避免浮动按钮遮挡地图边角或建筑列表。
+  if(folded)fpsStats.append(btn);
+  else if(btn.parentElement!==panel)panel.prepend(btn);
+  btn.textContent=folded?'展开':'收起';
+  btn.title=folded?'展开暂停菜单':'收起暂停菜单';
+  btn.setAttribute('aria-label',btn.title);
+  btn.setAttribute('aria-controls','pause-tools');
+  btn.setAttribute('aria-expanded',String(!folded));
+  panel.scrollTop=0;
+}
 function syncPauseTools() {
+  foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
   document.querySelector('#pause-tools strong').textContent=frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  trials.pause();
   updatePauseVisibility();
   frontier.weatherNote();
   fieldOps.refreshUndo();
@@ -492,6 +507,76 @@ function syncPauseTools() {
     pauseStarted = 0;
   }
 }
+
+// 预览与暂停情报共用，玩家点开后才生成建议和建筑图标。
+const enemyBrief=(()=>{
+  const tips={
+    normal:['energy','沿折返路段布置低价炮塔，让同一座塔能打到多段道路。'],
+    fast:['ice','移速高。先在弯道前减速，让后排获得更多开火时间。'],
+    heavy:['electro','血厚、移动慢。电磁炮对重甲士兵造成双倍伤害。'],
+    shield:['sniper','附近一格内的友军减伤 45%，盾牌兵自己不享受保护。优先击杀护卫。'],
+    healer:['laser','持续治疗身边的敌人。激光炮命中后能暂时阻止目标回血。'],
+    drone:['anti-air','从入口直飞对应的核心。在航线交汇处布防，多核心地图要检查每条航线。'],
+    bomber:['sniper','倒计时结束后自爆，伤害附近建筑。把远程火力放在爆炸范围外，提前击杀。'],
+    mech:['electro','免疫眩晕和减速。电磁炮对机械士兵造成双倍伤害。'],
+    thief:['rapid','跑得快，击杀有额外赏金。在出口补一座速射炮拦截漏网之敌。'],
+    charger:['titan','受击后冲锋。将重炮设为低血量优先，尽快收掉受伤的冲锋兵。'],
+    assassin:['sniper','受击后会短暂无敌并加速。争取首击击杀，并在后段留一道防线。'],
+    reaper:['sniper','会用短程激光伤害建筑。将远程炮塔与道路拉开距离。'],
+    'ice-mage':['flame','周期性冻结炮塔。让烈焰解冻塔覆盖主力区，集中冻结时使用解冻技能。'],
+    ghost:['rapid','隐身时无法锁定。把火力分布在前后两段，现身后迅速补伤害。'],
+    poisoner:['sniper','附近建筑中毒后伤害减半。让主力与道路保持两格以上的距离。'],
+    summoner:['hunter','定期召唤援军。集中持续火力击杀召唤师，减少后续增援。'],
+    teleporter:['ice','会沿路向前传送，最后五格必须步行。在核心前留出减速和拦截区。'],
+    splitter:['rocket','死亡后分裂出小怪。用溅射火力覆盖分裂点，给后排留出清理时间。'],
+    vampire:['sniper','持续吸取附近建筑耐久。远离道路布防，前排受损时补修理塔。'],
+    shielder:['electro','护盾破裂后可以再生。电磁炮会先击破护盾，再结算本次伤害。'],
+    berserker:['titan','血量越低，撞击核心越危险。设为低血量优先，及时收割残血。'],
+    carapace:['rapid','三层甲壳会抵消大部分伤害。速射炮每击拆两层，电磁炮可一次拆完。'],
+    sprinter:['ice','低血量时冲刺。用减速拦住冲刺，再让后排集中收割。'],
+    boss:['electro','抵达核心即失守，免疫击退。电磁炮对首领伤害翻倍，防空炮可拦截首领火箭。'],
+    bulwark:['rapid','前两次普通命中伤害大幅降低。让快炮在前方先消耗防护。'],
+    mender:['poison','两秒未受伤便开始再生。叠毒持续扣血，阻止它在火力空隙回血。'],
+    phase:['rapid','紫环亮起时普通伤害降低 65%。用持续火力覆盖相位结束后的窗口。'],
+    absorber:['rapid','单次非真实伤害最多扣除 30% 最大生命。多次快速命中更有效。'],
+    breaker:['titan','抵达核心会先摧毁最多 25 点护盾。在末段设置离核心最近优先。']
+  };
+  function bind(item,id,form){
+    if(!tips[id])return;
+    const [type,advice]=tips[id];
+    const row=item.parentElement;
+    item.tabIndex=0;item.setAttribute('role','button');item.setAttribute('aria-expanded','false');
+    item.onclick=()=>{
+      const expanded=item.getAttribute('aria-expanded')==='true';
+      row.querySelector('.enemy-advice')?.remove();
+      for(const other of row.querySelectorAll('[aria-expanded=true]'))other.setAttribute('aria-expanded','false');
+      if(expanded)return;
+      item.setAttribute('aria-expanded','true');
+      const box=document.createElement('aside'),title=document.createElement('b');
+      box.className='enemy-advice';
+      const tower=gameData.towerTypes.find(t=>t.id===type);
+      title.textContent=tower.name+' · '+towerRoles[type];
+      title.prepend(unitArt.icon('tower',type));
+      box.append(title,advice);
+      for(const name of Array.isArray(form)?form:[form]){
+        if(name&&Object.hasOwn(atlas.forms,name))box.append(document.createElement('br'),name+' · '+atlas.forms[name][1]);
+      }
+      if(gameData.gameState==='game'&&gameData.isPaused){
+        const open=document.createElement('button');
+        open.textContent=id==='drone'?'检查对空覆盖 ↗':'检查地面覆盖 ↗';
+        open.onclick=()=>fieldOps.openCoverage(id==='drone',type);
+        box.append(open);
+      }
+      if(row.classList.contains('trial-units'))row.append(box);
+      else item.after(box);
+      box.scrollIntoView({block:'nearest'});
+    };
+    item.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();item.click()}
+    };
+  }
+  return {bind};
+})();
 
 // 只在打开情报时统计。待入场数量取自生成队列，避免重复计算提前开的波次。
 function showBattleIntel(){
@@ -518,7 +603,7 @@ function showBattleIntel(){
     if(!lane)continue;
     const key=m.isFlying?'air':'ground';
     lane[key]=Math.min(lane[key],remainingDistance(m));
-    if(cores.length>1){
+    if(cores.length>1||mapConfigs[g.selectedMap].rotation){
       const x=Math.round(m.position.x*2),y=Math.round(m.position.y*2);
       const kind=m.type===g.waveSettings.bossMonster?2:m.isFlying?1:0;
       lane.points.set(x+64*y+2048*kind,[x*10+10,y*10+10,kind]);
@@ -584,11 +669,13 @@ function showBattleIntel(){
   });
   if(miniMap)drawIntelMap(miniMap,lanes,routeRows,focus);
   if(counts.size){
-    line('intel-head','敌人类型','在场','待入场');
+    line('intel-head','点按看对策','在场','待入场');
     const sorted=[...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting);
     for(const row of sorted){
       const type=g.monsterTypes.find(m=>m.id===row.type);
-      line('intel-enemy',type?.name||row.type,row.alive||'—',row.waiting||'—');
+      const item=line('intel-enemy',type?.name||row.type,row.alive||'—',row.waiting||'—');
+      const forms=row.type==='boss'?[...new Set(g.monsters.filter(m=>m.type==='boss'&&m.health>0).map(m=>m.form))]:null;
+      enemyBrief.bind(item,row.type,forms);
     }
   }else line('intel-empty','本波已清场');
   const buffs=contracts.filter(c=>c.max && contractRank(c.id)).map(c=>c.name+' ×'+contractRank(c.id));
@@ -644,6 +731,7 @@ function openBattleIntel(){
   if(isMobileVersion)toggleMobilePanel();
   else document.getElementById('player-skills').classList.add('hidden');
   const intel=document.getElementById('battle-intel');
+  foldPause(false);
   intel.open=true;
   showBattleIntel();
   intel.parentElement.scrollTop=0;
@@ -667,11 +755,12 @@ function initSession() {
   fpsDisplay.textContent = '—';
   document.body.insertAdjacentHTML('beforeend',
     '<div id="session-notice" role="status" hidden></div>'+
-    '<div id="pause-tools" hidden><strong>战斗暂停</strong><button id="save-game">保存进度</button>'+
+    '<div id="pause-tools" hidden><button id="pause-fold" aria-expanded="true">收起</button><strong>战斗暂停</strong><button id="save-game">保存进度</button>'+
     '<button id="save-as">另存为</button>'+
     '<details id="battle-intel" name="pause-sections"><summary>战场情报</summary><section></section></details>'+
     '<details name="pause-sections"><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
   document.getElementById('battle-intel').ontoggle=showBattleIntel;
+  document.getElementById('pause-fold').onclick=()=>foldPause(!document.getElementById('pause-tools').classList.contains('folded'));
   waveStatus.parentElement.title='暂停并查看战场情报（I）';
   waveStatus.parentElement.onclick=openBattleIntel;
   pauseBtn.title='暂停 / 继续（空格）';

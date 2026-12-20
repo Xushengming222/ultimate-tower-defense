@@ -660,7 +660,7 @@ function showBattleReport(won) {
   const clock=Math.floor(seconds/60)+'分'+String(seconds%60).padStart(2,'0')+'秒';
   const rows=[['本局击杀',g.currentGameKills],['建造数量',stats.towersBuilt],
     ['玩家施法',stats.skillsUsed],['剩余金币',Math.floor(g.money)]];
-  if (g.endlessMode.active) rows.push(['无尽收入',g.endlessMode.totalMoneyEarned],['特殊事件',g.endlessMode.specialEvents.length]);
+  if (g.endlessMode.active&&!trials.active()) rows.push(['无尽收入',g.endlessMode.totalMoneyEarned],['特殊事件',g.endlessMode.specialEvents.length]);
   screen.innerHTML=`
     <section class="report-card">
       <header><span>战斗报告</span><time>${clock}</time></header>
@@ -707,6 +707,7 @@ function showBattleReport(won) {
       saveSession();
     };
   } else action.onclick=()=>startGame(g.difficulty);
+  if(trials.active())trials.report(screen,won);
   screen.classList.remove('hidden');
 }
 
@@ -777,7 +778,11 @@ function refreshMissionStats() {
 }
 
 function changeGameState(state) {
-  if (state!=='game') {clearCanvasHover();updateTowerReadout()}
+  if (state!=='game') {
+    clearCanvasHover();updateTowerReadout();
+    const notice=document.getElementById('session-notice');
+    if(notice)notice.hidden=true;
+  }
   hideAbilityTip();
   console.log('改变游戏状态到:', state);
   try {
@@ -1670,7 +1675,10 @@ function startGame(difficulty) {
   // 开始第一波
   normalSpeed();
   startWave();
-  if(frontier.practice){pauseBtn.click();sessionNotice("沙盒演练 · 不保存进度")}
+  if(frontier.practice){
+    if(!gameData.isPaused)pauseBtn.click();
+    sessionNotice(trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
+  }
   saveSession();
 }
 
@@ -2752,6 +2760,7 @@ function startWaveEarly() {
 }
 
 function startWave() {
+  if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
   if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
   if (offerContracts()) return;
   const early = gameData.isWaveActive;
@@ -2770,7 +2779,7 @@ function startWave() {
   updateAchievementMaxWave(gameData.currentWave);
   gameData.pendingWaveGold += waveBonus(gameData.currentWave);
   updateGameInfo();
-  waveNotification.textContent = '第' + gameData.currentWave + '波' + (early ? ' (提前)' : '');
+  waveNotification.textContent = trials.active()?'试炼 · 第 '+trials.number()+' 波':'第' + gameData.currentWave + '波' + (early ? ' (提前)' : '');
   waveNotification.classList.add('show');
   clearTimeout(waveNoticeTimer);
   waveNoticeTimer = setTimeout(() => waveNotification.classList.remove('show'), gameData.gameSpeed>=4?600:1100);
@@ -2791,12 +2800,14 @@ function startWave() {
 
   // 炮塔增益只维持到下次开波，Boss 波采用固定奖励。
   gameData.endlessMode.event = null;
-  if (gameData.endlessMode.active && gameData.currentWave % 20 !== 0) {
+  if (!frontier.practice && gameData.endlessMode.active && gameData.currentWave % 20 !== 0) {
     triggerEndlessEvent();
   }
 
   // 生成怪物
   frontier.spawn(generateMonsters);
+  updateWaveStatus();
+  if(trials.active()&&gameData.isPaused)trials.pause();
 }
 
 // 赠塔优先补齐缺少的塔型，同等条件下固定按图鉴顺序。每放一座就重新评估空位。
@@ -3111,7 +3122,8 @@ function generateMonsters(random=Math.random) {
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
   const sim=frontier.practice;
-  if (sim?.type ? sim.type==='boss' : isBossWave) {
+  const scripted=trials.current();
+  if (scripted ? scripted.boss : sim?.type ? sim.type==='boss' : isBossWave) {
     generateBoss();
     return;
   }
@@ -3149,7 +3161,11 @@ function generateMonsters(random=Math.random) {
   }
 
   // 设置当前波次的总怪物数
-  if(sim){
+  if(scripted){
+    availableMonsters=Object.keys(scripted);
+    monsterCount=Object.values(scripted).reduce((sum,n)=>sum+n,0);
+    eliteMonsterChance=0;
+  }else if(sim){
     monsterCount=sim.count;
     if(sim.type)availableMonsters=[sim.type];
     else availableMonsters=gameData.waveSettings.allMonsters;
@@ -3157,7 +3173,7 @@ function generateMonsters(random=Math.random) {
   gameData.totalMonstersInWave += monsterCount;
 
   const extra=reinforcements.filter(m=>gameData.currentWave>=m.from);
-  if(extra.length&&!sim?.type)availableMonsters=[...availableMonsters,...extra.map(m=>m.id)];
+  if(extra.length&&!sim?.type&&!scripted)availableMonsters=[...availableMonsters,...extra.map(m=>m.id)];
   // 按类型分组生成怪物，实现交错生成
   const monstersByType = {};
   availableMonsters.forEach(type => {
@@ -3167,12 +3183,14 @@ function generateMonsters(random=Math.random) {
   // 第11至15波逐步引入特殊兵种。
   const specialChance = Math.min(1, (gameData.currentWave - 10) / 5);
 
+  const roster=scripted&&availableMonsters.flatMap(id=>Array(scripted[id]).fill(id));
   // 生成怪物并按类型分组
   for (let i = 0; i < monsterCount; i++) {
     let monsterType;
 
     // 根据波次调整怪物类型概率
-    if (gameData.currentWave <= 10 || (specialChance < 1 && random() >= specialChance)) {
+    if(roster)monsterType=roster[i];
+    else if (gameData.currentWave <= 10 || (specialChance < 1 && random() >= specialChance)) {
       // 早期波次以普通怪物为主
       const rand = random();
       if (rand < 0.6) {
@@ -3259,10 +3277,10 @@ function generateMonsters(random=Math.random) {
       }
     }
 
-    if (gameData.currentWave >= 15 && monsterType === 'normal' && random() < 0.35) {
+    if (!roster && gameData.currentWave >= 15 && monsterType === 'normal' && random() < 0.35) {
       monsterType = random() < 0.5 ? 'carapace' : 'sprinter';
     }
-    if(extra.length && i%9===4)monsterType=extra[(Math.floor(i/9)+gameData.currentWave)%extra.length].id;
+    if(!roster && extra.length && i%9===4)monsterType=extra[(Math.floor(i/9)+gameData.currentWave)%extra.length].id;
     if(sim?.type)monsterType=sim.type;
     const monsterData = gameData.monsterTypes.find(m => m.id === monsterType);
 
@@ -3476,7 +3494,7 @@ function updateBossHealthBar() {
     const repeated=bosses.some(other=>other!==boss && other.spawnWave===boss.spawnWave);
     const title=boss.form&&boss.phaseHint&&boss.form!==boss.phaseHint&&!boss.phaseHint.startsWith(boss.form)
       ?boss.form+' '+boss.phaseHint:boss.phaseHint||boss.form||'BOSS';
-    row.children[1].textContent=title+' · '+(boss.spawnWave??g.currentWave)+'波'+(repeated?' #'+(i+1):'');
+    row.children[1].textContent=title+' · '+(trials.active()?trials.label(boss.spawnWave):(boss.spawnWave??g.currentWave)+'波')+(repeated?' #'+(i+1):'');
     row.lastChild.textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
   });
 }
@@ -3984,7 +4002,7 @@ function clearBuildChoice(){
 }
 
 // 放置炮塔
-function placeTower(x, y) {
+function placeTower(x, y, batch=false) {
   if(x<0 || x>=gameData.gridSize.width || y<0 || y>=gameData.gridSize.height || gameData.gifts?.some(b=>b.x===x && b.y===y))return;
   console.log(`尝试放置炮塔在 (${x}, ${y})`);
 
@@ -4026,7 +4044,7 @@ function placeTower(x, y) {
 
   // 创建炮塔
   const tower = {
-    id: `tower-${Date.now()}`,
+    id: `tower-${Date.now()}-${x}-${y}`,
     type: towerData.id,
     baseStats: { ...towerData },
     name: towerData.name,
@@ -4053,20 +4071,22 @@ function placeTower(x, y) {
   if(voucher){
     upgradeBy(tower,voucher.level-1);
     gameData.vouchers.splice(gameData.vouchers.indexOf(voucher),1);
-    updateVoucherLabels();
+    if(!batch)updateVoucherLabels();
     gameData.selectedTower=null;
     towerSelection.querySelector('.selected')?.classList.remove('selected');
   }
   gameData.money -= paid;
-  updateGameInfo();
+  if(!batch)updateGameInfo();
 
   // 添加炮塔
   gameData.towers.push(tower);
-  fieldOps.placed(tower,voucher);
-  soundManager.playSound('towerPlaceSound');
-  updateSupportAuras();
-  updateSkillSelection();
-  if(gameData.isPaused)showBattleIntel();
+  fieldOps.placed(tower,voucher,batch);
+  if(!batch){
+    soundManager.playSound('towerPlaceSound');
+    updateSupportAuras();
+    updateSkillSelection();
+    if(gameData.isPaused)showBattleIntel();
+  }
 
   // 更新统计
   gameData.gameStats.towersBuilt++;
@@ -4081,6 +4101,7 @@ function placeTower(x, y) {
 
   // 添加到阻挡单元格
   gameData.blockedCells.add(`${x},${y}`);
+  if(!batch&&trials.active())trials.brief();
 }
 
 // 检查路径是否有效
@@ -4398,13 +4419,14 @@ function sellTower() {
 // 更新游戏信息
 function updateGameInfo() {
   if(batchingFrame){infoDirty=true;return}
+  if(gameData.isPaused&&trials.active())trials.brief();
   difficultyDisplay.textContent = `${getDifficultyName(gameData.difficulty)}`;
 
   // 无尽模式显示 ∞
   const waveDisplayText = gameData.waveSettings.endlessMode
     ? `${gameData.currentWave} (∞)`
     : `${gameData.currentWave}/${CAMPAIGN_WAVES}`;
-  waveDisplay.textContent = waveDisplayText;
+  waveDisplay.textContent = trials.active()?trials.number()+'/'+trials.active().waves.length:waveDisplayText;
 
   moneyDisplay.textContent = `${gameData.money}`;
 
@@ -4414,7 +4436,7 @@ function updateGameInfo() {
   coreHealthDisplay.textContent = `${gameData.coreHealth.toFixed(1)}${shieldText}`;
 
   // 显示/隐藏无尽模式统计
-  if (gameData.endlessMode.active) {
+  if (gameData.endlessMode.active&&!trials.active()) {
     endlessStats.classList.remove('hidden');
     endlessKills.textContent = `${gameData.endlessMode.totalKills}`;
   } else {
@@ -4440,6 +4462,7 @@ function updateFPSDisplay() {
 
 // 更新金钱显示
 function updateMoneyDisplay() {
+  if(gameData.isPaused&&trials.active())trials.brief();
   moneyDisplay.textContent = `${gameData.money}`;
 }
 
@@ -4455,6 +4478,7 @@ function executePlayerSkill(skill) {
 
   // 更新统计
   gameData.gameStats.skillsUsed++;
+  if(gameData.isPaused&&trials.active())trials.brief();
   recordCast('player-',skill.id);
   soundManager.playSound('skillSound');
 

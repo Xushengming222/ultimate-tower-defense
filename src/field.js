@@ -9,31 +9,45 @@ const fieldOps=(()=>{
     return t.record??={since:t.placedAt??0,damage:0,over:0,kills:0,healing:0,assists:0,prevented:0};
   }
   let placement=null;
-  function placed(t,voucher){
+  function placed(t,voucher,batch=false){
     t.placedAt=gameData.skillClock;
     record(t);
-    placement=gameData.isPaused?{t,voucher,level:t.level,wave:gameData.currentWave}:null;
+    if(!batch)remember([{t,voucher}]);
+  }
+  function remember(items){
+    placement=gameData.isPaused&&items.length?{
+      items:items.map(({t,voucher})=>({t,voucher,level:t.level})),wave:gameData.currentWave
+    }:null;
     refreshUndo();
   }
   function refreshUndo(){
     const button=$('op-undo');
     if(!button)return;
-    const g=gameData,t=placement?.t;
-    if(!g.isPaused||!t||g.currentWave!==placement.wave||g.skillClock!==t.placedAt||!g.towers.includes(t)||
-      t.level!==placement.level||t.skillActive||t.branch||t.health!==t.maxHealth||firing.has(t)||g.projectiles.some(p=>p.tower===t))placement=null;
+    const g=gameData;
+    if(!g.isPaused||!placement||g.currentWave!==placement.wave||placement.items.some(({t,level})=>
+      g.skillClock!==t.placedAt||!g.towers.includes(t)||t.level!==level||t.skillActive||t.branch||
+      t.health!==t.maxHealth||firing.has(t)||g.projectiles.some(p=>p.tower===t)))placement=null;
     button.hidden=!placement;
-    if(placement)button.textContent='撤销放置 · '+label(t)+'　'+(placement.voucher?'返还建造额度':'返还 '+num(t.invested)+' 金');
+    if(placement){
+      const {items}=placement,{t,voucher}=items[0];
+      button.textContent=items.length>1?'撤销蓝图 · '+items.length+' 座，退回金币与额度':
+        '撤销放置 · '+label(t)+'　'+(voucher?'返还建造额度':'返还 '+num(t.invested)+' 金');
+    }
   }
   function undo(){
     refreshUndo();
-    if(!placement)return;
-    const {t,voucher}=placement,g=gameData;
-    g.towers.splice(g.towers.indexOf(t),1);
-    g.blockedCells.delete(t.position.x+','+t.position.y);
-    if(voucher){g.vouchers.push(voucher);g.vouchers.sort((a,b)=>b.level-a.level);updateVoucherLabels()}
-    g.money+=t.invested;g.gameStats.moneySpent-=t.invested;g.gameStats.towersBuilt--;
+    if(!placement)return false;
+    const {items}=placement,g=gameData;
+    for(const {t,voucher} of items){
+      g.towers.splice(g.towers.indexOf(t),1);
+      g.blockedCells.delete(t.position.x+','+t.position.y);
+      if(voucher)g.vouchers.push(voucher);
+      g.money+=t.invested;g.gameStats.moneySpent-=t.invested;g.gameStats.towersBuilt--;
+    }
+    if(items.some(i=>i.voucher)){g.vouchers.sort((a,b)=>b.level-a.level);updateVoucherLabels()}
     placement=null;refreshUndo();updateSupportAuras();updateGameInfo();updateSkillSelection();showBattleIntel();saveSession();
-    sessionNotice('已撤销放置 · '+label(t));
+    sessionNotice('已撤销放置 · '+(items.length>1?items.length+' 座建筑':label(items[0].t)));
+    return true;
   }
   function retire(t){
     if(!t.record)return;
@@ -82,6 +96,11 @@ const fieldOps=(()=>{
     monitor.last=c;monitor.frames=monitor.logic=monitor.render=0;
   }
   let dialog,body,selected,tab,sort='damage';
+  function header(){
+    const g=gameData;
+    dialog.querySelector('header small').textContent=trials.label()+
+      (trials.active()?' · 强度 '+g.currentWave+' 波':'')+'  /  '+num(g.money)+' 金币';
+  }
   function open(section='stats',source=null){
     if(gameData.gameState==='game'&&!gameData.isPaused)pauseBtn.click();
     selected=new Set(source?[source]:[]);
@@ -89,20 +108,25 @@ const fieldOps=(()=>{
     draw();
     if(!dialog.open)dialog.showModal();
   }
+  function openCoverage(air,type){
+    open('heat');
+    coverage.mount(body,board,review,air,type);
+  }
   function draw(){
     const g=gameData,live=g.gameState==='game',b=log();
     dialog.querySelector('nav').replaceChildren();
-    const options={stats:'火力排行',heat:'战场复盘',...(live?{group:'编队指挥',settings:'战斗选项'}:{})};
+    const options={stats:'火力排行',heat:'战场复盘',...(live?{group:'编队指挥',settings:'战斗选项',plans:'布阵蓝图'}:{})};
     for(const [key,title] of Object.entries(options)){
       const btn=document.createElement('button');
       btn.textContent=title;btn.setAttribute('aria-pressed',key===tab);
       btn.onclick=()=>{tab=key;draw()};
       dialog.querySelector('nav').append(btn);
     }
-    dialog.querySelector('header small').textContent=`第 ${g.currentWave} 波  /  ${num(g.money)} 金币`;
+    header();
     body.innerHTML='';
     body.scrollTop=0;
     if(tab==='group')return group();
+    if(tab==='plans')return blueprints.show(body,board);
     if(tab==='settings')return settings();
     if(tab==='heat')return review();
     const rows=[...g.towers,...b.retired].map(t=>{
@@ -139,6 +163,10 @@ const fieldOps=(()=>{
   function review(){
     const b=log(),g=gameData;
     body.innerHTML=`<div class="op-pair"><div><h3>伤害分布</h3><canvas class="op-board"></canvas><p>颜色越亮，累计有效伤害越高。点击格子查看数值。</p></div><div><h3>经济变化</h3><canvas class="op-chart" width="560" height="200"></canvas><p><em>● 收入</em>　<span style="color:#f6bd70">● 支出</span>　最近 60 波 · 按开波区间</p><h3>漏怪记录</h3><div class="op-leaks"></div></div></div>`;
+    body.insertAdjacentHTML('afterbegin','<div class="atlas-tabs review-tabs"><button aria-pressed="true">伤害复盘</button><button>地面覆盖</button><button>对空覆盖</button></div>');
+    const tabs=body.querySelector('.review-tabs').children;
+    tabs[1].onclick=()=>coverage.mount(body,board,review,false);
+    tabs[2].onclick=()=>coverage.mount(body,board,review,true);
     const canvas=body.querySelector('canvas'),c=board(canvas),max=Math.max(1,...b.heat);
     b.heat.forEach((n,i)=>{
       if(n<=0)return;
@@ -157,8 +185,8 @@ const fieldOps=(()=>{
     });
     const peak=Math.max(1,...rows.flat());
     chart.font='20px system-ui';chart.fillStyle='#afc9e0';
-    chart.fillText(num(peak),6,22);chart.fillText('第 '+(b.ledger.at(-60)?.wave||b.ledger[0]?.wave||g.currentWave)+' 波',6,193);
-    chart.textAlign='right';chart.fillText('第 '+g.currentWave+' 波',554,193);
+    chart.fillText(num(peak),6,22);chart.fillText(trials.label(b.ledger.at(-60)?.wave||b.ledger[0]?.wave||g.currentWave),6,193);
+    chart.textAlign='right';chart.fillText(trials.label(),554,193);
     for(let j=0;j<4;j++){chart.fillStyle='#253b53';chart.fillRect(0,30+j*44,560,1)}
     rows.forEach((r,i)=>r.forEach((n,k)=>{
       const w=552/Math.max(6,rows.length);
@@ -225,7 +253,7 @@ const fieldOps=(()=>{
     }
     function sync(msg){
       updateSupportAuras();updateGameInfo();updateSkillSelection();showBattleIntel();saveSession();
-      dialog.querySelector('header small').textContent=`第 ${g.currentWave} 波  /  ${num(g.money)} 金币`;
+      header();
       refresh(msg);
     }
     canvas.onpointerdown=e=>{from=cell(canvas,e);canvas.setPointerCapture(e.pointerId)};
@@ -264,19 +292,23 @@ const fieldOps=(()=>{
   function settings(){
     const prefs=log().prefs??={};
     body.innerHTML='<h3>关键事件自动暂停</h3><p>选择需要停下来处理的事件。继续战斗后，同一次事件不会反复触发。</p>';
-    for(const [id,title] of Object.entries({boss:'首领入场',danger:'建筑触发紧急护盾',meter:'显示实时性能监控'})){
+    for(const [id,title] of Object.entries({boss:'首领入场',danger:'建筑触发紧急护盾',manual:'清场后等待手动开波',meter:'显示实时性能监控'})){
+      if(id==='manual'&&trials.active())continue;
       const line=document.createElement('label');
       line.className='op-check';line.textContent=title;
       const input=document.createElement('input');
       input.type='checkbox';input.checked=id==='meter'?monitor.on:!!prefs[id];
       input.onchange=()=>{
         if(id==='meter'){monitor.on=input.checked;$('field-meter').hidden=!monitor.on}
-        else prefs[id]=input.checked;
+        else {
+          prefs[id]=input.checked;
+          if(id==='manual')updateWaveStatus();
+        }
         saveSession();
       };
       line.append(input);body.append(line);
     }
-    body.insertAdjacentHTML('beforeend','<p>自动暂停设置跟随战局存档。性能监控只在当前页面开启，每半秒更新一次。</p>');
+    body.insertAdjacentHTML('beforeend','<p>开波与暂停选项随战局保存。手动开波时，正常间歇结束后停止充能和修复。性能监控只在当前页面开启。</p>');
   }
   let pending='';
   function alert(id,msg){if(log().prefs?.[id]&&!gameData.isPaused)pending=msg}
@@ -291,17 +323,17 @@ const fieldOps=(()=>{
     $('op-undo').onclick=undo;
     document.body.insertAdjacentHTML('beforeend',`<dialog id="field-ops" class="field-dialog" aria-label="战术中心"><header><div><h2>战术中心</h2><small></small></div><button aria-label="关闭">×</button></header><nav></nav><main></main></dialog><output id="field-meter" hidden></output>`);
     dialog=$('field-ops');body=dialog.querySelector('main');
-    dialog.onclose=()=>{selected?.clear();body.replaceChildren();refreshUndo()};
+    dialog.onclose=()=>{selected?.clear();body.replaceChildren();refreshUndo();trials.brief()};
     dialog.querySelector('header button').onclick=()=>dialog.close();
-    $('save-as').insertAdjacentHTML('afterend','<div class="op-launch"><button id="op-stats">战斗分析</button><button id="op-group">批量操作</button><button id="op-settings">自动暂停</button></div>');
-    for(const key of ['stats','group','settings'])$('op-'+key).onclick=()=>open(key);
+    $('save-as').insertAdjacentHTML('afterend','<div class="op-launch"><button id="op-stats">战斗分析</button><button id="op-group">批量操作</button><button id="op-plans">布阵蓝图</button><button id="op-settings">战斗选项</button></div>');
+    for(const key of ['stats','group','settings','plans'])$('op-'+key).onclick=()=>open(key);
     $('aim-panel').insertAdjacentHTML('beforebegin','<div id="evo-panel"></div><button id="op-same">选择同类建筑 · 批量操作</button>');
     $('op-same').onclick=()=>{
       const t=gameData.selectedTowerForInfo;
       closeTowerInfo();open('group',t);selected=new Set(gameData.towers.filter(o=>o.type===t.type));draw();
     };
   }
-  return {init,open,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,refreshUndo};
+  return {init,open,openCoverage,header,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,remember,undo,refreshUndo};
 })();
 
 // 仅在玩家选择文件后读入。文件跨设备通用，版本分区、目标槽位仍由本机控制。

@@ -20,6 +20,10 @@ function remainingDistance(m) {
   }
   return Math.max(0,rest[m.pathIndex] - (m.progress || 0));
 }
+function arrivalSeconds(m) {
+  const speed=Math.max(.1,m.speed||0);
+  return remainingDistance(m)/(speed*.15);
+}
 
 function normalSpeed() {
   forcedSpeedUntil=0;
@@ -564,7 +568,7 @@ const enemyBrief=(()=>{
       if(gameData.gameState==='game'&&gameData.isPaused){
         const open=document.createElement('button');
         open.textContent=id==='drone'?'检查对空覆盖 ↗':'检查地面覆盖 ↗';
-        open.onclick=()=>fieldOps.openCoverage(id==='drone',type);
+        open.onclick=()=>fieldOps.openCoverage(id==='drone',type,id);
         box.append(open);
       }
       if(row.classList.contains('trial-units'))row.append(box);
@@ -585,7 +589,7 @@ function showBattleIntel(){
   if(!details.open){details.querySelector('section').replaceChildren();return}
   if(!details.open || !g.isPaused || g.gameState!=='game')return;
   const counts=new Map(),cores=mapCores();
-  const lanes=cores.map(()=>({ground:Infinity,air:Infinity,count:0,points:new Map()}));
+  const lanes=cores.map(()=>({ground:Infinity,air:Infinity,groundEta:Infinity,airEta:Infinity,count:0,points:new Map()}));
   let alive=0,waiting=0,air=0,bosses=0;
   const rowFor=type=>{
     if(!counts.has(type))counts.set(type,{type,alive:0,waiting:0});
@@ -603,6 +607,7 @@ function showBattleIntel(){
     if(!lane)continue;
     const key=m.isFlying?'air':'ground';
     lane[key]=Math.min(lane[key],remainingDistance(m));
+    lane[m.isFlying?'airEta':'groundEta']=Math.min(lane[m.isFlying?'airEta':'groundEta'],arrivalSeconds(m));
     if(cores.length>1||mapConfigs[g.selectedMap].rotation){
       const x=Math.round(m.position.x*2),y=Math.round(m.position.y*2);
       const kind=m.type===g.waveSettings.bossMonster?2:m.isFlying?1:0;
@@ -647,8 +652,11 @@ function showBattleIntel(){
   }
   line('intel-head','核心方向','地面剩余','空中直距');
   const distance=d=>Number.isFinite(d)?Number(d.toFixed(1))+' 格':'—';
+  const eta=d=>Number.isFinite(d)?'约 '+Math.max(1,Math.ceil(d))+' 秒':'—';
   lanes.forEach((lane,i)=>{
-    const row=line('intel-route','核心 '+(i+1)+' · '+lane.count+' 只',distance(lane.ground),distance(lane.air));
+    const row=line('intel-route','核心 '+(i+1)+' · '+lane.count+' 只',
+      lane.ground<Infinity?'地面 '+distance(lane.ground)+' · '+eta(lane.groundEta):'地面 —',
+      lane.air<Infinity?'空中 '+distance(lane.air)+' · '+eta(lane.airEta):'空中 —');
     if(alertRanges.ground && lane.ground<=alertRanges.ground)row.children[1].className='intel-danger';
     if(alertRanges.airEnabled && alertRanges.air && lane.air<=alertRanges.air)row.children[2].className='intel-danger';
     if(miniMap){

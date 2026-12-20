@@ -221,6 +221,9 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 .field-dialog .coverage-key em{color:#ffda84}
 #field-ops #cov-place{background:#79e2cf;color:#0b3037}
 #cov-place[hidden]{display:none}
+#cov-focus[hidden]{display:none}
+#cov-focus{min-height:38px;color:#ffdcac;font-size:13px}
+#cov-focus span::before{content:'◉ ';color:#ff917a}
 #field-ops nav button{padding-inline:2px}
 @media(max-width:365px){#field-ops nav button{font-size:11px}}
 .trial-result{margin:0 0 15px;padding:8px 14px 12px;background:#172a42;border-radius:12px;font-size:13px}

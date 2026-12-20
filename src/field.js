@@ -108,9 +108,9 @@ const fieldOps=(()=>{
     draw();
     if(!dialog.open)dialog.showModal();
   }
-  function openCoverage(air,type){
+  function openCoverage(air,type,enemy){
     open('heat');
-    coverage.mount(body,board,review,air,type);
+    coverage.mount(body,board,review,air,type,enemy);
   }
   function draw(){
     const g=gameData,live=g.gameState==='game',b=log();

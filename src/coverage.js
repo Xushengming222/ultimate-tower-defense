@@ -69,14 +69,35 @@ const coverage=(()=>{
     }
     return best;
   }
-  function mount(host,board,review,air=false,preferred){
+  // 情报按敌军种类聚合。只在进入补防时定位一次，避免在战斗期间遍历敌群。
+  function locate(id,map){
+    if(!id)return;
+    let nearest,distance=Infinity;
+    for(const m of gameData.monsters){
+      if(m.type!==id||m.health<=0||!m.position)continue;
+      const d=remainingDistance(m);
+      if(d<distance){nearest=m;distance=d}
+    }
+    if(!nearest)return;
+    const route=monsterRoute(nearest);
+    let index=map.routes.indexOf(route);
+    // 旧版存档可能把相同路线还原成不同数组，逐点比对以区分共用起终点的岔道。
+    if(index<0)index=map.routes.findIndex(r=>r.length===route.length&&r.every((p,i)=>p.x===route[i].x&&p.y===route[i].y));
+    if(index<0)return;
+    const m=nearest;
+    const ahead=m.isFlying?[m.position,route.at(-1)]:[m.position,...route.slice(m.pathIndex+1)];
+    return {index,ahead,name:gameData.monsterTypes.find(t=>t.id===id)?.name||id};
+  }
+  function mount(host,board,review,air=false,preferred,enemy){
     const g=gameData,map=mapConfigs[g.selectedMap];
     const live=g.gameState==='game';
+    const focus=live&&locate(enemy,map);
     host.innerHTML=`<div class="atlas-tabs review-tabs"><button>伤害复盘</button><button aria-pressed="${!air}">地面覆盖</button><button aria-pressed="${air}">对空覆盖</button></div>
     <div class="op-pair coverage-grid"><div><canvas class="op-board" aria-label="当前路线射程覆盖图"></canvas>
       <p class="coverage-key"><b>━ 已覆盖</b>　<span>┄ 盲区</span>　<em>◎ 建议塔位</em></p>
       <small>点按地图上的空格，比较该位置能补上的路程。地图坐标从左上角第 1 列、第 1 行开始。</small></div>
       <div class="op-controls"><select id="cov-route" aria-label="选择分析路线"></select>
+      <label class="op-check" id="cov-focus" hidden><span></span><input type="checkbox" checked></label>
       <div class="op-metrics"><div>覆盖率<b id="cov-percent"></b></div><div>未覆盖<b id="cov-gap"></b></div><div>最长盲区<b id="cov-longest"></b></div></div>
       <select id="cov-type" aria-label="模拟补防塔型"></select><p id="cov-advice" role="status"></p>
       <div class="op-line"><button id="cov-best">推荐位置</button><button id="cov-place">确认建造</button></div></div></div>
@@ -89,10 +110,12 @@ const coverage=(()=>{
     const active=map.rotation?atlas.stage(map,g.currentWave):0;
     map.routes.forEach((r,i)=>{
       const to=r.at(-1),n=map.cores.findIndex(p=>p.x===to.x&&p.y===to.y)+1;
-      lane.add(new Option(String.fromCharCode(65+i)+' 线 → 核心 '+n+(map.rotation&&active===i?' · 本波':''),i,false,i===active));
+      lane.add(new Option(String.fromCharCode(65+i)+' 线 → 核心 '+n+(map.rotation&&active===i?' · 本波':'')+
+        (focus?.index===i?' · 前锋':''),i,false,i===(focus?.index??active)));
     });
     for(const t of g.towerTypes)if(canFire(t.id,air))type.add(new Option(t.name,t.id,false,t.id===(air?'anti-air':'energy')));
     if(preferred&&[...type.options].some(o=>o.value===preferred))type.value=preferred;
+    const filter=$('cov-focus'),aheadOnly=filter.querySelector('input');
     let report,others,reports;
     const percent=r=>(r.total?+(100*r.covered/r.total).toFixed(1):0)+'%';
     function calculate(){
@@ -104,8 +127,16 @@ const coverage=(()=>{
       selectRoute();
     }
     function selectRoute(){
-      report=reports[+lane.value];
-      others=reports.filter(r=>r!==report).flatMap(r=>r.gaps);
+      const index=+lane.value;
+      filter.hidden=focus?.index!==index;
+      report=reports[index];
+      if(!filter.hidden){
+        const ahead=analyze(focus.ahead,air,g.towers);
+        filter.querySelector('span').textContent='仅看最前方'+focus.name+'剩余的 '+fmt(ahead.total);
+        if(aheadOnly.checked)report=ahead;
+      }
+      others=reports.filter((r,i)=>i!==index).flatMap(r=>r.gaps);
+      $('cov-percent').parentElement.firstChild.textContent=!filter.hidden&&aheadOnly.checked?'剩余段覆盖':'覆盖率';
       $('cov-percent').textContent=percent(report);
       $('cov-gap').textContent=fmt(Math.max(0,report.total-report.covered));
       $('cov-longest').textContent=fmt(report.longest);
@@ -147,6 +178,12 @@ const coverage=(()=>{
         text=(pos?'选中':'推荐')+'第 '+(x+1)+' 列、第 '+(y+1)+' 行。'+base.name+' Lv.'+level+' 可补上 '+fmt(gain)+'，射程 '+fmt(radius)+'。';
         if(extra>.005)text+='其他路线累计可补 '+fmt(extra)+'。';
       }
+      if(!filter.hidden){
+        const p=focus.ahead[0];
+        c.fillStyle='#fff3ce';c.strokeStyle='#0b2035';c.lineWidth=.09;
+        c.beginPath();c.arc(p.x,p.y,.29,0,Math.PI*2);c.fill();c.stroke();
+        c.fillStyle='#da482c';c.beginPath();c.arc(p.x,p.y,.15,0,Math.PI*2);c.fill();
+      }
       c.restore();
       place.hidden=!live;
       place.textContent=voucher?'使用 Lv.'+level+' 免费额度':'建造 · '+cost+' 金';
@@ -165,7 +202,7 @@ const coverage=(()=>{
         $('cov-advice').textContent='已建造'+base.name+'。继续建造请重新点选地图或推荐位置。';
       };
     }
-    lane.onchange=selectRoute;type.onchange=()=>draw();$('cov-best').onclick=()=>draw();
+    lane.onchange=aheadOnly.onchange=selectRoute;type.onchange=()=>draw();$('cov-best').onclick=()=>draw();
     canvas.onclick=e=>draw(fieldOps.cell(canvas,e));calculate();
   }
   return {analyze,mount};

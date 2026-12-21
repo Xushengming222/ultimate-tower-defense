@@ -94,6 +94,7 @@ const atlas=(()=>{
     深渊双子:['#dc8cbb','半血时分离并平分剩余生命。一方倒下后另一方提速 45%。任一抵达即失败。'],
     熔岩泰坦:['#ef9156','连续遭受 16 次直击后加速 35%，持续 3 秒。停火一秒可重置蓄热。半血碎甲后提速 20%，普通伤害增加 20%。']
   });
+  forms.终焉之眼=['#bc9bea','每 8 秒展开 2 秒折射屏障，减伤 35%，脉冲干扰 4 格内的建筑。击破棱镜和眼核可中断。'];
   function facing(m,t){
     const r=monsterRoute(m),p=r[m.pathIndex],q=r[m.pathIndex+1];
     if(!q||!p||!t.position)return 1;
@@ -184,19 +185,42 @@ const atlas=(()=>{
     dialog.onkeydown=e=>e.stopPropagation();select.onchange=show;dialog.querySelector('button').onclick=()=>dialog.close();
     dialog.onclose=()=>{cancelAnimationFrame(frame);dialog.remove()};dialog.showModal();show();
   }
-  function gallery(main){
+  function gallery(main,previewType){
     const g=gameData;
     main.innerHTML=`<div class="catalog-head"><select id="model-type" aria-label="建筑类型"></select><select id="model-skin" aria-label="皮肤预览"></select></div>
       <div class="catalog-layout"><div class="model-deck">
         <div class="atlas-tabs" id="model-view"><button>整塔</button><button>分支对比</button><button>专精对比</button></div>
-        <canvas width="500" height="330" aria-label="进化效果预览"></canvas><div id="model-title"></div><button id="model-fire" aria-pressed="false">试射演示</button><small id="model-caption"></small><div id="model-level" class="atlas-tabs" aria-label="等级预览"></div></div>
-      <div><h3>Lv.20　选择分支</h3><div id="model-path"></div><h3>Lv.40　选择专精</h3><div id="model-mastery"></div></div></div>
-      <p>图鉴仅供预览。每座塔可在战斗中独立选择进化，未解锁皮肤不会被装备。</p>`;
-    links.list(main);
+        <canvas width="500" height="330" aria-label="进化效果预览"></canvas><div id="model-title"></div><small id="model-caption"></small><div id="model-level" class="atlas-tabs" aria-label="等级预览"></div>
+        <div id="model-stats" aria-live="polite"></div><button id="model-fire" aria-pressed="false">试射演示</button></div>
+      <div><h3>Lv.20　选择分支</h3><div id="model-path"></div><h3>Lv.40　选择专精</h3><div id="model-mastery"></div><div id="model-skill"></div></div></div>
+      <p>属性按所选形态计算，不含战局加成。实战中进化会将该类建筑的技能重置为 1 级。预览不会改变装备和存档。</p>`;
+    if(!previewType)links.list(main);
     const type=$('model-type'),skin=$('model-skin'),canvas=main.querySelector('canvas'),c=canvas.getContext('2d');
-    for(const t of g.towerTypes)type.add(new Option(t.name,t.id,false,t.id==='rocket'));
+    for(const t of g.towerTypes)type.add(new Option(t.name,t.id,false,t.id===(previewType||'rocket')));
     for(const s of Object.values(g.towerSkins.availableSkins))skin.add(new Option(s.name,s.id,false,s.id===g.towerSkins.currentSkin));
-    let branch,mastery,level=50,mode=0,frame;
+    let branch,mastery,level=previewType?20:50,mode=0,frame;
+    const shortName=(type,id)=>frontier.branchInfo(type,id)[0].split(' · ').at(-1);
+    function showStats(t){
+      const base=g.towerTypes.find(o=>o.id===t.type),stats=levelStats(base,level);
+      const skill=g.skills.find(s=>s.id===t.type);
+      const interval=Number((stats.fireRate/frontier.buildRate(t)).toFixed(3))+' 秒';
+      const rows=[['耐久',stats.maxHealth],['范围',t.type==='repair'?'全图':(stats.range+frontier.buildRange(t))+' 格']];
+      if(t.type==='repair'){
+        rows.push(['核心治疗','+'+repairAmount(level)],['建筑维修','+'+Math.round(40*repairAmount(level)*frontier.repair(t))],['维修间隔',interval]);
+      }else if(supportTowers.has(t.type)){
+        const label={beacon:'攻速',amplifier:'伤害',bastion:'减伤'}[t.type];
+        const bonus=Math.min(t.type==='bastion'?.5:1,auraBonus(t.type,level)*frontier.buildPower(t));
+        rows.push(label?[label+'光环',Number((100*bonus).toFixed(1))+'%']:['解冻','持续']);
+      }else{
+        const neutral={type:'normal',health:60,maxHealth:100};
+        const hit=stats.damage*frontier.buildPower(t)*frontier.buildImpact(t,neutral);
+        rows.push(['基础直击',t.branch==='swarm'?Number((hit*.39).toFixed(1))+' × 3':Number(hit.toFixed(1))],['间隔',interval]);
+      }
+      rows.push(['类型',layerLabel(t.type)]);
+      if(rows.length<6)rows.push(['定位',towerRoles[t.type]]);
+      $('model-stats').innerHTML=rows.map(([label,value])=>`<span>${label}<b>${value}</b></span>`).join('');
+      $('model-skill').innerHTML=`<b>${skill.name}</b><small>基础冷却 ${skill.cooldown} 秒</small><div>${skill.description}</div>`;
+    }
     const fire=$('model-fire');
     fire.onclick=()=>{fire.setAttribute('aria-pressed',String(fire.getAttribute('aria-pressed')!=='true'));mode=0;paint()};
     function demo(t){
@@ -245,7 +269,7 @@ const atlas=(()=>{
           }
         }
         c.textAlign='center';c.font='bold 22px system-ui';c.fillStyle=active?'#9cf5df':'#c7daea';
-        c.fillText(frontier.branches[id][0],x,290,width-20);
+        c.fillText(shortName(t.type,id),x,290,width-20);
       }
     }
     for(const n of [1,10,20,30,40,50]){
@@ -255,8 +279,8 @@ const atlas=(()=>{
       $('model-level').append(button);
     }
     function paint(){
-      const t={type:type.value,branch:level>=20?branch:null,mastery:level>=40?mastery:null};
       if(level<20*mode)mode=0;
+      const t={type:type.value,branch:level>=20?branch:null,mastery:level>=40&&mode!==1?mastery:null};
       for(const [i,b] of [...$('model-view').children].entries())b.setAttribute('aria-pressed',String(i===mode));
       for(const b of $('model-level').children)b.setAttribute('aria-pressed',String(+b.textContent===level));
       c.clearRect(0,0,500,330);c.lineWidth=1.5;c.strokeStyle='#335676';
@@ -273,18 +297,27 @@ const atlas=(()=>{
         unitArt.drawTower(c,t.type,250,165,224,-.44,0,level,skin.value,t);
       }
       $('model-title').textContent=g.towerTypes.find(o=>o.id===t.type).name+' · Lv.'+level;
-      $('model-caption').textContent=mode===1?'同级分支 · 不含专精挂件':mode===2?frontier.branches[branch][0]+' · 同级专精':
-        [t.branch,t.mastery].filter(Boolean).map(k=>frontier.branches[k][0]).join('  /  ')||'基础形态 · 20 级解锁分支';
+      $('model-caption').textContent=(mode?'当前高亮 · ':'')+([t.branch,t.mastery].filter(Boolean).map(k=>shortName(t.type,k)).join(' → ')||'基础形态 · 20 级解锁分支');
+      showStats(t);
       for(const [id,second] of [['model-path',false],['model-mastery',true]]){
         const list=$(id);list.replaceChildren();
         for(const key of frontier.paths({type:t.type,branch:second?branch:null})){
-          const btn=document.createElement('button'),[name,desc]=frontier.branches[key];
+          const btn=document.createElement('button'),name=shortName(t.type,key),desc=frontier.branchInfo(t.type,key)[1];
           btn.dataset.model=key;
           btn.setAttribute('aria-pressed',String(key===(second?t.mastery:t.branch)));
           btn.innerHTML='<span><b>'+name+'</b><small>'+desc+'</small></span>';
           const view=second?{branch,mastery:key}:{branch:key};
           btn.prepend(unitArt.icon('tower',t.type,second?40:20,skin.value,view));
-          btn.onclick=()=>{if(second){mastery=key;if(mode===1)mode=2}else branch=key;level=Math.max(level,second?40:20);paint()};
+          btn.onclick=()=>{
+            if(second){mastery=key;if(mode===1)mode=2}
+            else if(branch!==key){
+              branch=key;
+              mastery=frontier.paths({type:t.type,branch})[0];
+              if(mode===2&&!mastery)mode=0;
+            }
+            level=Math.max(level,second?40:20);
+            paint();
+          };
           list.append(btn);
         }
       }
@@ -332,13 +365,14 @@ const atlas=(()=>{
     if(!Object.hasOwn(p.maps,name))Object.defineProperty(p.maps,name,{value:{},enumerable:true});
     const best=p.maps[name];
     best[g.difficulty]=Math.max(best[g.difficulty]||0,g.currentWave);
-    for(const [kind,keys] of [['foes',g.monsterTypes.map(t=>t.id)],['forms',Object.keys(forms)]]){
+    prior.encounters??={};p.encounters??={};
+    for(const [kind,keys] of [['encounters',g.monsterTypes.map(t=>t.id)],['foes',g.monsterTypes.map(t=>t.id)],['forms',Object.keys(forms)]]){
       for(const key of keys){
         const n=b[kind]?.[key]||0;
         const delta=Math.max(0,n-(prior[kind][key]||0));
         if(!delta)continue;
         prior[kind][key]=n;p[kind][key]=(p[kind][key]||0)+delta;
-        if(key==='boss')p.bosses+=delta;
+        if(kind==='foes'&&key==='boss')p.bosses+=delta;
       }
     }
     const field=[...g.towers,...b.retired];
@@ -396,8 +430,9 @@ const atlas=(()=>{
           const row=list.lastElementChild;row.tabIndex=0;row.setAttribute('role','button');row.onclick=()=>foePreview('boss',name);
           row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click()}};
         }
-        for(const t of gameData.monsterTypes)add(unitArt.icon('enemy',t.id),t.name,t.special||'普通敌人','击败 '+fmt(p.foes[t.id]));
+        for(const t of gameData.monsterTypes)add(unitArt.icon('enemy',t.id),t.name,t.special||'普通敌人','遭遇 '+fmt(p.encounters?.[t.id])+' · 击败 '+fmt(p.foes[t.id]));
       },
+      '外观与纪录':()=>operations.closet(list,p),
       '地图':()=>{
         const rows=Object.entries(p.maps).sort((a,b)=>Math.max(...Object.values(b[1]))-Math.max(...Object.values(a[1])));
         for(const [name,records] of rows)add(null,name,Object.entries(records).map(([d,w])=>getDifficultyName(d)+' '+w).join(' · '),'最高 '+Math.max(...Object.values(records))+' 波');
@@ -411,5 +446,5 @@ const atlas=(()=>{
     }
     $('career-tabs').firstChild.click();
   }
-  return {stage,route,forecast,mark,switchboard,forms,impact,advance,telegraph,foePreview,gallery,start,kill,finish,career};
+  return {profile,stage,route,forecast,mark,switchboard,forms,impact,advance,telegraph,foePreview,gallery,start,kill,finish,career};
 })();

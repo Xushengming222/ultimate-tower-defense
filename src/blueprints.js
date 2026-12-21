@@ -54,6 +54,8 @@ const blueprints=(()=>{
       <div class="op-controls"><h3 id="bp-name"></h3>
       <div class="op-line"><button id="bp-store">存入当前布局</button><button class="op-danger" id="bp-delete">删除</button></div>
       <div class="op-line"><button id="bp-export">导出蓝图</button><button id="bp-import">导入蓝图</button></div>
+      <section class="bp-preplace"><strong>手动预放</strong><div class="op-line"><label>炮塔<select id="bp-type"></select></label><label>等级<input id="bp-level" type="number" min="1" max="50" value="1"></label></div><button id="bp-remove" class="op-danger">移除选中的预放建筑</button><small>选择炮塔后点地图空格添加，再保存蓝图。</small></section>
+      <button id="bp-save" class="bp-save">保存预放蓝图</button>
       <label class="op-line">花费上限<input id="bp-budget" type="number" min="0" step="1" value="${Math.floor(g.money)}"></label>
       <label class="op-check">允许使用免费建造额度<input id="bp-vouchers" type="checkbox"></label>
       <label class="op-check">保存等级、分支与专精<input id="bp-growth" type="checkbox"></label>
@@ -64,6 +66,8 @@ const blueprints=(()=>{
     const canvas=host.querySelector('canvas');
     const tabs=$('bp-tabs'),budget=$('bp-budget'),useFree=$('bp-vouchers'),saveGrowth=$('bp-growth');
     const apply=$('bp-apply'),note=$('bp-note'),layoutOnly=$('bp-layout');
+    const newType=$('bp-type'),newLevel=$('bp-level');
+    for(const t of g.towerTypes){const o=document.createElement('option');o.value=t.id;o.textContent=t.name;newType.append(o)}
     function price(){
       const limit=budget.valueAsNumber;
       const valid=Number.isSafeInteger(limit)&&limit>=0;
@@ -95,7 +99,7 @@ const blueprints=(()=>{
       for(const t of g.towers)unitArt.drawTower(c,t.type,t.position.x*40+20,t.position.y*40+20,36,0,0,t.level,undefined,t);
       const {result,paid,picks,valid}=price();
       const focused=result.find(r=>r.t===focus);
-      $('bp-detail').textContent=focused?g.towerTypes.find(b=>b.id===focus.type).name+' · '+(focus.x+1)+' 列 '+(focus.y+1)+' 行 · '+focused.state+(focused.targetLevel?' Lv.'+focused.targetLevel+' · '+focused.cost+' 金':''):'点按预览上的塔位，可排除或重新选中。';
+      $('bp-detail').textContent=focused?g.towerTypes.find(b=>b.id===focus.type).name+' · '+(focus.x+1)+' 列 '+(focus.y+1)+' 行 · '+focused.state+(focused.targetLevel?' Lv.'+focused.targetLevel+' · '+focused.cost+' 金':''):'选择炮塔和等级，再点空格预放。点预放塔位可排除或重新选中。';
       for(const r of result){
         if(r.state==='已建')continue;
         const {t,state}=r,x=t.x*40,y=t.y*40;
@@ -110,6 +114,8 @@ const blueprints=(()=>{
       $('bp-store').disabled=!g.towers.length;
       $('bp-delete').disabled=!plan;
       $('bp-export').disabled=!plan;
+      $('bp-save').disabled=!rows.length||!Number.isInteger(newLevel.valueAsNumber)||newLevel.valueAsNumber<1||newLevel.valueAsNumber>50;
+      $('bp-remove').disabled=!focus||!rows.includes(focus);
       $('bp-reset').disabled=!excluded.size;
       apply.disabled=!valid||!picks.length||!match;
       apply.textContent='部署 '+picks.length+' 座 · '+paid.toLocaleString('zh-CN')+' 金';
@@ -164,6 +170,7 @@ const blueprints=(()=>{
       slot=i;excluded.clear();focus=null;
       $('bp-undo').hidden=true;
       rows=plans[i]?.terrain===code?entries(plans[i]):[];
+      newLevel.value=rows.length?Math.max(1,Math.min(50,rows.at(-1).level||1)):1;
       layoutOnly.checked=false;
       layoutOnly.parentElement.hidden=!rows.some(t=>t.level>1);
       for(const [j,b] of [...tabs.children].entries()){
@@ -176,13 +183,27 @@ const blueprints=(()=>{
     }
     canvas.onclick=e=>{
       const {x,y}=fieldOps.cell(canvas,e),t=rows.find(o=>o.x===x&&o.y===y);
-      if(!t)return;
-      focus=t;
-      if(!['已建','占用'].includes(price().result.find(r=>r.t===t).state)){
-        if(excluded.has(t))excluded.delete(t);else excluded.add(t);
+      if(t){
+        focus=t;
+        if(!['已建','占用'].includes(price().result.find(r=>r.t===t).state)){
+          if(excluded.has(t))excluded.delete(t);else excluded.add(t);
+        }
+        refresh();return;
       }
-      refresh();
+      if(g.towers.some(a=>a.position.x===x&&a.position.y===y)||g.blockedCells.has(x+','+y)||g.gifts.some(a=>a.x===x&&a.y===y)||!isPathValid(x,y)){
+        note.textContent='这个格子已被建筑、地形或路径占用。';return;
+      }
+      const type=newType.value,level=newLevel.valueAsNumber;
+      if(!recruitment.allowed(type)){note.textContent='征召模式尚未解锁该炮塔。';return}
+      if(!Number.isInteger(level)||level<1||level>50){note.textContent='等级请输入 1 至 50。';return}
+      focus={x,y,type,level,aim:'nearest',squadMask:0,guardRange:0};rows.push(focus);layoutOnly.parentElement.hidden=!rows.some(a=>a.level>1);
+      refresh('已预放 '+g.towerTypes.find(a=>a.id===type).name+' · Lv.'+level+' · '+(x+1)+' 列 '+(y+1)+' 行。');
     };
+    $('bp-remove').onclick=()=>{
+      if(!focus||!rows.includes(focus))return;
+      rows=rows.filter(t=>t!==focus);excluded.delete(focus);focus=null;layoutOnly.parentElement.hidden=!rows.some(t=>t.level>1);refresh('已移除选中的蓝图塔位。');
+    };
+    newLevel.oninput=()=>refresh();
     budget.oninput=layoutOnly.onchange=useFree.onchange=()=>refresh();
     $('bp-reset').onclick=()=>{excluded.clear();refresh()};
     function store(plan){
@@ -192,7 +213,13 @@ const blueprints=(()=>{
     }
     $('bp-store').onclick=()=>{
       if(!g.towers.length||plans[slot]&&!confirm('覆盖蓝图 '+(slot+1)+' 的原布局？'))return;
-      store({name:map.name,terrain:code,towers:g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,level:saveGrowth.checked?t.level:1,branch:saveGrowth.checked?t.branch:undefined,mastery:saveGrowth.checked?t.mastery:undefined,aim:t.targetMode||'nearest',squadMask:t.squadMask||0,guardRange:t.guardRange||0}))});
+      rows=g.towers.map(t=>({x:t.position.x,y:t.position.y,type:t.type,level:saveGrowth.checked?t.level:1,branch:saveGrowth.checked?t.branch:undefined,mastery:saveGrowth.checked?t.mastery:undefined,aim:t.targetMode||'nearest',squadMask:t.squadMask||0,guardRange:t.guardRange||0}));
+      excluded.clear();focus=null;layoutOnly.parentElement.hidden=!rows.some(t=>t.level>1);refresh('已载入当前战局布局，检查后保存。');
+    };
+    $('bp-save').onclick=()=>{
+      const towers=rows.map(t=>({x:t.x,y:t.y,type:t.type,level:saveGrowth.checked?levelOf(t):1,branch:saveGrowth.checked?t.branch:undefined,mastery:saveGrowth.checked?t.mastery:undefined,aim:t.aim||'nearest',squadMask:t.squadMask||0,guardRange:t.guardRange||0}));
+      if(!towers.length||entries({towers}).length!==towers.length){note.textContent='蓝图中有无效位置或建筑，无法保存。';return}
+      store({name:map.name,terrain:code,towers});
     };
     $('bp-delete').onclick=()=>{if(plans[slot]&&confirm('删除蓝图 '+(slot+1)+'？当前战局不受影响。'))store(null)};
     $('bp-export').onclick=()=>{

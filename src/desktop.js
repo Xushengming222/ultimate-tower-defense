@@ -4,7 +4,16 @@ function resizeCanvas() {
   if(!w || !h)return;
   const ratio=window.devicePixelRatio||1;
   const {width,height}=gameData.gridSize;
-  const inset=Math.min(30,w*.1),top=Math.min(38,h*.08),bottom=Math.min(76,h*.18);
+  const left=document.getElementById('skill-selection-container').offsetWidth===0;
+  const right=document.getElementById('tower-selection-container').offsetWidth===0;
+  const dock=document.getElementById('player-skills-container');
+  const inset=Math.min(27,w*.1),top=Math.min(40,h*.08);
+  const spare=(w-(h-top-12)*width/height)/2;
+  const room=(left||right)&&spare>=92;
+  dock.classList.toggle('side-dock',room);
+  dock.classList.toggle('compact-dock',room&&spare<190);
+  if(room)dock.style.setProperty('--dock-x',(host.offsetLeft+(right?w-spare/2:spare/2))+'px');
+  const bottom=room?12:Math.min(70,h*.18);
   const size=Math.min((w-2*inset)/width,(h-top-bottom)/height);
   const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
   if(gameCanvas.width!==pw)gameCanvas.width=pw;

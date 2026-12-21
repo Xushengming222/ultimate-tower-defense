@@ -179,6 +179,7 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 .link-list small{display:block}
 /* 工坊与进化图鉴 */
 #workshop nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#workshop.from-book nav,#model-fire[hidden]{display:none}
 #workshop nav button{padding-inline:2px}
 .atlas-tabs,.catalog-head{display:flex;gap:7px}
 .atlas-tabs{margin:12px 0}
@@ -195,7 +196,14 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
   background:radial-gradient(ellipse at center,#1e4056,transparent 68%),linear-gradient(#112842,#0a1729);
   border:1px solid #2c4966;border-radius:14px;text-align:center
 }
-.model-deck canvas{display:block;width:100%;height:auto;image-rendering:auto}
+.model-deck canvas{display:block;width:min(100%,340px);height:auto;image-rendering:auto;z-index:auto}
+#model-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:94%;margin:12px 0 0;gap:6px}
+#model-stats span{background:#091a2dbf;border-radius:7px;padding:5px 2px;color:#9ebad1;font-size:12px}
+#model-stats b{display:block;font-size:13px;color:#e6f3ff}
+#model-fire{margin-top:10px;min-height:34px;padding:5px 18px}
+#model-skill{margin-top:14px;padding:10px 12px;border-left:3px solid #e9ba72;background:#142740;border-radius:4px 10px 10px 4px}
+#model-skill b{color:#ffdd9c;margin-right:12px}
+#model-skill div{color:#bed3e6;font-size:13px;margin-top:3px}
 #model-title{color:#f4e3b4;font-size:19px;font-weight:800;margin-top:6px}
 #model-caption{color:#9ed6d9}
 #model-view{width:min(95%,320px);gap:4px;margin:0 0 4px}
@@ -235,7 +243,7 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 }
 @media(max-height:500px) and (min-width:621px){
   .catalog-layout{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:14px}
-  .model-deck{position:sticky;top:0;align-self:start;padding:5px 0 8px}
+  .model-deck{align-self:start;padding:5px 0 8px}
   .model-deck canvas{width:min(100%,max(95px,calc(132dvh - 369px)))}
   #model-level{margin-top:4px}
   #model-level button{min-height:31px}
@@ -332,6 +340,12 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 #bp-note{color:#a6eedc}
 #field-ops #bp-vouchers{width:21px}
 #bp-tabs{margin-top:0}
+.bp-preplace{display:grid;gap:8px;padding:11px;border:1px solid #33546b;border-radius:11px;background:linear-gradient(145deg,#142a41,#101e32)}
+.bp-preplace>strong{color:#76e3cf}.bp-preplace .op-line{display:grid;grid-template-columns:minmax(0,1fr)76px;gap:8px;margin:0}
+.bp-preplace label{display:grid;gap:4px;min-width:0;color:#b9cde2;font-size:12px}
+.bp-preplace select,.bp-preplace input{width:100%;min-width:0;min-height:40px;border:1px solid #3b5873;border-radius:8px;padding:6px 8px;background:#10243a;color:#e1efff}
+.bp-preplace small{line-height:1.5;color:#99b2c8}
+#field-ops #bp-save{background:#1a3d52;color:#8ff2dc;border-color:#3d857f}
 .review-tabs{margin-top:0}
 .wave-review{margin:12px 0;background:#102338;border:1px solid #314e67;border-radius:12px;padding:0 13px}
 .wave-review summary{padding:12px 0;color:#9ce8d7;cursor:pointer;font-weight:700}

@@ -1,11 +1,12 @@
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
+const fs=require('node:fs');
 const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  let shared;
  try{
-  for(const file of ['launch','phone']){
+  for(const file of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=file.includes('phone');
    const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -20,6 +21,7 @@ const assert=require('node:assert/strict');
        g.selectedTower=type;placeTower(i%5+1,3+Math.floor(i/5));
      }
      if(g.towers.length!==10)throw Error('tiles');
+     g.towers[0].squadMask=3;g.towers[1].squadMask=4;
      upgradeBy(g.towers[0],49);g.towers[0].targetMode='core';g.towers[1].targetMode='air';g.towers[8].targetMode='boss';g.towers[0].branch='cadence';g.towers[0].mastery='opening';
      clearBuildChoice();renderGame();
    });
@@ -32,9 +34,9 @@ const assert=require('node:assert/strict');
        return (r.right<=map.left||r.bottom<=map.top)&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===btn;
      }),'folded control clear of map');
    }
-   await press('#pause-fold');await press('#op-plans');await press('#bp-store');
+   await press('#pause-fold');await press('#op-plans');await press('#bp-store');await press('#bp-save');
    assert.match(await page.innerText('#bp-name'),/10 座/);
-   await press('#bp-tabs button:nth-child(2)');await press('#bp-store');
+   await press('#bp-tabs button:nth-child(2)');await press('#bp-store');await press('#bp-save');
    const download=page.waitForEvent('download');await press('#bp-export');
    const chunks=[];
    for await(const chunk of await (await download).createReadStream())chunks.push(chunk);
@@ -46,6 +48,9 @@ const assert=require('node:assert/strict');
      await (await pick).setFiles({name:'layout.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(plan))});
    };
    await press('#bp-tabs button:last-child');
+   await upload({...shared,towers:[{...shared.towers[0],squadMask:8}]});
+   await page.waitForFunction(()=>document.getElementById('bp-note').textContent.includes('无效'),null,{polling:25});
+   assert.ok(await page.isDisabled('#bp-export'));
    await upload({...shared,towers:[shared.towers[0],shared.towers[0]]});
    await page.waitForFunction(()=>document.getElementById('bp-note').textContent.includes('无效'),null,{polling:25});
    assert.ok(await page.isDisabled('#bp-export'));
@@ -84,6 +89,7 @@ const assert=require('node:assert/strict');
    await press('#bp-apply');
    await page.evaluate(()=>{
      const g=gameData,[existing,paid,free]=g.towers;
+     if(existing.squadMask||paid.squadMask!==3||free.squadMask!==4)throw Error('squad transfer');
      if(g.towers.length!==3||existing.type!=='sniper'||paid.targetMode!=='core'||paid.branch||paid.level!==1||free.level!==30||free.targetMode!=='air'||free.invested!==0||g.vouchers.length||!g.gifts.length)throw Error('layout');
      if(g.money!==9000-existing.price-paid.price||g.gameStats.moneySpent!==existing.price+paid.price)throw Error('budget');
    });

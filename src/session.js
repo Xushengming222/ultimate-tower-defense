@@ -93,13 +93,13 @@ function bindSpeedSlider(slider) {
     normalSpeed();
     const threat=coreThreat(true);
     if(!threat)return setSpeed(requested);
-    const confirmed=window.confirm(threatLabel(threat)+'。是否强制加速至 '+requested+' 倍？\n确认后 3 秒内可自由调速，危险未解除将恢复 1 倍。');
-    gameData.lastTime=0;
-    if (confirmed) {
+    showGameConfirm({title:'核心预警加速',message:threatLabel(threat)+'。',detail:'是否强制加速至 '+requested+' 倍？确认后 3 秒内可自由调速。危险未解除时，游戏会恢复 1 倍速。',accept:'强制加速',cancel:'保持 1 倍速',accent:'danger'}).then(confirmed=>{
+      gameData.lastTime=0;
+      if (!confirmed) return;
       forcedSpeedUntil=performance.now()+3000;
       setSpeed(requested);
       sessionNotice('强制加速 · 3 秒后重新检查预警');
-    }
+    });
   });
 }
 
@@ -245,7 +245,7 @@ const savedFields = ('selectedMap difficulty challengeMode currentWave waveStart
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer selectedTargetCell isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
-savedFields.push('draft','desktopRules','rogue','gifts','vouchers');
+savedFields.push('operation','draft','desktopRules','rogue','gifts','vouchers');
 // 1 号位沿用原键，升级前的存档无需迁移或复制。
 const slotNumbers=[1,2,3];
 const slotKey=n=>n===1?sessionKey:sessionKey+'.slot'+n;
@@ -254,7 +254,7 @@ let activeSlot=1,storageAvailable=true;
 function slotSummary({state,map,savedAt,now}) {
   if(!state.currentWave || !map.routes?.length || !state.waveSettings) throw Error('存档不完整');
   const mode=[{easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty],
-    challengeRules[state.challengeMode]?.name,
+    state.operation?.mode&&state.operation.mode!=='classic'?command.name(state.operation.mode):'',state.operation?.sites?'设施':'',challengeRules[state.challengeMode]?.name,
     state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':'',state.draft?'征召':''].filter(Boolean).join(' · ');
   return {wave:state.currentWave,map,mode,hp:state.coreHealth,gold:Math.floor(state.money),time:savedAt||now};
 }
@@ -439,9 +439,10 @@ function resumeSession(slot=activeSlot,snapshot=null) {
   cancelAutoSave();
   try {
     const save = snapshot||decodeSession(localStorage.getItem(slotKey(slot)));
-    if(!snapshot)campaign.reset();
     const {state,map,normal,endless,now} = save;
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
+    if(!operations.valid(state,map))throw Error('战场或出怪队列无效');
+    if(!snapshot)campaign.reset();
     // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
     for (const key of ['skills','playerSkills','towerTypes','monsterTypes']) {
       for(const fresh of gameData[key]) {
@@ -479,7 +480,7 @@ function resumeSession(slot=activeSlot,snapshot=null) {
       for(const t of state.towers)t.placedAt=state.skillClock||0;
       state.gameStats.towerDamage={};
     }
-    state.draft??=null;state.rogue??=null;state.gifts??=[];state.vouchers??=[];
+    state.draft??=null;state.operation??={mode:'classic'};state.rogue??=null;state.gifts??=[];state.vouchers??=[];
     state.challengeMode=challengeRules[state.challengeMode]?state.challengeMode:'standard';
     state.playerSkillCooldowns={};
     for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
@@ -520,6 +521,7 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     activeSlot=slot;
     refreshSlots();
     resetWaveQueues();
+    if(!snapshot)operations.leave();
     for (const key of savedFields) gameData[key] = state[key];
     comboDirty=true;
     document.getElementById('battle-intel').open=false;
@@ -541,6 +543,7 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     changeGameState('game');
     resizeCanvas();
     generatePath();
+    operations.bind();
     for(const t of gameData.towers)gameData.blockedCells.add(t.position.x+','+t.position.y);
     updateSpatialGrid();
     generateTowerSelection();
@@ -562,7 +565,7 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
     toggle.textContent=gameData.rogue?'已启用':'已禁用';
     if(!snapshot)campaign.capture(true);
-    recruitment.toggle(!!gameData.draft);recruitment.show();showContracts();
+    recruitment.toggle(!!gameData.draft);recruitment.show();showContracts();operations.showOffer();
     lastSaved = performance.now();
   } catch (err) {
     console.warn('存档读取失败',err);
@@ -591,6 +594,7 @@ function foldPause(folded){
   panel.scrollTop=0;
 }
 function syncPauseTools() {
+  operations.tools();
   foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
   campaign.refresh();

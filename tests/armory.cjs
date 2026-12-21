@@ -10,13 +10,14 @@ const {pathToFileURL}=require('node:url');
    const make=(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a.getContext('2d')};
    const skins=Object.values(gameData.towerSkins.availableSkins),levels=[1,10,20,30,40,50];
    const names=['蓄能炮','回旋炮'],heads=new Set(),ammo=new Set(),bosses=new Set(),t=make(144,144),z=make(250,250);
-   const panel=make(1832,1576),boss=make(1550,790);
+   const forms=Object.entries(atlas.forms);
+   const panel=make(1832,1576),boss=make(1550,96+347*Math.ceil(forms.length/5));
    function rect(c,x,y,w,h,color){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,12);c.fill()}
    function label(c,text,x,y,size,color='#c1d5ea',align='center'){
      c.fillStyle=color;c.font='600 '+size+'px "Microsoft YaHei",sans-serif';c.textAlign=align;c.fillText(text,x,y);
    }
-   for(const [c,title] of [[panel,'武器图鉴    /    主题与阶段'],[boss,'首领档案    /    十种形态']]){
-    c.fillStyle='#081524';c.fillRect(0,0,c.canvas.width,c.canvas.height);label(c,title,38,52,30,'#eef6ff','left');label(c,'终极塔防     V8.0',c.canvas.width-40,48,19,'#76dbc9','right');
+   for(const [c,title] of [[panel,'武器图鉴    /    主题与阶段'],[boss,`首领档案    /    ${forms.length} 种形态`]]){
+    c.fillStyle='#081524';c.fillRect(0,0,c.canvas.width,c.canvas.height);label(c,title,38,52,30,'#eef6ff','left');label(c,'终极塔防',c.canvas.width-40,48,19,'#76dbc9','right');
    }
    for(const [i,type] of ['capacitor','glaive'].entries()){
     const origin=158+830*i;
@@ -33,8 +34,9 @@ const {pathToFileURL}=require('node:url');
      }
     }
    }
-   const descriptions=['装甲轮换','半血回溯','产卵孵化','正面减伤','锁定压制','过热易伤','吞噬护盾','模块与拦截机','分离与狂暴','蓄热冲锋'];
-   for(const [i,[form,[color]]] of Object.entries(atlas.forms).entries()){
+   const descriptions=['装甲轮换','半血回溯','产卵孵化','正面减伤','锁定压制','过热易伤','吞噬护盾','模块与拦截机','分离与狂暴','蓄热冲锋','折射屏障与干扰'];
+   if(forms.length!==descriptions.length)throw Error('missing boss captions');
+   for(const [i,[form,[color]]] of forms.entries()){
     const x=175+(i%5)*300,y=205+Math.floor(i/5)*347;rect(boss,x-142,y-119,284,331,'#11243a');
     function draw(twinSide){z.clearRect(0,0,250,250);unitArt.stamp(z,'enemy','boss',125,125,202,0,'default',{form,twinSide});bosses.add(z.canvas.toDataURL())}
     draw(false);if(form==='深渊双子'){boss.drawImage(z.canvas,x-142,y-96,186,186);draw(true);boss.drawImage(z.canvas,x-40,y-63,178,178)}else boss.drawImage(z.canvas,x-124,y-118);
@@ -42,8 +44,9 @@ const {pathToFileURL}=require('node:url');
    }
    return {counts:[skins.length,heads.size,ammo.size,bosses.size],images:preview?[panel.canvas.toDataURL(),boss.canvas.toDataURL()]:[]};
   },!!process.env.PREVIEW);
-  console.log(result.counts);assert.deepEqual(result.counts,[12,144,144,11]);
-  result.images.forEach((data,i)=>fs.writeFileSync('../终极塔防-'+['蓄能与回旋','十种首领'][i]+'.png',Buffer.from(data.split(',')[1],'base64')));
+  // 11 种首领，深渊双子另有第二套外观。
+  console.log(result.counts);assert.deepEqual(result.counts,[12,144,144,12]);
+  result.images.forEach((data,i)=>fs.writeFileSync('../终极塔防-'+['蓄能与回旋','首领形态'][i]+'.png',Buffer.from(data.split(',')[1],'base64')));
   await page.click('#home-workshop');await page.click('[data-tab=models]');
   for(const type of ['capacitor','glaive']){
    await page.selectOption('#model-type',type);await page.click('#model-fire');

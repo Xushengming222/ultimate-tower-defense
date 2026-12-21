@@ -1,10 +1,12 @@
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
+const fs=require('node:fs');
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+  // 本测试对 PNG 逐字节比较，固定光栅化后端，避免读回时切换 GPU/CPU 引起抗锯齿差异。
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--disable-accelerated-2d-canvas','--disable-gpu']});
   try{
-    for(const file of ['launch','phone']){
+    for(const file of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,
         viewport:mobile?{width:390,height:844}:{width:1440,height:900}});
@@ -16,8 +18,35 @@ const assert=require('node:assert/strict');
       const press=s=>mobile?page.tap(s):page.click(s);
       const shot=async name=>{if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+file+'-'+name+'.png'})};
       const fit=async()=>assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#workshop,#workshop nav,#workshop main')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.tagName)),[]);
+      await press('#encyclopedia');
+      assert.equal(await page.locator('.tower-entry').count(),24);
+      if(process.env.PREVIEW)await page.locator('#towers-encyclopedia').evaluate(el=>el.getAnimations().forEach(a=>a.finish()));
+      await shot('tower-book');
+      await press('.tower-entry[data-tower=repair]');
+      assert.equal(await page.inputValue('#model-type'),'repair');
+      assert.equal(await page.isVisible('#workshop nav'),false);
+      assert.match(await page.innerText('#model-title'),/修理塔 · Lv.20$/);
+      assert.match(await page.innerText('#model-skill'),/紧急修复/);
+      const basic=await page.innerText('#model-stats');
+      await press('[data-model=restore]');
+      assert.notEqual(await page.innerText('#model-stats'),basic);
+      await press('[data-model=restore_shell]');await press('[data-model=restore]');
+      assert.equal(await page.getAttribute('[data-model=restore_shell]','aria-pressed'),'true');
+      await press('[data-model=service]');
+      assert.equal(await page.getAttribute('[data-model=service_cycle]','aria-pressed'),'true');
+      await fit();await shot('tower-detail');
+      await press('#workshop header button');await press('#back-from-encyclopedia');
       await press('#home-workshop');await press('[data-tab=models]');
       await shot('models');await fit();
+      const view=async n=>press('#model-view button:nth-child('+n+')');
+      const layout=()=>page.evaluate(()=>document.querySelector('.model-deck canvas').toDataURL());
+      const single=await layout();await view(2);const branches=await layout();
+      await fit();await shot('compare-branches');await view(3);const mastery=await layout();
+      assert.equal(new Set([single,branches,mastery]).size,3);await fit();await shot('compare-mastery');
+      await press('#model-level button:first-child');
+      assert.equal(await page.getAttribute('#model-view button:first-child','aria-pressed'),'true');
+      await view(3);assert.match(await page.innerText('#model-title'),/40$/);
+      await press('#model-level button:last-child');await view(1);assert.ok(await layout()===single,'model changed after switching views');
       if(mobile){
         await page.setViewportSize({width:844,height:390});await fit();await shot('models-wide');
         await page.setViewportSize({width:390,height:844});
@@ -44,8 +73,10 @@ const assert=require('node:assert/strict');
           const type=$('#model-type').value;
           for(const branch of frontier.paths({type})){
             $('[data-model="'+branch+'"]').click();
+            if(!frontier.paths({type,branch}).includes($('#model-mastery [aria-pressed=true]')?.dataset.model))throw Error('invalid default mastery');
             for(const mastery of frontier.paths({type,branch})){
               $('[data-model="'+mastery+'"]').click();
+              if(!$('#model-caption').textContent.includes(frontier.masteryById[mastery].name)||!/耐久/.test($('#model-stats').innerText)||/undefined|NaN/.test($('.catalog-layout').innerText))throw Error('invalid details '+mastery);
               const pic=preview();
               if(pics.has(pic))throw Error('duplicate '+[type,branch,mastery]);
               pics.add(pic);total++;
@@ -56,6 +87,14 @@ const assert=require('node:assert/strict');
         return total;
       });
       assert.equal(variants,142);
+      await page.selectOption('#model-type','rocket');
+      await page.selectOption('#model-skin','mech');
+      await press('[data-model=swarm_cluster]');
+      assert.match(await page.innerText('#model-stats'),/× 3/);
+      await shot('mech-cluster');
+      await press('[data-model=ember]');await press('[data-model=ember_finish]');
+      assert.doesNotMatch(await page.innerText('#model-stats'),/× 3/);
+      await shot('mech-finish');
       await press('[data-tab=career]');await press('#career-tabs button:nth-child(3)');
       await fit();await shot('foes');
       assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('#career-list canvas')].slice(0,6).map(c=>c.toDataURL())).size),6);

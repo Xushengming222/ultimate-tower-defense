@@ -20,6 +20,7 @@ const assert=require('node:assert/strict');
    await page.selectOption('#wave-tail','3');
    await page.selectOption('#wave-breakSeconds','10');
    await press('#field-pref-breach');
+   if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+name+'-waves74.png'});
    await page.evaluate(()=>{
     const g=gameData,check=(ok,msg)=>{if(!ok)throw Error(msg+JSON.stringify([g.currentWave,g.monstersSpawned,g.totalMonstersInWave,g.monsters.length,fieldOps.log().waveGroup,fieldOps.log().prefs,normalQueues.size,g.gameSpeed,g.isPaused]))};
     document.getElementById('field-ops').close();
@@ -51,9 +52,9 @@ const assert=require('node:assert/strict');
     startGame('normal');pauseBtn.click();
     g.money=1000000;g.selectedTower='beacon';placeTower(2,3);clearBuildChoice();
     const tower=g.towers[0];upgradeBy(tower,49);
-    frontier.evolve([tower],'aura');frontier.evolve([tower],'reinforced');
+    frontier.evolve([tower],'aura');frontier.evolve([tower],'aura_power');
    });
-   await press('#op-plans');await press('#bp-growth');await press('#bp-store');
+   await press('#op-plans');await press('#bp-growth');await press('#bp-store');await press('#bp-save');
    const cost=await page.evaluate(()=>{
      document.getElementById('field-ops').close();startGame('normal');pauseBtn.click();
      const g=gameData;g.money=1000000;g.vouchers=[{type:'beacon',level:30}];
@@ -67,7 +68,7 @@ const assert=require('node:assert/strict');
    await press('#bp-undo');await press('#bp-layout');await page.fill('#bp-budget',String(cost));
    await press('#bp-apply');
    assert.deepEqual(await page.evaluate(()=>{const g=gameData,t=g.towers[0];return [t.level,t.branch,t.mastery,t.invested,g.money,g.gameStats.moneySpent]}),
-    [50,'aura','reinforced',cost,1000000-cost,cost]);
+    [50,'aura','aura_power',cost,1000000-cost,cost]);
    await press('#bp-undo');
    assert.deepEqual(await page.evaluate(()=>[gameData.money,gameData.towers.length,gameData.vouchers[0].level,gameData.gameStats.moneySpent]),[1000000,0,30,0]);
    assert.deepEqual(errors,[]);await page.close();console.log(name,'OK');

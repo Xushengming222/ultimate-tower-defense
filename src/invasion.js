@@ -47,7 +47,7 @@ const invasion=(()=>{
       m.launchAt??=now+6000;
       if(now>=m.launchAt){m.launchAt=now+7000;m.drones=m.health<=m.maxHealth*.5?2:1}
     }
-    if(m.form==='虫母'){
+    if(m.form==='虫母'&&(!m.parts||operations.target(m))){
       m.eggAt??=now+4500;
       if(now>=m.eggAt&&g.monsters.length<120){
         const egg=add(m,.035,2200);egg.egg=true;egg.name='虫卵';egg.speed*=1.55;
@@ -167,7 +167,7 @@ const invasion=(()=>{
         if(m.form==='机械母舰')m.phaseHint='装甲 ×'+m.modules.filter(a=>a.health>0).length;
         if(m.form==='深渊双子')m.phaseHint=m.enraged?'狂暴':m.separated?'分离':'共生';
         if(m.form==='熔岩泰坦')m.phaseHint=m.rush>now?'暴走':'蓄热 '+(m.lastShot>now-1000?m.hits:0)+'/16';
-        if(m.form!=='虚空巨鲸')break;
+        if(m.form!=='虚空巨鲸'||m.parts&&!operations.target(m))break;
         if(m.nextPulse>now)break;
         if(!m.nextPulse){m.nextPulse=now+5000;break}
         m.nextPulse=now+5000;
@@ -189,6 +189,7 @@ const invasion=(()=>{
     return false;
   }
   function defend(m,d,hit){
+    if(m.parts)d*=operations.defense(m);
     const now=g.skillClock;
     if(m.type==='adaptive'&&hit?.type){
       m.adapt=m.adaptUntil>now&&m.weapon===hit.type?Math.min(4,m.adapt+1):0;
@@ -225,6 +226,7 @@ const invasion=(()=>{
     if(m.eggAt)return '产卵 '+secs(m.eggAt)+'s';
     if(m.veil>now)return '屏障 '+secs(m.veil)+'s';
     if(m.modules&&m.launchAt)return '减伤 '+m.modules.filter(a=>a.health>0).length*25+'% · 拦截 '+(m.drones||0)+' · '+secs(m.launchAt)+'s';
+    if(m.form==='虚空巨鲸'&&m.parts&&!operations.target(m))return '器官已破';
     if(m.form==='虚空巨鲸')return (m.barrier?'盾 '+Math.ceil(m.barrier/m.maxHealth*100)+'% · ':'')+'吞噬 '+secs(m.nextPulse||now+5000)+'s';
     if(m.modules)return '减伤 '+m.modules.filter(a=>a.health>0).length*25+'%';
     if(m.twin)return m.waitUntil>now?'共生 · 等待 '+secs(m.waitUntil)+'s':'共生';

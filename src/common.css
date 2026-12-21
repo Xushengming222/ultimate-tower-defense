@@ -922,8 +922,28 @@ body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.encyclopedia-screen * {
-  color: white !important;
+.encyclopedia-screen {color:#edf6ff}
+#towers-encyclopedia.active{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px}
+.tower-entry{
+  display:grid;grid-template-columns:54px minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;
+  align-items:start;gap:5px 12px;padding:16px;border:1px solid #33506a;border-radius:13px;
+  background:linear-gradient(135deg,#172e47,#0f2036);color:#b5d4e9;text-align:left;
+  font:500 13px/1.55 system-ui,"Microsoft YaHei",sans-serif;cursor:pointer
+}
+.tower-entry:is(:hover,:focus-visible){border-color:#70dac9;background:#1b374d}
+.tower-entry .unit-icon{grid-row:1/3;width:54px;height:54px;z-index:auto}
+.tower-entry-name,.tower-entry-open{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.tower-entry-name b{font-size:17px;color:#f3f8ff}
+.tower-entry-name small{color:#ffda96;font-size:13px}
+.tower-entry-base,.tower-entry-note,.tower-entry-open{grid-column:1/-1}
+.tower-entry-base{color:#d8e7f6;margin-top:4px}
+.tower-entry-note{color:#a1bbd2}
+.tower-entry-open{margin-top:6px;padding-top:10px;border-top:1px solid #314861;color:#80e4d2;font-weight:650}
+@media(max-width:760px),(max-height:520px){
+  .encyclopedia-screen .encyclopedia-container{width:95%;padding:10px}
+  .encyclopedia-screen .encyclopedia-tabs{width:min(95%,540px);padding:4px;gap:2px;margin-bottom:8px}
+  .encyclopedia-screen .encyclopedia-tab{flex:1;text-align:center;font-size:13px;padding:8px 0}
+  .tower-entry{padding:12px;gap:4px 9px}
 }
 
 .encyclopedia-tabs {
@@ -1809,9 +1829,10 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
   padding:clamp(12px,3vw,20px); background:#111e34; border:1px solid #374965; border-radius:18px;
   box-shadow:0 20px 64px #02061788;
 }
-.tower-info-header { display:flex; gap:12px; align-items:center; margin-bottom:10px; }
+.tower-info-header { position:sticky; top:0; z-index:6; display:flex; gap:12px; align-items:center; margin:-4px -4px 10px; padding:4px; background:#111e34; }
 .tower-info-header h2 { margin:0; color:#eef6ff; font-weight:bold; font-size:21px; }
 #close-tower-info { margin-left:auto; width:34px; height:34px; color:#cddbf1; background:#253550; border-radius:10px; }
+.tower-info-header{box-shadow:0 8px 14px -12px #d3e6ff66}
 .tower-info p { margin:4px 0; font-size:14px; line-height:1.55; color:#c9d8eb; }
 .tower-info strong { color:#f1f7ff; }
 #aim-panel { margin-top:14px; border-top:1px solid #344663; padding-top:12px; }
@@ -2273,6 +2294,19 @@ html[data-device="desktop"] #game-canvas {flex:none}
 #pause-tools {width:max-content;min-width:min(306px,94vw)}
 #pause-tools button {margin-left:7px;float:none;min-height:36px}
 #pause-tools #save-as {background:#294567;color:#e4f0ff}
+#game-confirm-dialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 30px));max-height:min(84dvh,600px);padding:24px;border:1px solid #436988;border-radius:18px;color:#e6f1ff;background:linear-gradient(150deg,#172e48,#101d31 70%);box-shadow:0 22px 72px #020914bb;}
+#game-confirm-dialog::backdrop{background:#020918b8;backdrop-filter:blur(4px)}
+#game-confirm-dialog .game-confirm-mark{width:42px;height:42px;display:grid;place-items:center;margin-bottom:13px;border:1px solid #418c89;border-radius:13px;color:#88ecd9;background:#1b3f51;font-size:19px}
+#game-confirm-dialog .game-confirm-kicker{color:#80b9ca;font-size:10px;font-weight:800;letter-spacing:.14em}
+#game-confirm-dialog h2{margin:6px 0 10px;color:#f2f7ff;font-size:22px}
+#game-confirm-dialog p{margin:0;color:#bed0e2;line-height:1.65}
+#game-confirm-dialog section{margin-top:14px;padding:12px 14px;border:1px solid #345773;border-radius:11px;background:#0c1b2e;color:#a8bfd5;line-height:1.6;white-space:pre-line}
+#game-confirm-dialog section[hidden]{display:none}
+#game-confirm-dialog footer{display:flex;justify-content:flex-end;gap:9px;margin-top:19px}
+#game-confirm-dialog footer button{min-height:42px;padding:0 18px;border:1px solid #42617d;border-radius:10px;background:#1a3049;color:#d8e8f8;font-weight:700}
+#game-confirm-dialog [data-confirm-accept]{border-color:#4dafa6;background:#68d8c5;color:#092c32}
+#game-confirm-dialog[data-accent=danger] .game-confirm-mark{border-color:#985c62;background:#452a38;color:#ffb9a8}
+#game-confirm-dialog[data-accent=danger] [data-confirm-accept]{border-color:#b36862;background:#e88979;color:#341b20}
 @media(max-width:480px) {
   #slot-dialog aside {flex-direction:column}
   #slot-dialog section {gap:9px;padding:10px}
@@ -2321,9 +2355,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, [role="button"]
 #game-screen #tower-selection-container .tower-option h3 .tower-role { display:block; color:#78dccc; font-size:11px; font-weight:600; margin-top:2px; }
 #game-screen #tower-selection-container .tower-option p { grid-column:2; color:#b9cee3; font-size:11px; line-height:1.3; }
 #game-screen #tower-selection-container .tower-option p:nth-of-type(1) { color:#ffd88c; font-weight:700; }
-#game-screen #tower-selection-container .tower-option p:nth-of-type(2)::before { content:'伤害 '; color:#809ab4; }
-#game-screen #tower-selection-container .tower-option p:nth-of-type(3)::before { content:'间隔 '; color:#809ab4; }
-#game-screen #tower-selection-container .tower-option p:nth-of-type(4)::before { content:'范围 '; color:#809ab4; }
 #game-screen #skill-selection-container .skill-option { border:1px solid #2c4865; border-radius:12px; background:linear-gradient(145deg,#172d47,#12243a); box-shadow:inset 0 1px #ffffff0a; }
 #game-screen #skill-selection-container .skill-option:hover { border-color:#c89cff; background:#263956; }
 #boss-health-bar .boss-row { min-height:34px; padding-left:32px; border-color:#804b5a; background:linear-gradient(105deg,#17182bfa,#101a2bf2); box-shadow:0 5px 16px #02091488; }
@@ -2340,7 +2371,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, [role="button"]
 #skin-viewer+.skin-grid .skin-name { color:#e8f5ff; font-size:15px; }
 #skin-viewer+.skin-grid .skin-description { color:#aec5db; line-height:1.45; }
 @media (min-width:761px) {
-  #game-screen #tower-selection-container, #game-screen #skill-selection-container { width:246px!important; }
+  #game-screen #tower-selection-container:not(.tower-selection-collapsed), #game-screen #skill-selection-container:not(.skill-selection-collapsed) { width:246px!important; }
   #game-screen .game-content:has(#tower-selection-container:not(.tower-selection-collapsed)) #game-canvas { outline:1px solid #1b344e; }
 }
 @media (prefers-reduced-motion: reduce) {

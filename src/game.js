@@ -7,6 +7,25 @@ let gameCanvas, ctx;
 let nextWaveBtn, backToMenuBtn, waveStatus, endlessStats, fpsStats, pauseBtn, speedBtn, settingsBtn;
 let towerInfoName, towerInfoLevel, towerInfoRange, towerInfoDamage, towerInfoFireRate, towerInfoSpecial, upgradeCost, sellAmount;
 
+function showGameConfirm({title='确认操作',message='',detail='',accept='确认',cancel='取消',accent='normal'}={}){
+  return new Promise(resolve=>{
+    let d=document.getElementById('game-confirm-dialog');
+    if(!d){d=document.createElement('dialog');d.id='game-confirm-dialog';d.setAttribute('aria-labelledby','game-confirm-title');d.innerHTML='<div class="game-confirm-mark"><i class="fa fa-crosshairs"></i></div><small class="game-confirm-kicker">TACTICAL CONFIRMATION</small><h2 id="game-confirm-title"></h2><p></p><section></section><footer><button type="button" data-confirm-cancel></button><button type="button" data-confirm-accept></button></footer>';document.body.append(d)}
+    const resume=gameData.gameState==='game'&&!gameData.isPaused;
+    if(resume)gameData.isPaused=true;
+    d.dataset.accent=accent;d.querySelector('h2').textContent=title;d.querySelector('p').textContent=message;
+    const info=d.querySelector('section');info.textContent=detail;info.hidden=!detail;
+    d.querySelector('[data-confirm-cancel]').textContent=cancel;d.querySelector('[data-confirm-accept]').textContent=accept;
+    let settled=false;
+    const finish=value=>{if(settled)return;settled=true;if(d.open)d.close();if(resume&&gameData.gameState==='game')gameData.isPaused=false;gameData.lastTime=0;resolve(value)};
+    d.querySelector('[data-confirm-cancel]').onclick=()=>finish(false);
+    d.querySelector('[data-confirm-accept]').onclick=()=>finish(true);
+    d.oncancel=e=>{e.preventDefault();finish(false)};
+    d.onclose=()=>finish(false);
+    d.showModal();d.querySelector('[data-confirm-accept]').focus();
+  });
+}
+
 function initDOMElements() {
   menuScreen = document.getElementById('menu-screen');
   mapScreen = document.getElementById('map-screen');
@@ -512,6 +531,7 @@ function initEventListeners() {
 
       tab.classList.add('active');
       document.getElementById(`${tab.dataset.tab}-encyclopedia`).classList.add('active');
+      encyclopediaScreen.querySelector('.encyclopedia-container').scrollTop=0;
     });
   });
 
@@ -537,49 +557,28 @@ function initEventListeners() {
     gameData.selectedTowerForInfo = null;
     gameData.buildHoverStartTime = 0;
   });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!towerInfoScreen.classList.contains('hidden')){
+      e.preventDefault();document.getElementById('close-tower-info').click();
+    }
+  });
 
 
 }
 
 // 切换炮塔选择界面的收缩/展开状态
-function toggleTowerSelection() {
-  const container = document.getElementById('tower-selection-container');
-  const toggleIcon = document.getElementById('toggle-icon');
-  const towerSelection = document.getElementById('tower-selection');
-
-  // 切换收缩/展开状态
-  if (container.classList.contains('tower-selection-collapsed')) {
-    // 展开
-    container.classList.remove('tower-selection-collapsed');
-    container.style.width = '220px';
-    toggleIcon.className = 'fa fa-chevron-right';
-  } else {
-    // 收缩
-    container.classList.add('tower-selection-collapsed');
-    container.style.width = '0px';
-    toggleIcon.className = 'fa fa-chevron-left';
-  }
+function toggleSidePanel(kind) {
+  const el=document.getElementById(kind+'-selection-container');
+  const folded=el.classList.toggle(kind+'-selection-collapsed');
+  const btn=document.getElementById(kind+'-selection-toggle');
+  btn.setAttribute('aria-expanded',String(!folded));
+  btn.setAttribute('aria-label',(folded?'展开':'收起')+(kind==='tower'?'建筑商店':'建筑技能'));
+  btn.querySelector('i').className='fa fa-chevron-'+((kind==='tower')!==folded?'right':'left');
+  clearCanvasHover();gameData.selectedCell=null;resizeCanvas();
+  if(gameData.isPaused)renderGame();
 }
-
-// 切换技能选择界面的收缩/展开状态
-function toggleSkillSelection() {
-  const container = document.getElementById('skill-selection-container');
-  const toggleIcon = document.getElementById('skill-toggle-icon');
-  const skillSelection = document.getElementById('skill-selection');
-
-  // 切换收缩/展开状态
-  if (container.classList.contains('skill-selection-collapsed')) {
-    // 展开
-    container.classList.remove('skill-selection-collapsed');
-    container.style.width = '220px';
-    toggleIcon.className = 'fa fa-chevron-left';
-  } else {
-    // 收缩
-    container.classList.add('skill-selection-collapsed');
-    container.style.width = '0px';
-    toggleIcon.className = 'fa fa-chevron-right';
-  }
-}
+function toggleTowerSelection(){toggleSidePanel('tower')}
+function toggleSkillSelection(){toggleSidePanel('skill')}
 
 // 切换玩家技能栏
 function togglePlayerSkills() {
@@ -681,8 +680,9 @@ function showBattleReport(won) {
       <footer><button class="report-home">返回主菜单</button>
         <button id="${won?'victory-restart':'restart-game'}">再来一局</button></footer>
     </section>`;
-  screen.querySelector('.report-map').textContent=[map.name,getDifficultyName(g.difficulty),
-    frontier.practice?.gauntlet?'首领远征':g.waveSettings.endlessMode?'无尽模式':'经典模式',currentChallengeRule().name,g.rogue?'肉鸽':'',g.draft?'征召':''].filter(Boolean).join('  ·  ');
+  screen.querySelector('.report-map').textContent=[operations.title(),map.name,getDifficultyName(g.difficulty),operations.isolated()?command.name(operations.mode()):'',
+    frontier.practice?.gauntlet?'首领远征':g.waveSettings.endlessMode?'无尽模式':operations.isolated()?'':'经典模式',currentChallengeRule().name,g.rogue?'肉鸽':'',g.draft?'征召':''].filter(Boolean).join('  ·  ');
+  if(operations.mode()==='gold')screen.querySelector('.report-map').textContent+='  ·  金箱 '+Math.floor((g.operation.goldKills||0)/25)+' 个，额外 '+(g.operation.chestGold||0)+' 金';
   drawPreview(screen.querySelector('canvas'),map);
   const statsButton=document.createElement('button');
   statsButton.className='op-report';statsButton.textContent='战斗分析  ↗';
@@ -763,12 +763,13 @@ function setupMapPages() {
 }
 
 function refreshMissionStats() {
+  command.brief();
   const rule=currentChallengeRule();
   const pct=value=>Math.round(value*100)+'%';
   const ratio=value=>Number(value.toFixed(3))+'×';
   for(const btn of difficultyScreen.querySelectorAll('[data-difficulty]')){
     const d=gameData.difficultySettings[btn.dataset.difficulty];
-    const stats=[Math.floor(d.initialMoney*rule.initial),ratio(d.monsterHealthMultiplier*rule.health),ratio(d.monsterSpeedMultiplier*rule.speed)];
+    const stats=[command.initial(Math.floor(d.initialMoney*rule.initial)),ratio(d.monsterHealthMultiplier*rule.health),ratio(d.monsterSpeedMultiplier*rule.speed)];
     btn.querySelectorAll('span').forEach((span,i)=>span.textContent=stats[i]);
   }
   const info=document.querySelector('.challenge-row + small');
@@ -800,6 +801,7 @@ function changeGameState(state) {
     }
     if(state==='menu')frontier.leave();
     gameData.gameState = state;
+    command.screen(state);
     document.body.classList.toggle('field-playing',state==='game');
     soundManager.playBackgroundMusic();
 
@@ -928,18 +930,23 @@ function updateEncyclopedia() {
   towersEncyclopedia.innerHTML = '';
   monstersEncyclopedia.innerHTML = '';
 
-  // 更新炮塔图鉴
+  // 每张卡直接打开对应炮塔，关闭后保留列表位置。
   gameData.towerTypes.forEach(tower => {
-    const item = document.createElement('div');
-    item.className = 'encyclopedia-item';
+    const item = document.createElement('button');
+    item.className = 'tower-entry';
+    item.dataset.tower=tower.id;
+    item.setAttribute('aria-haspopup','dialog');
+    const branches=frontier.paths({type:tower.id});
+    const count=branches.reduce((sum,branch)=>sum+frontier.paths({type:tower.id,branch}).length,0);
+    const output=supportTowers.has(tower.id)?supportLabel(tower.id):`伤害 ${tower.damage} · ${tower.fireRate} 秒/发`;
     item.innerHTML = `
-      <h3>${tower.name}</h3>
-      <p><strong>射程:</strong> ${tower.range} 格</p>
-      <p><strong>伤害:</strong> ${tower.damage}</p>
-      <p><strong>攻击间隔:</strong> ${tower.fireRate} 秒</p>
-      <p><strong>价格:</strong> ${tower.price} 金钱</p>
-      <p><strong>特殊效果:</strong> <span class="special">${tower.special}</span></p>
+      <span class="tower-entry-name"><b>${tower.name}</b><small>${tower.price} 金币</small></span>
+      <span>${towerRoles[tower.id]} · ${layerLabel(tower.id)}</span>
+      <span class="tower-entry-base">Lv.1　${output} · ${tower.id==='repair'?'全图':tower.range+' 格'}</span>
+      <span class="tower-entry-note">${tower.special}</span>
+      <span class="tower-entry-open">查看 ${branches.length} 条分支 · ${count} 种专精 <i class="fa fa-chevron-right" aria-hidden="true"></i></span>
     `;
+    item.onclick=()=>frontier.show('models',tower.id);
     item.prepend(unitArt.icon('tower',tower.id));
     towersEncyclopedia.appendChild(item);
   });
@@ -957,7 +964,7 @@ function updateEncyclopedia() {
     `;
     item.prepend(unitArt.icon('enemy',monster.id));
     if(monster.id==='boss'){
-      const button=document.createElement('button');button.className='boss-view';button.textContent='查看 10 种首领';
+      const button=document.createElement('button');button.className='boss-view';button.textContent='查看 '+Object.keys(atlas.forms).length+' 种首领';
       button.onclick=()=>atlas.foePreview('boss','铁壁');item.append(button);
     }else{
       const icon=item.querySelector('canvas');icon.tabIndex=0;icon.setAttribute('role','button');icon.removeAttribute('aria-hidden');icon.setAttribute('aria-label','演示'+monster.name);
@@ -1660,7 +1667,7 @@ function showNewPlayerGuide(){
 function startGame(difficulty) {
   // 重置游戏数据
   hideAbilityTip();
-  resetGame();
+  operations.leave();resetGame();
 
   // 设置难度
   gameData.rogue=document.getElementById('rogue-toggle')?.getAttribute('aria-pressed')==='true'
@@ -1669,9 +1676,10 @@ function startGame(difficulty) {
   frontier.start();
   recruitment.reset();campaign.reset();
   atlas.start();
+  operations.start();
 
   // 设置初始金钱
-  gameData.money = frontier.practice?.gold ?? Math.floor(gameData.difficultySettings[difficulty].initialMoney * currentChallengeRule().initial);
+  gameData.money = frontier.practice?.gold ?? command.initial(Math.floor(gameData.difficultySettings[difficulty].initialMoney * currentChallengeRule().initial),operations.mode());
 
   // 更新显示
   updateGameInfo();
@@ -1688,9 +1696,10 @@ function startGame(difficulty) {
   // 改变游戏状态
   changeGameState('game');
 
-  // 开始第一波
+  operations.openings();
   normalSpeed();
   startWave();
+  if(operations.mode()==='rescue'){if(!gameData.isPaused)pauseBtn.click();sessionNotice('残局大师 · 检查受损防线后继续')}
   if(gameData.draft){pauseBtn.click();recruitment.show()}
   if(frontier.practice){
     if(!gameData.isPaused)pauseBtn.click();
@@ -1895,7 +1904,7 @@ const achievementDefinitions = {
 
 function checkAchievements() {
   if(campaign.planning)return;
-  if(frontier.practice)return;
+  if(frontier.practice||operations.isolated())return;
   const data = gameData.achievements;
   const stats=gameData.gameStats; // 本局平均输出与统计页一致
   const seconds=((pauseStarted || Date.now())-stats.startTime)/1000;
@@ -1953,7 +1962,7 @@ function showAchievementNotification(achievement) {
 
 function saveAchievements() {
   if(campaign.planning)return;
-  if(frontier.practice)return;
+  if(frontier.practice||operations.isolated())return;
   const dataToSave = {
     achievements: gameData.achievements,
     towerSkins: {currentSkin:gameData.towerSkins.currentSkin,unlockedSkins:gameData.towerSkins.unlockedSkins}
@@ -2165,6 +2174,7 @@ function reduceHealth(monster,amount) {
   const health=Number.isFinite(monster.health)?Math.max(0,monster.health):0;
   const actual=Math.min(health,safe);
   monster.health=health-actual;
+  if(actual&&gameData.monsters.length<350)monster.struckAt=gameData.skillClock;
   if(monster.twin&&!monster.separated){monster.twin.health=monster.health;invasion.split(monster)}
   if(monster.separated&&!monster.health)invasion.casualty(monster);
   if(actual>0 && monster.eliteAffix==='regenerator')monster.eliteAffixTimer=0;
@@ -2302,7 +2312,7 @@ function refreshFilters(panel,built){
   for(const card of panel.querySelectorAll(skills?'.skill-option':'.tower-option')){
     const id=card.dataset.id;
     const show=mode==='all' || (mode==='built' && built.has(id)) ||
-      (mode==='air' && airTowers.has(id)) || (mode==='ground' && !['anti-air','repair'].includes(id)) ||
+      (mode==='air' && airTowers.has(id)) || (mode==='ground' && id!=='anti-air' && !supportTowers.has(id)) ||
       (mode==='control' && controlTowers.has(id)) || (mode==='support' && supportTowers.has(id)) || (mode==='gift' && bestVoucher(id));
     card.hidden=!show;
     if(show)visible++;
@@ -2319,7 +2329,7 @@ const towerRoles={
 };
 function supportLabel(type,level=1,active=false,tower=null){
   if(type==='flame')return active?'全图解冻':'持续解冻';
-  if(type==='repair')return '治疗 +'+repairAmount(level);
+  if(type==='repair')return '治疗 +'+Math.round(repairAmount(level));
   const bonus=Math.min(type==="bastion"?.5:1,auraBonus(type,level,active)*(tower?frontier.power(tower):1));
   return bonus?({beacon:'攻速 +',amplifier:'伤害 +',bastion:'减伤 '})[type]+Number((100*bonus).toFixed(1))+'%':'';
 }
@@ -2339,7 +2349,7 @@ function generateTowerSelection() {
     towerOption.setAttribute('aria-label',tower.name+'，'+towerRoles[tower.id]+'，'+tower.price+' 金币');
     towerOption.innerHTML = `
       <h3>${tower.name}</h3>
-      <p>价格: ${tower.price} 金钱</p>
+      <p>${tower.price} 金币</p>
       <p>伤害: ${tower.damage}</p>
       <p>攻击间隔: ${tower.fireRate} 秒</p>
       <p>射程: ${tower.range} 格</p>
@@ -2374,6 +2384,7 @@ function generateTowerSelection() {
     towerSelection.appendChild(towerOption);
   });
   buildFilters(towerSelection);
+  command.shop(towerSelection);
   if(gameData.vouchers?.length)updateVoucherLabels();
   if(isMobileVersion)refreshQuickBuild(true);
 }
@@ -2750,7 +2761,7 @@ function monsterRoute(monster) {
 let nextLane = 0;
 function spawnPosition(wave=gameData.currentWave) {
   const map=mapConfigs[gameData.selectedMap];
-  const route=map.rotation?atlas.route(map,wave):map.routes[nextLane++ % map.routes.length];
+  const route=operations.route()||(map.rotation?atlas.route(map,wave):map.routes[nextLane++ % map.routes.length]);
   return {route, position: {...route[0]}};
 }
 
@@ -2794,13 +2805,14 @@ function startWaveEarly() {
 }
 
 function startWave() {
+  if(operations.before())return;
   if(frontier.practice?.rewind&&gameData.currentWave>=frontier.practice.waves)return;
   if(frontier.practice?.duel&&gameData.currentWave>=frontier.practice.wave)return;
   if(race.final()||voyage.active()&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
   if(frontier.practice?.gauntlet&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if (!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES)return;
-  if (campaign.planning||recruitment.beforeWave()||offerContracts()) return;
+  if (campaign.planning||recruitment.beforeWave()||offerContracts()||operations.choose()) return;
   const early = gameData.isWaveActive;
   if (!early) {
     gameData.repairUsed = 0;
@@ -2808,6 +2820,7 @@ function startWave() {
     gameData.totalMonstersInWave = 0;
   }
   gameData.currentWave++;
+  operations.wave();
   fieldOps.wave();
   fieldOps.refreshUndo();
   frontier.weatherNotice();
@@ -2815,7 +2828,7 @@ function startWave() {
   if(map.rotation&&(gameData.currentWave-1)%map.rotation===0)sessionNotice(atlas.forecast(map,gameData.currentWave));
   soundManager.playSound('waveStartSound');
   updateAchievementMaxWave(gameData.currentWave);
-  gameData.pendingWaveGold += waveBonus(gameData.currentWave);
+  gameData.pendingWaveGold += waveBonus(gameData.currentWave)*(operations.mode()==='gold'?3:1);
   updateGameInfo();
   waveNotification.textContent = trials.active()?'试炼 · 第 '+trials.number()+' 波':'第' + gameData.currentWave + '波' + (early ? ' (提前)' : '');
   waveNotification.classList.add('show');
@@ -3119,13 +3132,60 @@ const eliteAffixes = [
   {id:'swift',name:'迅捷',health:.92,speed:1.28,reward:1.15},
   {id:'regenerator',name:'再生',health:1.08,speed:1,reward:1.25}
 ];
+
+function makeEnemy(monsterData,wave,stats,eliteAffix,i,random=Math.random){
+  const {health,speed,coreDamage}=stats,monsterType=monsterData.id,isElite=!!eliteAffix;
+  return {
+    id: `monster-${wave}-${Date.now()}-${i}`,
+    type: monsterType,
+    spawnWave: wave,
+    name: isElite ? `${eliteAffix.name}精英${monsterData.name}` : monsterData.name,
+    health: health,
+    maxHealth: health,
+    speed: speed,
+    coreDamage: coreDamage,
+    baseCoreDamage: coreDamage,
+    pathIndex: 0,
+    progress: 0,
+    isFlying: monsterType === 'drone'||monsterType==='escort'||monsterType==='decoy',
+    isStunned: false,
+    isSlowed: false,
+    isKnockedBack: false,
+    knockbackDuration: 0,
+    slowDuration: 0,
+    isElite: isElite,
+    eliteAffix: eliteAffix?.id || null,
+    eliteAffixTimer: 0,
+    reward: isElite ? Math.floor(monsterData.reward * gameData.waveSettings.eliteMonsterRewardMultiplier * eliteAffix.reward) : monsterData.reward,
+    isInvulnerable: false,
+    invulnerableDuration: 0,
+    isBomberActivated: false,
+    bomberTimer: 3 + random() * 4,
+    healerTimer: 0,
+    reaperTimer: 0,
+    iceMageTimer: 0,
+    ghostTimer: 0,
+    ghostCooldown: 0,
+    isGhostInvisible: false,
+    poisonTimer: 0,
+    summonTimer: 0,
+    teleportTimer: 8,
+    isSplit: false,
+    vampireTimer: 0,
+    shieldHealth: monsterType === 'shielder' ? shieldCapacity(health,wave) : 0,
+    shieldRegenTimer: 0,
+    isInitialMonster: true // 标记为初始生成的怪物
+  };
+}
+
 function generateMonsters(random=Math.random) {
   const sim=frontier.practice?.rewind?null:frontier.practice;
   const isBossWave = gameData.currentWave === gameData.waveSettings.bossWave ||
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  let scripted=sim?.roster||frontier.escort()||trials.current()||race.current()||voyage.current();
+  let scripted=sim?.roster||frontier.escort()||trials.current()||race.current()||voyage.current()||operations.roster();
+  if(operations.milestone(gameData.currentWave))generateBoss();
   if((sim?.roster||sim?.voyage?.hard||sim?.trial)&&scripted?.boss&&Object.keys(scripted).length>1){
     generateBoss();
     const {boss,...escorts}=scripted;scripted=escorts;
@@ -3289,6 +3349,7 @@ function generateMonsters(random=Math.random) {
       monsterType = random() < 0.5 ? 'carapace' : 'sprinter';
     }
     if(!roster && extra.length && i%9===4)monsterType=extra[(Math.floor(i/9)+gameData.currentWave)%extra.length].id;
+    if(!roster&&!sim)monsterType=operations.formation(i)||monsterType;
     if(sim?.type)monsterType=sim.type;
     const monsterData = gameData.monsterTypes.find(m => m.id === monsterType);
 
@@ -3303,9 +3364,8 @@ function generateMonsters(random=Math.random) {
     if(sim?.voyage?.r.land===2)speed*=.92;
     if(sim?.voyage?.r.land===1&&monsterType==='drone')speed*=.85;
     // 生成精英怪物
-    let isElite = false, eliteAffix = null;
+    let eliteAffix = null;
     if (gameData.waveSettings.endlessMode && random() < eliteMonsterChance) {
-      isElite = true;
       eliteAffix = eliteAffixes[Math.floor(random()*eliteAffixes.length)];
       health *= gameData.waveSettings.eliteMonsterHealthMultiplier;
       health *= eliteAffix.health;
@@ -3313,48 +3373,7 @@ function generateMonsters(random=Math.random) {
       coreDamage = Math.round(coreDamage * 1.35);
     }
 
-    // 创建怪物
-    const monster = {
-      id: `monster-${gameData.currentWave}-${Date.now()}-${i}`,
-      type: monsterType,
-      spawnWave: gameData.currentWave,
-      name: isElite ? `${eliteAffix.name}精英${monsterData.name}` : monsterData.name,
-      health: health,
-      maxHealth: health,
-      speed: speed,
-      coreDamage: coreDamage,
-      baseCoreDamage: coreDamage,
-      pathIndex: 0,
-      progress: 0,
-      isFlying: monsterType === 'drone'||monsterType==='escort'||monsterType==='decoy',
-      isStunned: false,
-      isSlowed: false,
-      isKnockedBack: false,
-      knockbackDuration: 0,
-      slowDuration: 0,
-      isElite: isElite,
-      eliteAffix: eliteAffix?.id || null,
-      eliteAffixTimer: 0,
-      reward: isElite ? Math.floor(monsterData.reward * gameData.waveSettings.eliteMonsterRewardMultiplier * eliteAffix.reward) : monsterData.reward,
-      isInvulnerable: false,
-      invulnerableDuration: 0,
-      isBomberActivated: false,
-      bomberTimer: 3 + random() * 4,
-      healerTimer: 0,
-      reaperTimer: 0,
-      iceMageTimer: 0,
-      ghostTimer: 0,
-      ghostCooldown: 0,
-      isGhostInvisible: false,
-      poisonTimer: 0,
-      summonTimer: 0,
-      teleportTimer: 8,
-      isSplit: false,
-      vampireTimer: 0,
-      shieldHealth: monsterType === 'shielder' ? shieldCapacity(health,gameData.currentWave) : 0,
-      shieldRegenTimer: 0,
-      isInitialMonster: true // 标记为初始生成的怪物
-    };
+    const monster = makeEnemy(monsterData,gameData.currentWave,{health,speed,coreDamage},eliteAffix,i,random);
 
     // 对新波次生效，不重写场上旧怪物的状态。
     switch (gameData.endlessMode.event) {
@@ -3372,6 +3391,8 @@ function generateMonsters(random=Math.random) {
     if(sky===1)monster.speed*=.87;
     if(sky===2)monster.health=monster.maxHealth=Math.round(monster.maxHealth*.90);
     if(sky===3)monster.speed*=1.12;
+    operations.tag(monster);
+    if(!monstersByType[monsterType]){monstersByType[monsterType]=[];availableMonsters=[...availableMonsters,monsterType]}
     monstersByType[monsterType].push(monster);
   }
 
@@ -3405,6 +3426,7 @@ function spawnBatch(batch) {
     if (!group.queue.length) continue;
     const monster=group.queue.shift();
     Object.assign(monster,spawnPosition(monster.spawnWave));
+    operations.enter(monster);
     gameData.monsters.push(monster);
     gameData.monstersSpawned++;
     return groups.some(g=>g.queue.length);
@@ -3457,7 +3479,7 @@ function generateBoss() {
     isInitialMonster: true // 标记为初始生成的怪物
   };
 
-  frontier.boss(boss);
+  frontier.boss(boss);operations.enter(boss);
   gameData.monsters.push(boss);
   fieldOps.alert('boss','首领入场');
   gameData.currentBoss = boss;
@@ -3500,7 +3522,8 @@ function updateBossHealthBar() {
       bossHealthBar.append(row);
     }
     const hp=Math.ceil(boss.health),max=Math.ceil(boss.maxHealth);
-    const hint=invasion.status(boss);
+    operations.bossRow(row,boss);
+    const hint=[invasion.status(boss),operations.partText(boss)].filter(Boolean).join(' · ');
     const route=monsterRoute(boss),end=route.at(-1),cores=mapCores();
     const core=cores.findIndex(p=>p.x===end.x&&p.y===end.y)+1;
     const left=Math.ceil(remainingDistance(boss));
@@ -3574,6 +3597,7 @@ function handleCanvasClick(event) {
       return;
     }
 
+    if(operations.tap(gridX,gridY))return;
     const box=gameData.gifts?.find(b=>b.x===gridX && b.y===gridY);
     if(box){collectGift(box);return}
 
@@ -4214,7 +4238,7 @@ function showTowerInfo(tower) {
     ? tower.level + '/' + MAX_TOWER_LEVEL + ' · 耐久 ' + Math.ceil(tower.health) + '/' + tower.maxHealth + (tower.guardTime > 0 ? ' · 保护中' : '')
     : tower.level;
   towerInfoRange.textContent = attackRange(tower);
-  towerInfoDamage.textContent = tower.type === 'repair' ? '治疗 +' + repairAmount(tower.level) : Number(shotDamage(tower).toFixed(2));
+  towerInfoDamage.textContent = tower.type === 'repair' ? '治疗 +' + Math.round(repairAmount(tower.level)) : Number(shotDamage(tower).toFixed(2));
   const passive=supportTowers.has(tower.type)&&tower.type!=='repair';
   towerInfoDamage.parentElement.querySelector('strong').textContent=supportTowers.has(tower.type)?'效果':'伤害';
   if(passive)towerInfoDamage.textContent=supportLabel(tower.type,tower.level,tower.skillActive,tower);
@@ -4224,7 +4248,7 @@ function showTowerInfo(tower) {
     const rank = repairTeam().indexOf(tower);
     const role = rank<0 ? '冻结中' : rank>2 ? '建筑维修' : '核心治疗效率 ' + [100,50,25][rank] + '%';
     const limit = tower.skillActive ? 45 : 30;
-    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点 · 每次维修 ' + (40*repairAmount(tower.level)*(tower.repairMultiplier||1)*frontier.repair(tower)) + ' 耐久。' + tower.special;
+    towerInfoSpecial.textContent = role + ' · 本轮剩余 ' + Math.max(0,limit-gameData.repairUsed).toFixed(1) + ' 点 · 每次维修 ' + Math.round(40*repairAmount(tower.level)*(tower.repairMultiplier||1)*frontier.repair(tower)) + ' 耐久。' + tower.special;
   } else if(tower.type==='capacitor') {
     towerInfoSpecial.textContent='蓄力 '+Math.round(chargeRatio(tower)*100)+'% · '+tower.special;
   } else if(tower.type==='hunter') {
@@ -4471,15 +4495,20 @@ function updateGameInfo() {
   if(campaign.planning)campaign.refresh();
   if(batchingFrame){infoDirty=true;return}
   if(gameData.isPaused&&trials.active())trials.brief();
-  hudText(difficultyDisplay,getDifficultyName(gameData.difficulty));
+  hudText(difficultyDisplay,operations.mode()==='classic'?getDifficultyName(gameData.difficulty):command.name(operations.mode()));
 
   // 无尽模式显示 ∞
   const waveDisplayText = gameData.waveSettings.endlessMode
     ? `${gameData.currentWave} (∞)`
-    : gameData.currentWave+'/'+(frontier.practice?.waves??CAMPAIGN_WAVES);
+    : gameData.currentWave+'/'+(frontier.practice?.waves??(operations.last()||CAMPAIGN_WAVES));
   hudText(waveDisplay,trials.active()?trials.number()+'/'+trials.active().waves.length:waveDisplayText);
 
   hudText(moneyDisplay,String(gameData.money));
+  const gold=operations.mode()==='gold';
+  const moneyLabel=moneyDisplay.parentNode;
+  moneyLabel.dataset.standardLabel??=moneyLabel.dataset.label||'金币';
+  const goldLabel=gold?'金箱 '+((gameData.operation.goldKills||0)%25)+'/25':moneyLabel.dataset.standardLabel;
+  if(moneyLabel.dataset.label!==goldLabel)moneyLabel.dataset.label=goldLabel;
 
   // 显示核心血量和护盾
   const shieldText = gameData.coreShield > 0 ? ` (+${gameData.coreShield.toFixed(1)})` : '';

@@ -30,7 +30,7 @@ const assert=require('node:assert/strict');
             const center=x+142*j;
             unitArt.drawTower(c,type,center,y-14,89,-.36,0,mastery?50:30,skin,{branch,mastery});
             c.fillStyle=j?'#bed0df':'#f0c682';c.font='16px system-ui';c.textAlign='center';
-            c.fillText(frontier.branches[mastery||branch][0],center,y+59);c.textAlign='left';
+            c.fillText(frontier.branchInfo(type,mastery||branch)[0].split(' · ').at(-1),center,y+59,130);c.textAlign='left';
           });
         });
       });
@@ -60,10 +60,16 @@ const assert=require('node:assert/strict');
           }
         }
       }
-      return {total,min,pair};
+      const labels=[];
+      for(const {id:type} of gameData.towerTypes){
+        for(const branch of frontier.paths({type}))labels.push(frontier.branchInfo(type,branch)[0]);
+        const branch=frontier.paths({type})[0];
+        for(const mastery of frontier.paths({type,branch}))labels.push(frontier.branchInfo(type,mastery)[0]);
+      }
+      return {total,min,pair,labels:labels.length,unique:new Set(labels).size};
     },process.env.SKIN||'default');
     if(process.env.PREVIEW)await page.screenshot({path:process.env.PREVIEW});
-    console.log(metrics);assert.equal(metrics.total,1704);assert.deepEqual(errors,[]);
+    console.log(metrics);assert.equal(metrics.total,1704);assert.equal(metrics.labels,metrics.unique,'branch names should be specific to each tower and effect');assert.deepEqual(errors,[]);
     assert.ok(metrics.min>=45,'low contrast between evolution choices');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

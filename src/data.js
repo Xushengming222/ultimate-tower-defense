@@ -662,6 +662,7 @@ function chooseRouteLayout(length,entries,cores,style,previous) {
 }
 
 function mapCores(map = mapConfigs[gameData.selectedMap]) {
+  if(map===mapConfigs[gameData.selectedMap]&&gameData.operation?.route)return [gameData.operation.route.at(-1)];
   return map.cores;
 }
 
@@ -746,7 +747,7 @@ function repairAmount(level) {
 const endlessTuning={
   easy:{horizon:500,pressure:.88,stipend:3},
   normal:{horizon:300,pressure:1.55,stipend:3},
-  hard:{horizon:150,pressure:1.36,stipend:2.2},
+  hard:{horizon:150,pressure:1.08,stipend:2.6},
   hell:{horizon:110,pressure:1.25,stipend:1}
 };
 const challengeRules={
@@ -826,8 +827,8 @@ function awardKill(monster,player=false) {
   const bounty = monster.type === 'boss' ? base + Math.min(3000, late * 12)
     : base * (1 + 0.45 * late / (late + 120));
   const amount = Math.round(bounty * multiplier * currentChallengeRule().reward * (1+.15*contractRank("bounty")+.35*contractRank("rush")) * (monster.isInitialMonster === false ? 0.2 : 1));
-  earnGold(amount);
-  return amount;
+  const total=operations.payout(monster,amount);
+  earnGold(total);return total;
 }
 
 function waveBonus(wave) {

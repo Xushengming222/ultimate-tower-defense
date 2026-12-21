@@ -19,7 +19,7 @@ const assert=require('node:assert/strict');
       await page.goto(pathToFileURL('dist/'+file+'.html').href);
       await press('#select-map');await press('#open-workshop');
       const box=await page.locator('#edit-map').boundingBox();
-      for(const [x,y] of [[0,1],[6,1],[6,5],[11,5],[11,9],[17,9]]){
+      for(const [x,y] of [[1,1],[6,1],[6,5],[11,5],[11,9],[16,9]]){
         const px=box.x+(x+.5)*box.width/18,py=box.y+(y+.5)*box.height/12;
         if(mobile)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py);
       }
@@ -27,8 +27,10 @@ const assert=require('node:assert/strict');
       await press('#edit-play');await press('[data-difficulty=normal]');await press('#pause-btn');
       await page.evaluate(()=>{
         const g=gameData;
-        if(g.path.length!==26||g.selectedMap!=='random')throw Error('editor');
-        for(const bad of [[[[0,1],[3,3]]],[[[0,1],[14,1]]],[[[0,1],[17,1],[1,1]]]]){
+        if(g.path.length!==24||g.selectedMap!=='random'||g.path[0].x!==1||g.path.at(-1).x!==16||!g.blockedCells.has('16,9'))throw Error('editor');
+        const shared=frontier.mapFrom([[[1,1],[10,1],[10,6]],[[16,10],[10,10],[10,6]]]);
+        if(shared.cores.length!==1||shared.cores[0].x!==10||shared.cores[0].y!==6)throw Error('interior core');
+        for(const bad of [[[[0,1],[3,3]]],[[[0,1],[6,1]]],[[[0,1],[18,1]]],[[[0,1],[17,1],[1,1]]],[[[0,1],[10,1]],[[10,11],[10,0]]]]){
           let rejected=false;try{frontier.mapFrom(bad)}catch{rejected=true}
           if(!rejected)throw Error('accepted invalid map');
         }
@@ -38,17 +40,21 @@ const assert=require('node:assert/strict');
         }
         clearBuildChoice();
         const t=g.towers[0];
+        const repair=g.towers.find(tower=>tower.type==='repair');repair.repairMultiplier=1.17;showTowerInfo(repair);
+        if(!/^治疗 \+\d+$/.test(towerInfoDamage.textContent)||! /每次维修 \d+ 耐久/.test(towerInfoSpecial.textContent))throw Error('repair amount display');
         upgradeBy(t,39);showTowerInfo(t);
       });
-      await press('[data-evolve=swarm]');await press('[data-evolve=opening]');
+      await press('[data-evolve=swarm]');await press('#game-confirm-dialog [data-confirm-accept]');
+      const masteryId=await page.evaluate(()=>frontier.paths(gameData.towers[0])[1]);
+      await press('[data-evolve="'+masteryId+'"]');await press('#game-confirm-dialog [data-confirm-accept]');
       await press('#close-tower-info');
       await page.evaluate(()=>{
         const g=gameData,t=g.towers[0];
         const m={health:23,maxHealth:23,position:{x:2,y:1},type:'normal'};
         g.monsters.push(m);shootTarget(t,m);
-        if(g.projectiles.length!==3||t.mastery!=='opening')throw Error('evolution');
+        if(g.projectiles.length!==3||t.mastery!==frontier.paths(t)[1])throw Error('evolution');
         damageMonster(m,100,false,'rocket',t);
-        if(t.record.damage!==23||t.record.kills!==1||t.record.over!==107||g.gameStats.towerDamage.rocket!==23)throw Error('actual damage');
+        if(t.record.damage!==23||t.record.kills!==1||t.record.over!==77||g.gameStats.towerDamage.rocket!==23)throw Error('actual damage '+JSON.stringify({damage:t.record.damage,kills:t.record.kills,over:t.record.over,total:g.gameStats.towerDamage.rocket}));
         for(const [i,tower] of g.towers.entries()){
           damageMonster({position:{x:i,y:1},health:5000,maxHealth:5000,type:'normal'},1000/(i+1),false,tower.type,tower);
         }
@@ -87,6 +93,7 @@ const assert=require('node:assert/strict');
       await press('[data-slot="2"] [data-action=load]');
       await page.evaluate(()=>{
         const g=gameData;
+        if(g.path.at(-1).x!==16||g.path.at(-1).y!==9||!g.blockedCells.has('16,9'))throw Error('interior core after import');
         if(!g.isPaused||g.towers[0].branch!=='swarm'||g.towers[0]!==g.projectiles[0].tower||g.towers[0].level!==41)throw Error('migration');
         g.rogue={last:0,ranks:{}};
         for(const [wave,form] of [[20,'铁壁'],[40,'时隙'],[50,'虫母']]){

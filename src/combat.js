@@ -245,7 +245,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
 
     // 检查是否是最后一波
     const gauntletFinal=(frontier.practice?.rewind||frontier.practice?.gauntlet||voyage.active()) && gameData.currentWave>=frontier.practice.waves;
-    if (frontier.practice?.duel||race.final()||trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
+    if (frontier.practice?.duel||race.final()||trials.final()||gauntletFinal||operations.last()&&gameData.currentWave>=operations.last()||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
@@ -393,6 +393,7 @@ function hitTower(tower, amount) {
   // 无尽第 51 至 300 波逐步增加攻城压力。契约和穹顶分别结算。
   if(tower.branch==='armor')amount*=.7;
   if(tower.mastery==='relay')amount*=.88;
+  if(frontier.masteryById[tower.mastery]?.effect==='durability')amount*=.9;
   const siege=gameData.endlessMode.active?1+Math.min(.25,Math.max(0,gameData.currentWave-50)/1000):1;
   const contract=1-.12*contractRank("armor")+.2*contractRank("focus");
   amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0))) * currentChallengeRule().towerDamage;
@@ -515,7 +516,7 @@ function updateTowers() {
       }
     }
 
-    if (tower.isFrozen||tower.movingUntil>gameData.skillClock) {
+    if (tower.isFrozen||operations.halted(tower)||tower.movingUntil>gameData.skillClock) {
       if (tower.type === 'repair') tower.chargeTime = 0;
       return;
     }
@@ -2352,14 +2353,14 @@ function advanceMonsters(sweep) {
 
         gameData.monsters.push(newMonster);
 
-        monster.summonTimer = monster.form==='虫母'?(monster.health<=monster.maxHealth*.5?3:5):8;
+        monster.summonTimer = monster.form==='虫母'?(monster.health<=monster.maxHealth*.5?3:5)*(monster.parts&&!operations.target(monster)?2:1):8;
       }
 
       // 发射火箭弹 - 减少发射频率和数量
       monster.rocketTimer -= abilityTime;
       if (gameData.endlessMode.active && monster.rocketTimer <= 0 && gameData.towers.length > 0) {
         // 选择1-2个炮台，减少火箭弹数量
-        const rocketCount = gameData.towers.length > 5 ? 2 : 1;
+        const rocketCount = monster.form==='机械母舰'&&monster.parts?monster.parts.filter(p=>p.hp>0).length:gameData.towers.length>5?2:1;
         const targetTowers = [];
         const availableTowers = [...gameData.towers];
 
@@ -2479,7 +2480,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
   const conduction=extraShare>0&&monster.conductUntil>gameData.skillClock?(monster.type==='boss'?.075:.15)*baseHit/damage:0;
   damage *= vulnerability(monster);
   if(monster.form&&source&&direct&&!isTrueDamage)damage*=atlas.impact(source,monster);
-  if(source?.branch||source?.mastery||monster.form||gameData.rogue?.relics)damage*=frontier.impact(source,monster);
+  if(source?.branch||source?.mastery||monster.form||frontier.inventory())damage*=frontier.impact(source,monster);
   if(monster.type==='mender' && damage>0)monster.quiet=0;
   if(!isTrueDamage){
     if(monster.eliteAffix==='armored')damage*=.78;
@@ -2522,6 +2523,7 @@ function damageMonster(monster, damage, isTrueDamage = false, towerType = null, 
     soundManager.playSound('shieldHitSound');
   }
   const effective=reduceHealth(monster,incoming);
+  if(monster.parts&&source&&direct)operations.impact(monster,effective);
   fieldOps.hit(monster,effective,incoming,towerType,source);
   if(extraShare>0){
     const stats=gameData.gameStats.field?.links;
@@ -2594,6 +2596,7 @@ function damageCore(amount, endPoint = mapCores()[0]) {
 
   if (damageToShield > 0) {
     gameData.coreShield -= damageToShield;
+    if(!gameData.coreShield)operations.broken();
     if (gameData.displaySettings.showDamageNumbers) {
       showFloatingText(endPoint.x, endPoint.y, `-${damageToShield.toFixed(1)} 护盾`, '#60A5FA');
     }

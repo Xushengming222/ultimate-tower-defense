@@ -10,6 +10,7 @@ function renderGame() {
   renderGrid();
 
   renderPath();
+  operations.floor(ctx);
 
   renderTowers();
 
@@ -247,6 +248,7 @@ function drawCore(c, point, size, preview, time = 0) {
   const life = preview ? 1 : Math.max(0, Math.min(1, gameData.coreHealth / 100));
   markerArt(c,gameData.towerSkins.currentSkin,true,(point.x+.5)*size,(point.y+.5)*size,size,
     preview?0:time,life,!preview && gameData.coreShield>0);
+  if(!preview)operations.core(c,point,size,life);
 }
 
 function renderCoreHealth() {
@@ -442,7 +444,8 @@ function renderTowers() {
     const progress = shot ? (now - shot.time) / shot.duration : 1;
     const active = progress >= 0 && progress < 1;
     const recoil = active && heavyGuns.has(tower.type) ? .09*size*Math.sin(Math.PI*Math.sqrt(progress)) : 0;
-    unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level,undefined,tower);
+    unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level,operations.skin(tower.type),tower);
+    operations.action(ctx,tower,x,y,size,angle,progress);
     if(tower.type==='capacitor'){
       const charge=chargeRatio(tower);
       ctx.save();ctx.lineWidth=Math.max(1.5,size*.053);ctx.strokeStyle=charge===1?'#ffe8a7':'#d5a55b';
@@ -453,7 +456,7 @@ function renderTowers() {
       ctx.save();ctx.translate(x,y);ctx.strokeStyle='#dfa1ff';ctx.lineWidth=2;ctx.setLineDash([3,3]);
       ctx.beginPath();ctx.arc(0,0,size*.45,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
-    if(['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen && !(tower.movingUntil>gameData.skillClock)){
+    if(gameData.selectedTowerForInfo===tower&&['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen && !(tower.movingUntil>gameData.skillClock)){
       const aura={flame:'#ff9b52',beacon:'#f5c451',amplifier:'#bf7cff',bastion:'#5aa9d6'}[tower.type];
       ctx.save();ctx.beginPath();ctx.arc(x,y,attackRange(tower)*size,0,Math.PI*2);
       ctx.strokeStyle=aura+(tower.skillActive?'88':'32');ctx.lineWidth=tower.skillActive?2:1;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore();
@@ -577,13 +580,13 @@ function updateTowerReadout() {
   if(t.autoLevel>t.level)buffs.push('自动升级至 '+t.autoLevel);
   if (t.isFrozen) buffs.push('冻结');
   if (t.jamUntil>g.skillClock)buffs.push('干扰 · 攻速 −45%');
-  if (t.branch)buffs.push(frontier.branches[t.branch][0]);
-  if (t.mastery)buffs.push(frontier.branches[t.mastery][0]);
+  if (t.branch)buffs.push(frontier.branchInfo(t.type,t.branch)[0]);
+  if (t.mastery)buffs.push(frontier.branchInfo(t.type,t.mastery)[0]);
   if (t.type==='hunter')buffs.push('追猎 '+(t.skillActive?5:t.focusStacks||0)+'/5');
   const eventName={towerCooldown:'射速提升',towerBonus:'炮塔强化',towerRange:'射程提升',damageBoost:'伤害提升',criticalBoost:'暴击提升'}[event];
   if (eventName) buffs.push(eventName);
   const haste=event==='towerCooldown'?1.2:event==='towerBonus'?1.1:1;
-  const hit=t.type==='repair'?'维修 '+repairAmount(t.level)*(t.repairMultiplier||1):'伤害 '+(+shotDamage(t).toFixed(1));
+  const hit=t.type==='repair'?'维修 '+Math.round(repairAmount(t.level)*(t.repairMultiplier||1)):'伤害 '+(+shotDamage(t).toFixed(1));
   const lines=[t.name+'  Lv.'+t.level+'  ·  '+layerLabel(t.type),
     '耐久 '+Math.ceil(t.health)+' / '+t.maxHealth,
     (supportLabel(t.type,t.level,t.skillActive,t)||hit)+'    射程 '+attackRange(t)+' 格',
@@ -712,7 +715,7 @@ function renderMonsters() {
   ctx.font = 'bold '+font+'px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const crowded=gameData.monsters.length>350;
+  const crowded=gameData.monsters.length>350,motion=frontier.detail()>0&&gameData.gameSpeed<8;
   const compact=gameData.monsters.length>=1000&&gameData.displaySettings.compactCrowd;
   const units=crowded?visibleCrowd(gameData.monsters,compact):gameData.monsters;
   let unitIndex=-1;
@@ -729,7 +732,8 @@ function renderMonsters() {
     }
     if(m.egg&&m.waitUntil>gameData.skillClock){
       ctx.fillStyle='#8bc780';ctx.strokeStyle='#182e2c';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,s*.25,s*.36,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#354f41';ctx.beginPath();ctx.arc(x,y,s*.11,0,Math.PI*2);ctx.fill();
-    }else unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
+    }else if((!crowded||boss)&&motion)operations.enemy(ctx,m,x,y,s);
+    else unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
     if(m.linkEnd)links.paint(ctx,m,x,y,s);
     invasion.paint(ctx,m,x,y,s);
     if(m.form)atlas.telegraph(ctx,m,x,y,s);
@@ -1074,7 +1078,7 @@ function renderProjectiles() {
       salvoPixels.add(key);
     }
     const kind=p.isBossRocket?'hostile':p.towerType || p.type;
-    const sprite=ammoSprite(kind,colors[kind],towerSkins.currentSkin,p.tower);
+    const theme=operations.skin(kind),sprite=ammoSprite(kind,towerSkins.availableSkins[theme].colors[kind],theme,p.tower);
     const dest=p.target?.position || p.target;
     const dx=p.direction?.x ?? (dest ? dest.x-p.position.x : 1);
     const dy=p.direction?.y ?? (dest ? dest.y-p.position.y : 0);
@@ -1295,9 +1299,6 @@ function renderPlayerCast(e) {
 
 // 绘制特效
 function renderEffects() {
-  const currentSkin = gameData.towerSkins.availableSkins[gameData.towerSkins.currentSkin];
-  const skinColors = currentSkin.colors;
-
   // 高倍速优先画最新的命中反馈，所有效果仍由战斗循环正常更新。
   let hitBudget = [40,92,192,240][frontier.detail()];
   for (let i = gameData.effects.length - 1; i >= 0; i--) {
@@ -1311,6 +1312,8 @@ function renderEffects() {
     switch (effect.type) {
       case 'laser': {
         let laserColor, glowColor;
+        const theme=operations.skin(effect.towerType);
+        const skinColors=gameData.towerSkins.availableSkins[theme].colors;
         const towerColor = effect.towerType ? (skinColors[effect.towerType] || null) : null;
 
         if (effect.towerType === 'prism') {
@@ -1340,8 +1343,8 @@ function renderEffects() {
         ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);
         ctx.strokeStyle='rgba('+glowColor+','+laserAlpha*.32+')';ctx.lineWidth=4;ctx.stroke();
         ctx.strokeStyle='rgba('+laserColor+','+laserAlpha+')';ctx.lineWidth=1.4;ctx.stroke();
-        if ((ammoStyles[gameData.towerSkins.currentSkin]||effect.branch) && length>0) {
-          const beam=ammoSprite(effect.towerType,towerColor,gameData.towerSkins.currentSkin,effect);
+        if ((ammoStyles[theme]||effect.branch) && length>0) {
+          const beam=ammoSprite(effect.towerType,towerColor,theme,effect);
           ctx.translate(x,y);
           ctx.rotate(effect.angle);
           ctx.globalAlpha=laserAlpha*.85;

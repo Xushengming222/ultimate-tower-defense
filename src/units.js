@@ -50,8 +50,8 @@ const unitArt = (() => {
       else turret(pen,type,tier);
       c.restore();
       if (tier&&!build?.branch) {c.save();equipment(pen,type,tier);c.restore()}
-      if (skin!=='default') {fittings(pen,type,skin);skinTexture(pen,skin,tier,type)} 
-      if(build?.branch)evolutionKit(pen,tier,build,skin);
+      if (skin!=='default') {fittings(pen,type,skin);skinTexture(pen,skin,tier,type);themeArmor(pen,skin,tier,type)}
+      if(build?.branch)evolutionKit(pen,tier,build,skin,type);
     }
     else if(form)champion(pen,form,build.twinSide??build.echo);
     else {enemy(pen,type);enemyBadge(pen,type);} 
@@ -143,6 +143,39 @@ const unitArt = (() => {
     }
     if(tier>0){line('M-28 -29H'+(-28+tier*10),mark,1.5);line('M'+(28-tier*10)+' 29H28',mark,1.5)}
     c.restore();
+  }
+
+  // 主题会改变炮塔侧甲的轮廓和装配结构。颜色继续沿用各炮塔的主题配色。
+  function themeArmor(p,skin,tier,type){
+    const {c,path,line,disk,paint,metal,dark,bright}=p;
+    const count=1+Math.floor(Math.max(0,tier-1)/2);
+    function pair(fn){for(const s of [-1,1]){c.save();c.scale(1,s);fn(s);c.restore()}}
+    pair(s=>{
+      c.save();c.translate(type==='sniper'||type==='pierce'?-17:15,-17);c.rotate(type==='rocket'||type==='howitzer'?.18:-.12);
+      switch(skin){
+        case 'gold':path('M-7 -4L-5 -13L0 -9L5 -15L9 -4L5 7L-4 8Z','#a9823d','#ffe0a0',1.7);disk(1,-3,2,'#fff0bd',null);break;
+        case 'neon':path('M-8 -9H4L10 -3V7H-7L-11 2Z',dark,'#45f4e9',2);line('M-6 -3H0L4 1H8','#ff69cf',2);break;
+        case 'crystal':path('M-9 2L-6 -11L1 -16L10 -7L6 8L-2 12Z',paint,'#dffaff',1.8);path('M-5 1L-3 -8L1 -12L3 -2Z','#efffff',null);break;
+        case 'shadow':path('M-8 7Q-13 -4 -2 -15Q-5 -3 9 -8L5 7Z','#261b3c','#b795ee',1.5);line('M-5 3L4 -5','#9b79d8',2);break;
+        case 'rainbow':for(let i=0;i<3;i++)path('M'+(-8+i*4)+' -8L'+(-5+i*4)+' -12L'+(7+i*2)+' 4L'+(3+i*3)+' 8Z',['#e96378','#d6b446','#52bca7'][i],ink,1);break;
+        case 'cyber':path('M-10 -8H7L10 -4V7H-8L-11 3Z','#173b3b','#73e692',1.8);line('M-6 -3H1V3H7M-4 3V6','#9affaa',1.7);disk(1,-3,1.5,'#e0ffae',null);break;
+        case 'dragon':path('M-10 7L-7 -9L-2 -6L0 -15L4 -7L9 -10L7 7L2 10Z','#713e38','#e69b5e',1.5);line('M-6 1L2 5L7 0','#ffcf83',2);break;
+        case 'phoenix':for(let i=0;i<count;i++){const y=-10+i*5;path('M-8 '+(y+7)+'Q-15 '+y+' -7 '+(y-7)+'L1 '+(y-2)+'L8 '+(y+6)+'L1 '+(y+4)+'Z',['#9a452f','#cd6339','#e89447'][i%3],'#ffd27c',1.2)}break;
+        case 'galaxy':c.beginPath();c.ellipse(0,0,10,6,-.42,-.1,Math.PI*1.7);c.strokeStyle='#a88bdf';c.lineWidth=3;c.stroke();path('M-5 -2L0 -10L5 -2L0 3Z','#7856aa','#e4d8ff',1.4);disk(5,-7,1.5,'#f2e8ff',null);break;
+        case 'mech':path('M-10 -8H6L11 -3V7H-9L-12 3Z','#596d7e','#b5c8d7',1.8);line('M-6 -5V4M-1 -5V4M4 -4V4','#25364a',2);disk(-7,-6,1.2,'#d7e1e8',null);disk(7,5,1.2,'#d7e1e8',null);break;
+        case 'elemental':path('M-8 8Q-15 -1 -4 -13L0 -5L3 -12Q12 -3 7 7L1 11Z','#b85e32','#ffd27c',1.3);path('M-4 7Q-7 0 0 -7Q7 1 3 7Z','#55aead','#c5ffff',1);break;
+      }
+      c.restore();
+    });
+    if(tier>=3){
+      const marks=Math.min(5,Math.max(1,tier-1));
+      for(let i=0;i<marks;i++){
+        const x=-12+i*6,y=29+(i%2)*2;
+        if(skin==='mech')disk(x,y,1.6,'#d2dee7','#263a4e',.8);
+        else if(skin==='crystal')path('M'+x+' '+(y-2)+'L'+(x+2)+' '+y+'L'+x+' '+(y+2)+'L'+(x-2)+' '+y+'Z','#d8f8ff',null);
+        else line('M'+(x-1)+' '+y+'L'+x+' '+(y-2)+'L'+(x+2)+' '+y,bright,1.5);
+      }
+    }
   }
 
   // 低密度时仍保持小怪轮廓清晰，高密度时只绘制一次缓存图。
@@ -638,7 +671,7 @@ const unitArt = (() => {
   }
 
   // 分支独占后舱，专精使用两侧挂架，中央保留武器的原有标志。
-  function evolutionKit(p,tier,{branch,mastery},skin){
+  function evolutionKit(p,tier,{branch,mastery},skin,type){
     const {c,path,line,disk,paint,metal,dark,bright}=p;
     const trim=skin==='gold'?'#ffdf94':skin==='shadow'?'#cfb6fa':skin==='dragon'?'#ffd799':
       skin==='galaxy'?'#ded9ff':skin==='mech'?'#c2d1da':skin==='cyber'?'#bcf4b1':rim;
@@ -716,21 +749,85 @@ const unitArt = (() => {
     }
     c.restore();
     if(!mastery)return;
+    // 专精沿现有侧甲安装，左右同轴，保留中央炮管和后舱的分支轮廓。
+    const effect=frontier.masteryById[mastery]?.effect;
     pair(()=>{
       if(!max){c.translate(0,2);c.scale(.91,.94)}
-      switch(mastery){
+      switch(effect||mastery){
+        case 'tempo':
+          path('M-14 -18L-9 -30H9L18 -20L10 -16Z',dark);
+          for(let i=0;i<(max?4:3);i++){
+            c.save();c.translate(-10+6*i,0);
+            path('M0 -19L2 -31H6L4 -19Z',metal,ink,1.5);
+            line('M2 -26L3 -29',bright,2);c.restore();
+          }
+          break;
+        case 'control':
+          path('M-12 -18L-7 -26H18L23 -19L11 -16Z',metal);
+          disk(1,-23,max?9:7,dark);disk(1,-23,4,paint,trim,1.5);
+          line('M12 -22H17',ink,3);
+          break;
+        case 'heavy':
+          path('M-15 -20L-9 -31H12L22 -22L16 -16H-5Z',metal);
+          path('M-9 -20L-5 -27H10L16 -21Z',dark,ink,1.7);
+          if(max)path('M-7 -30L-3 -35H8L13 -30Z',paint,ink,1.8);
+          for(const x of [-3,8])disk(x,-23,1.5,trim,null);
+          break;
+        case 'damage':
+          // 沿炮管向前延伸的增压套筒。
+          path('M-8 -18L-4 -27H17L24 -22L18 -16H-5Z',dark);
+          path('M-4 -25H15L19 -21H-6Z',paint,ink,1.4);
+          for(const x of max?[-3,4,12]:[0,12])line(`M${x} -26l-2 7`,metal,3);
+          line('M18 -24L21 -22L18 -19',trim,1.6);
+          break;
+        case 'execute':
+          // 前置光学镜组，镜片嵌在装甲内。
+          path('M-10 -18L-3 -26H13L19 -18Z',metal);
+          line('M-3 -21H8',ink,3);
+          disk(13,-21,max?8:6,dark);disk(13,-21,4.5,paint,ink,1.6);
+          disk(14,-23,1.5,white,null);
+          break;
+        case 'opening':
+          if(effect){
+            path('M-12 -19L-3 -28L29 -20L9 -17Z',paint);
+            path('M-5 -24L-1 -27L24 -21Z',trim,null);
+            if(max)path('M-9 -24L-3 -33L15 -27L-1 -28Z',metal,ink,1.7);
+            break;
+          }
+          // 旧存档的先发制人保留原有刀翼。
+          path('M-14 -20L-4 -29L34 -23L15 -17L2 -18Z','#d69344');
+          path('M-5 -26L31 -23L9 -21Z','#ffe2a0',null);
+          line('M-5 -21L2 -24',ink,2);
+          if(max)path('M-12 -25L-7 -35L20 -29L-1 -28Z',metal,ink,2);
+          break;
+        case 'range':
+          conduit('M-8 -18L3 -26H21',metal,3);
+          if(max)conduit('M3 -26L8 -31H16',trim,2);
+          path('M-10 -17L-5 -26L4 -27L10 -18Z',paint);
+          disk(0,-22,2.5,dark,trim,1.3);
+          break;
+        case 'aura':
+          path('M-12 -18Q0 -38 16 -17Q1 -12 -12 -18Z',dark);
+          line('M-7 -20Q1 -29 10 -19',bright,2.8);
+          if(max)line('M-10 -26Q0 -37 13 -25',metal,3);
+          break;
+        case 'durability':
+          path('M-17 -18L-12 -28L2 -33L17 -27L21 -18L4 -15Z',metal);
+          path('M-11 -22L2 -28L15 -22L3 -19Z',paint,ink,1.6);
+          if(max)line('M-8 -29L2 -33L12 -29',trim,2.5);
+          break;
+        case 'repair':
+          conduit('M-11 -18V-25H12L16 -18',metal,4);
+          path('M-6 -29H9V-19H-6Z',dark);
+          line('M-2 -24H5','#77d7b6',3);
+          if(max)for(const x of [-8,11])disk(x,-24,3,metal,ink,1.5);
+          break;
         case 'link':
           // 闭合的双节点导轨，与先发制人的向前刀翼区分。
           path('M-17 -19L-11 -31H10L20 -23L14 -17L6 -21H-6L-10 -16Z',dark);
           conduit('M-11 -22L-7 -27H7L14 -22','#78dcca',3);
           for(const x of [-12,14]){disk(x,-22,5,metal);disk(x,-22,2.7,'#8bf7dc',ink,1)}
           if(max)path('M-6 -29L0 -36L6 -29L0 -25Z','#91e5d1');
-          break;
-        case 'opening':
-          path('M-14 -20L-4 -29L34 -23L15 -17L2 -18Z','#d69344');
-          path('M-5 -26L31 -23L9 -21Z','#ffe2a0',null);
-          line('M-5 -21L2 -24',ink,2);
-          if(max)path('M-12 -25L-7 -35L20 -29L-1 -28Z',metal,ink,2);
           break;
         case 'relay':
           conduit('M-13 -16L-4 -26H8',metal,5);
@@ -763,6 +860,9 @@ const unitArt = (() => {
   function champion(p,form,echo){
     const {c,path,line,disk,mirror,paint,dark,metal,bright}=p;
     switch(form){
+      case '终焉之眼':
+        mirror(()=>{path('M-4 -28L-24 -35L-19 -17L-38 -8L-26 6L-32 25L-12 19L-2 34L-2 9Z','#493d6e');path('M-32 -7L-19 -12L-13 1L-24 8Z','#a38ace');line('M-18 -25L-10 -16M-23 16L-12 12','#dbbeff',2)});
+        disk(0,0,21,'#29214a');path('M-22 0Q0 -27 22 0Q0 27 -22 0Z','#d9c7f4');disk(0,0,11,'#9462b9');path('M0 -11L5 0L0 11L-5 0Z',ink);disk(4,-4,3,white,null);break;
       case '虚空巨鲸':
         path('M-13 0Q-24 -2 -24 -17Q-34 -14 -35 -30Q-25 -30 -20 -24Q-14 -35 -4 -33Q-5 -23 -16 -17Q-10 -10 3 -16Q28 -23 34 1Q37 20 12 24Q-16 26 -24 7Z',paint);
         path('M-21 5Q5 16 33 4Q30 25 7 23Q-13 22 -21 5Z',metal);

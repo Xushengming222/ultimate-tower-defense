@@ -1,0 +1,69 @@
+#menu-screen .home-console h1{white-space:nowrap;font-size:clamp(37px,min(6.6vw,9vh),74px);margin:8px 0 22px}
+#menu-screen #resume-game[data-empty]{order:4;grid-column:auto;font-size:14px;color:#aec4da;letter-spacing:0;height:auto}
+#menu-screen #choose-mode{background:#1b394c;color:#9bf4e2;border-color:#357477}
+#menu-screen #resume-game:not([data-empty])~#choose-mode{grid-column:1/-1}
+#menu-screen .menu-button{min-height:44px}
+#menu-screen .menu-buttons-container{gap:9px}
+#menu-screen{overflow-y:auto}
+@media(max-width:760px){#menu-screen .home-console h1{font-size:clamp(36px,11vw,54px)}}
+@media(max-height:720px){#menu-screen .menu-button,#menu-screen :is(#start-game,#resume-game){height:42px;min-height:40px;font-size:15px}#menu-screen .home-console{padding:15px}#menu-screen .home-console h1{margin:3px 0 12px}}
+.mission-order{padding:14px 16px;background:linear-gradient(115deg,#183754,#102941);border:1px solid #355b75;border-radius:13px;margin-bottom:18px;display:grid;grid-template-columns:auto 1fr;gap:9px 18px;align-items:center}
+.mission-order label{font-size:15px;font-weight:700;color:#bceae9}
+.mission-order select,.op9 select{border:1px solid #457587;border-radius:9px;background:#0b2034;padding:8px 10px;min-width:0;color:#96f6da;font-weight:700}
+.mission-order p,.mission-order small{grid-column:1/-1;line-height:1.65;font-size:13px;color:#c5d9ed}
+#difficulty-screen .mission-order small{color:#81c0d3;margin:0}
+/* 每行由最高的卡片撑开，图标留在卡片自己的堆叠上下文内。 */
+#game-screen #tower-selection .tower-option{isolation:isolate}
+#game-screen #tower-selection .tower-option .unit-icon{z-index:auto}
+#game-screen #tower-selection-container #tower-selection{padding-top:0!important}
+#game-screen #tower-selection-container #tower-selection.compact-shop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:7px;padding:0 8px 8px!important}
+#game-screen #tower-selection-container #tower-selection.compact-shop .tower-option:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;padding:6px 4px!important;gap:3px}
+#game-screen #tower-selection-container #tower-selection.compact-shop .tower-option .unit-icon{flex:none;align-self:center;margin:0;width:32px!important;height:32px!important}
+#game-screen #tower-selection-container #tower-selection.compact-shop h3{max-width:100%;font-size:13px;line-height:1.3;margin:0;padding:0;overflow-wrap:anywhere}
+#game-screen #tower-selection-container #tower-selection.compact-shop h3 .tower-role{display:block;font-size:11px;line-height:1.3;margin:2px 0 0;color:#8be0d2;white-space:normal}
+#game-screen #tower-selection-container .tower-option p{font-size:12px;margin:1px 0;min-width:0}
+#game-screen #tower-selection.compact-shop .tower-option p:not(:first-of-type){display:none}
+#game-screen #tower-selection.compact-shop .tower-option p:first-of-type{max-width:100%;font-size:12px;line-height:1.3;color:#ffda8d;white-space:normal;overflow-wrap:anywhere;margin:0}
+#game-screen #tower-selection .combat-filter{flex-wrap:wrap;gap:3px;z-index:12}
+#game-screen #tower-selection-container .combat-filter{top:0;padding-top:10px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));min-width:0}
+#game-screen #tower-selection-container .combat-filter:has([data-filter=gift]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+#game-screen #tower-selection-container .combat-filter:has([data-filter=gift]:not([hidden])) .shop-switch{grid-column:span 2}
+#game-screen #tower-selection .combat-filter button{padding:4px 0;min-width:0;white-space:nowrap}
+#layout-prefs button{margin:4px}
+.focus-play #game-screen :is(#skill-selection-container,#tower-selection-container,#fps-stats,#quick-dock){display:none!important}
+[data-device=mobile] .focus-play #game-screen{--quick:0px}
+[data-device=mobile] .left-play #quick-build{direction:rtl}
+@media(orientation:portrait){[data-device=mobile] .left-play #game-screen .mobile-bottom-buttons{flex-direction:row-reverse}}
+@media(orientation:landscape){
+  [data-device=mobile] .left-play #game-screen .mobile-bottom-buttons{left:0!important;right:auto}
+  [data-device=mobile] .left-play #game-screen .game-info{left:auto!important;right:0}
+  [data-device=mobile] .left-play #game-screen .game-content{left:var(--tabs)!important}
+  [data-device=mobile] .left-play #game-screen .mobile-panel{left:var(--tabs)!important;right:auto}
+  [data-device=mobile] .focus-play #game-screen{--rail:128px;--tabs:60px}
+}
+[data-device=mobile] #game-screen #tower-selection.compact-shop .tower-option{min-height:76px!important;padding:7px!important}
+[data-device=mobile] #game-screen #tower-selection.compact-shop h3{font-size:13px;line-height:1.15}
+[data-device=mobile] #game-screen #tower-selection.compact-shop .tower-role{display:block;font-size:10px;color:#8dded3}
+[data-device=mobile] #game-screen #tower-selection .combat-filter button{min-width:35px}
+#game-screen #tower-selection-container.tower-selection-collapsed #tower-selection{display:none!important}
+/* 收起状态独立于展开宽度。把按钮留在边界，画布立即接管整列。 */
+html[data-device=desktop] #game-screen .game-content :is(#skill-selection-container,#tower-selection-container){transition:none!important;box-sizing:border-box}
+html[data-device=desktop] #game-screen .game-content :is(#skill-selection-container.skill-selection-collapsed,#tower-selection-container.tower-selection-collapsed){flex:0 0 0!important;min-width:0!important;max-width:0!important;width:0!important;padding:0!important;margin:0!important;border:none!important;overflow:visible!important}
+html[data-device=desktop] #game-screen .game-content .map-container{flex:1 1 0!important;max-width:none!important}
+html[data-device=desktop] #game-screen .game-content :is(#tower-selection-toggle,#skill-selection-toggle){padding:0;z-index:110;outline-offset:-3px}
+html[data-device=desktop] #game-screen #player-skills-container.side-dock:has(#player-skills.hidden){left:var(--dock-x)!important;bottom:12px!important}
+html[data-device=desktop] #game-screen .compact-dock:has(#player-skills.hidden) #player-skills-toggle{width:82px;min-width:0!important;padding:8px 4px!important;font-size:14px;transition:none!important}
+html[data-device=desktop] #game-screen .compact-dock #player-skills-toggle .points-counter{display:block;margin:2px 0 0}
+#field-choice{padding:22px;color:#deedf7;background:linear-gradient(150deg,#17334a,#0a182a);border:1px solid #427489;border-radius:18px;width:min(430px,93vw);max-height:86dvh;overflow:auto;margin:auto;box-shadow:0 20px 80px #0007}
+#field-choice::backdrop{background:#020a17ab}
+.op9 h3{font-size:16px;font-weight:750;color:#9ce7d9;margin:10px 0 6px}
+.op9 p{color:#b6d0e3;line-height:1.6;font-size:13px;margin:5px 0 10px}
+.op9 button{background:#203d55;border:1px solid #41657f;font-size:14px;min-height:40px;line-height:1.5;padding:8px 12px;white-space:pre-line;margin:3px;border-radius:9px;color:#dff4ff}
+.op9 button:disabled{opacity:.5}.op9 button:enabled:hover,.op9 button:focus-visible{background:#20514f;border-color:#72d7c7}
+#field-choice button{width:100%;text-align:left;padding:11px 15px;margin:4px 0}
+.op9 .unit-icon{display:inline-block;width:36px;height:36px;vertical-align:middle;margin-right:10px;float:left}
+#boss-health-bar .has-parts{pointer-events:auto;cursor:pointer;flex-wrap:wrap;min-height:44px}#boss-health-bar .has-parts small{display:block;white-space:normal;color:#ffdd97;font-size:11px}
+#boss-health-bar .has-parts:focus-visible,#boss-health-bar .has-parts:hover{border-color:#ffda7d}
+#difficulty-screen .mode-row[hidden],#difficulty-screen small[hidden],#field-tools[hidden]{display:none!important}
+.mission-order .site-option{grid-column:1/-1;display:flex;align-items:center;gap:9px;cursor:pointer}.site-option input{width:18px;height:18px;accent-color:#46c9ae}
+#field-tools section{display:flex;flex-wrap:wrap;gap:3px}#field-tools section :is(h3,p){width:100%}#field-tools section button{height:auto;white-space:normal}

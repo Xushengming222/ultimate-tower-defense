@@ -20,19 +20,43 @@ const frontier=(()=>{
     reserve:['耐久储备','建筑维修量额外提高 25%'],
     medic:['快速反应','维修频率 +15%，不改变每秒充盾速度']
   };
+  const branchTitles={
+    energy:{cadence:'三相稳压',siege:'磁芯穿甲',stalk:'临界电容'},rapid:{cadence:'双轨供弹',siege:'破盾针簇',stalk:'残弹追猎'},ice:{cadence:'连霜喷射',siege:'霜甲碎裂',stalk:'寒潮追猎'},pierce:{cadence:'贯穿导轨',siege:'攻坚弹芯',stalk:'终点狙杀'},laser:{cadence:'连续聚焦',siege:'装甲灼穿',stalk:'临界锁束'},rocket:{swarm:'蜂群分导',siege:'攻坚弹舱',ember:'灼烧弹头'},electro:{cadence:'脉冲蓄能',siege:'重甲穿击',stalk:'残能追锁'},titan:{cadence:'双级装填',siege:'破城炮芯',stalk:'末段处决'},sniper:{cadence:'快机闭锁',siege:'反器材弹',stalk:'弱点测距'},'anti-air':{cadence:'高射速控',siege:'重型拦截',stalk:'低空猎杀'},flame:{reach:'热流导管',thaw:'融霜喷口',armor:'耐热外壳'},howitzer:{cadence:'快速再装填',siege:'深钻弹芯',stalk:'末段校射'},repair:{service:'双泵机组',restore:'精密维修臂'},storm:{cadence:'旋流加压',siege:'重涡弹芯',stalk:'末线压制'},magnetic:{cadence:'磁通脉冲',siege:'铁芯贯击',stalk:'临界捕获'},prism:{cadence:'多棱共振',siege:'折射重束',stalk:'弱点折光'},poison:{cadence:'连续雾化',siege:'腐蚀弹芯',stalk:'毒素追击'},shockwave:{cadence:'共振连震',siege:'重压波核',stalk:'余震追猎'},beacon:{reach:'远域信标',aura:'脉冲增益',armor:'稳固塔基'},amplifier:{reach:'广域棱镜',aura:'聚能晶阵',armor:'折射护板'},bastion:{reach:'穹顶延伸',aura:'护盾共鸣',armor:'重装壁垒'},capacitor:{cadence:'并联电容',siege:'高压炮芯',stalk:'临界放电'},glaive:{cadence:'双相回旋',siege:'重刃贯线',stalk:'返程追斩'},hunter:{cadence:'连发索敌',siege:'装甲破口',stalk:'弱点追踪'}};
+  const branchSuffix={link:'协同校准',opening:'首轮过载',relay:'远域中继',reinforced:'加固挂架',medic:'急救泵组',reserve:'耐久备件'};
+  const masteryProfiles={
+    cadence:[['cadence_drive','双路超频','攻速额外提高 10%。','tempo'],['cadence_sync','同步点射','对减速、眩晕、冰冻或中毒目标伤害 +12%。','control']],
+    siege:[['siege_breach','复合破甲','对首领和精英伤害 +18%。','heavy'],['siege_core','重芯增压','直接伤害 +8%。','damage']],
+    stalk:[['stalk_finish','斩杀校准','目标生命低于 50% 时伤害 +20%。','execute'],['stalk_open','预瞄弱点','对生命高于 75% 的目标伤害 +16%。','opening']],
+    reach:[['reach_long','远距增程','射程额外增加 0.75 格。','range'],['reach_focus','远端聚焦','直接伤害 +8%。','damage']],
+    swarm:[['swarm_cluster','分导集束','直接伤害 +8%。','damage'],['swarm_control','目标交叉锁','对受控目标伤害 +12%。','control']],
+    ember:[['ember_ignite','复燃药剂','直接伤害 +8%。','damage'],['ember_finish','灼伤追猎','目标生命低于 50% 时伤害 +20%。','execute']],
+    aura:[['aura_reach','增益扩域','支援效果范围额外增加 0.75 格。','range'],['aura_power','共振增益','支援效果强度额外提高 10%。','aura']],
+    armor:[['armor_wall','联防装甲','该塔受到的伤害额外降低 10%。','durability'],['armor_field','护盾共鸣','支援效果强度额外提高 10%。','aura']],
+    service:[['service_cycle','快速泵送','维修频率额外提高 12%。','repair'],['service_drive','伺服超频','攻速额外提高 10%。','tempo']],
+    restore:[['restore_suture','精密补缀','单次建筑维修量额外提高 12%。','repair'],['restore_shell','维修舱护甲','该塔受到的伤害额外降低 10%。','durability']],
+    thaw:[['thaw_wide','热流扩散','支援效果范围额外增加 0.75 格。','range'],['thaw_care','解冻维护','单次建筑维修量额外提高 12%。','repair']]
+  };
+  const masteryById=Object.fromEntries(Object.values(masteryProfiles).flat().map(([id,name,desc,effect])=>[id,{name,desc,effect}]));
+  const oldMastery={repair:['medic','reserve'],flame:['relay','reinforced'],support:['relay','reinforced'],attack:['link','opening']};
+  function branchInfo(type,id){const tower=gameData.towerTypes.find(t=>t.id===type)?.name||'炮塔',mastery=masteryById[id];if(mastery)return [tower+' · '+mastery.name,mastery.desc];const p=branches[id];return [tower+' · '+(branchTitles[type]?.[id]||branchSuffix[id]||p[0]),p[1]]}
   function paths(t){
     const second=!!t.branch;
-    if(t.type==='repair')return second?['medic','reserve']:['service','restore'];
-    if(t.type==='flame')return second?['relay','reinforced']:['reach','thaw','armor'];
-    if(supportTowers.has(t.type))return second?['relay','reinforced']:['reach','aura','armor'];
-    if(second)return ['link','opening'];
+    if(second)return (masteryProfiles[t.branch]||[]).map(p=>p[0]);
+    if(t.type==='repair')return ['service','restore'];
+    if(t.type==='flame')return ['reach','thaw','armor'];
+    if(supportTowers.has(t.type))return ['reach','aura','armor'];
     if(t.type==='rocket')return ['swarm','siege','ember'];
     if(['ice','magnetic','shockwave','storm','poison'].includes(t.type))return ['cadence','reach','stalk'];
     return ['cadence','siege','stalk'];
   }
   function validBuild(t){
-    return (!t.branch?!t.mastery:t.level>=20&&paths({type:t.type}).includes(t.branch)&&
-      (!t.mastery||t.level>=40&&paths(t).includes(t.mastery)));
+    if(!t.branch)return !t.mastery;
+    if(t.level<20||!paths({type:t.type}).includes(t.branch))return false;
+    if(!t.mastery)return true;
+    if(t.level<40)return false;
+    if(paths(t).includes(t.mastery))return true;
+    const legacy=t.type==='repair'?oldMastery.repair:t.type==='flame'?oldMastery.flame:supportTowers.has(t.type)?oldMastery.support:oldMastery.attack;
+    return legacy.includes(t.mastery);
   }
   function canEvolve(t,id){
     return !t.mastery&&t.level>=(t.branch?40:20)&&paths(t).includes(id);
@@ -49,39 +73,48 @@ const frontier=(()=>{
         t.health=t.maxHealth*ratio;
       }
     }
+    for(const type of new Set(towers.map(t=>t.type))){const skill=gameData.skills.find(s=>s.id===type);if(skill){skill.level=1;gameData.skillCooldowns[type]=0}}
     if(campaign.planning)campaign.refresh();
     if(batch)return true;
     updateSupportAuras();
+    updateSkillSelection();updateSkillCooldownDisplay();
     fieldOps.refreshUndo();
     soundManager.playSound('towerUpgradeSound');
     saveSession();
     return true;
   }
+  function confirmEvolve(towers,id,accept){
+    if(!towers.length)return;
+    const [name,desc]=branchInfo(towers[0].type,id),count=towers.length;
+    const prior=towers[0].branch?branchInfo(towers[0].type,towers[0].branch)[0]:'基础形态';
+    const detail=prior+'  →  '+name+'\n分支技能：'+desc+'\n建筑技能等级将重置为 1 级。';
+    showGameConfirm({title:'确认进化形态',message:count===1?'进化后会更换炮塔结构与专属技能。':count+' 座同类型建筑将同时进化。',detail,accept:'确认进化',cancel:'返回选择'}).then(ok=>{if(ok)accept()});
+  }
   function panel(t){
     const el=$('evo-panel');
     if(!el)return;
-    const sig=[t.type,t.level,t.branch,t.mastery,gameData.towerSkins.currentSkin].join('-');
+    const sig=[t.id,t.type,t.level,t.branch,t.mastery,gameData.towerSkins.currentSkin,gameData.waveSettings.endlessMode,operations.ready(t),t.readyAt>gameData.skillClock?Math.floor(gameData.skillClock/1000):0].join('-');
     if(el.dataset.key===sig)return;
     el.dataset.key=sig;
     const picked=[t.branch,t.mastery].filter(Boolean);
     el.innerHTML='<strong>建筑进化</strong>';
     for(const id of picked){
-      const p=document.createElement('small');p.textContent=branches[id].join(' · ');el.append(p);
+      const p=document.createElement('small');p.textContent=branchInfo(t.type,id).join(' · ');el.append(p);
     }
+    operations.controls(el,t);
     if(t.mastery)return;
     const lv=t.branch?40:20;
     if(t.level<lv){el.insertAdjacentHTML('beforeend','<small>Lv.'+lv+' 解锁 · 每座建筑独立选择</small>');return}
-    el.insertAdjacentHTML('beforeend','<small>Lv.'+lv+' · 免费选择一次，本局不可更改</small>');
+    el.insertAdjacentHTML('beforeend','<small>Lv.'+lv+' · 免费选择一次，无尽满级后可付费重选</small>');
     for(const id of paths(t).filter(id=>id!==t.branch)){
       const btn=document.createElement('button');
       btn.dataset.evolve=id;
-      btn.innerHTML='<b>'+branches[id][0]+'</b>'+branches[id][1];
+      const [branchName,branchDesc]=branchInfo(t.type,id);btn.innerHTML='<b>'+branchName+'</b>'+branchDesc;
       btn.prepend(unitArt.icon('tower',t.type,t.level,undefined,lv===20?{branch:id}:{branch:t.branch,mastery:id}));
       btn.onclick=()=>{
         const tower=gameData.selectedTowerForInfo;
         if(!tower||!gameData.towers.includes(tower)||!!tower.branch!==(lv===40)||!canEvolve(tower,id))return;
-        if(!confirm('确定进化为「'+branches[id][0]+'」？本局无法更换。'))return;
-        if(evolve([tower],id))showTowerInfo(tower);
+        confirmEvolve([tower],id,()=>{if(evolve([tower],id))showTowerInfo(tower)});
       };
       el.append(btn);
     }
@@ -146,20 +179,34 @@ const frontier=(()=>{
     }
     c.stroke();c.restore();
   }
-  function power(t){return (t.branch==='cadence'?.94:t.branch==='aura'?1.18:1)*(weather()===3&&!supportTowers.has(t.type)?1.15:1)}
-  function range(t){return (t.branch==='reach'?1.5:0)+(t.mastery==='relay'?1:0)-(weather()===2&&!supportTowers.has(t.type||t.id)?.5:0)}
-  function rate(t){return (t.jamUntil>gameData.skillClock ? .55 : 1)*(t.branch==='cadence'?1.18:t.branch==='service'?1.25:1)*(t.mastery==='medic'?1.15:1)*(weather()===1?.92:1)}
-  function impact(t,m){
-    let k=1;
-    if(m.form==='铁壁'&&m.phaseHint==='装甲')k*=.65;
-    if(m.form==='铁壁'&&m.phaseHint==='破绽')k*=1.22;
-    if(!t)return k;
+  // 图鉴与战斗共享进化倍率。图鉴不读取当前关卡、遗物、天气或临时增益。
+  function buildPower(t){return (t.branch==='cadence'?.94:t.branch==='aura'?1.18:1)*(masteryById[t.mastery]?.effect==='aura'?1.1:1)}
+  function buildRange(t){return (t.branch==='reach'?1.5:0)+(t.mastery==='relay'?1:0)+(masteryById[t.mastery]?.effect==='range'?.75:0)}
+  function buildRate(t){const effect=masteryById[t.mastery]?.effect;return (t.branch==='cadence'?1.18:t.branch==='service'?1.25:1)*(t.mastery==='medic'?1.15:effect==='tempo'?1.1:effect==='repair'?1.12:1)}
+  function power(t){return operations.power(t)*buildPower(t)*(weather()===3&&!supportTowers.has(t.type)?1.15:1)}
+  function range(t){return operations.range(t)+buildRange(t)-(weather()===2&&!supportTowers.has(t.type||t.id)?.5:0)}
+  function rate(t){return operations.rate(t)*(t.jamUntil>gameData.skillClock ? .55 : 1)*buildRate(t)*(weather()===1?.92:1)}
+  function buildImpact(t,m,k=1){
     if(t.branch==='siege')k*=m.isElite||['boss','mech','heavy'].includes(m.type)?1.32:.95;
     const controlled=m.isSlowed||m.isFrozen||m.isStunned||m.isPoisoned;
     if(t.branch==='stalk'&&m.health<m.maxHealth*.35)k*=1.42;
     if(t.mastery==='link'&&controlled)k*=1.21;
     if(t.mastery==='opening'&&m.health>m.maxHealth*.75)k*=1.30;
-    const relics=gameData.rogue?.relics;
+    const skill=masteryById[t.mastery];
+    if(skill?.effect==='heavy'&&(m.isElite||['boss','mech','heavy'].includes(m.type)))k*=1.18;
+    if(skill?.effect==='damage')k*=1.08;
+    if(skill?.effect==='control'&&controlled)k*=1.12;
+    if(skill?.effect==='execute'&&m.health<m.maxHealth*.5)k*=1.20;
+    if(skill?.effect==='opening'&&m.health>m.maxHealth*.75)k*=1.16;
+    return k;
+  }
+  function impact(t,m){
+    let k=1;
+    if(m.form==='铁壁'&&m.phaseHint==='装甲')k*=.65;
+    if(m.form==='铁壁'&&m.phaseHint==='破绽')k*=1.22;
+    if(!t)return k;
+    k=buildImpact(t,m,k);
+    const relics=inventory();
     if(relics?.frost&&(m.isFrozen||m.isSlowed))k*=1.10;
     if(relics?.mark&&m.type==='boss')k*=1.12;
     if(relics?.toxin&&m.isPoisoned)k*=1.08;
@@ -172,6 +219,7 @@ const frontier=(()=>{
     charge:['余能回收','每次开波恢复 3 技能点'],
     aegis:['屏障电池','每次开波补充 4 点护盾，最多 100 点']
   };
+  function inventory(){return gameData.rogue?.relics}
   function relic(m){
     const run=gameData.rogue;
     if(!run||m.relicClaimed||!m.form)return;
@@ -183,17 +231,18 @@ const frontier=(()=>{
     bag[key]=true;sessionNotice('获得遗物 · '+relics[key].join('  '));
   }
   function boss(m){
-    if(!gameData.rogue&&!practice?.form&&!practice?.gauntlet)return;
-    const wave=m.spawnWave,forms=Object.keys(atlas.forms);
-    m.form=practice?.form||(practice?.gauntlet?forms[(wave-1)%6]:forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length]);
+    const special=operations.milestone(m.spawnWave);
+    if(!special&&!gameData.rogue&&!practice?.form&&!practice?.gauntlet)return;
+    const wave=m.spawnWave,forms=Object.keys(atlas.forms).filter(id=>id!=='终焉之眼');
+    m.form=special||practice?.form||(practice?.gauntlet?forms[(wave-1)%6]:forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length]);
     m.name=m.form+'领主';m.formTime=0;
-    invasion.prepare(m);
+    invasion.prepare(m);operations.prepare(m);
     advanceBoss(m,0);
     sessionNotice(m.form+' · '+atlas.forms[m.form][1]);
   }
   function advanceBoss(m,dt=gameData.effectiveDeltaTime){
     m.formTime+=dt;
-    atlas.advance(m);
+    atlas.advance(m);operations.finalBoss(m);
     if(m.form==='铁壁')m.phaseHint=m.formTime%5<3?'装甲':'破绽';
     if(m.form==='时隙'&&!m.rewound&&m.health<=m.maxHealth*.5){
       m.rewound=true;m.phaseHint='跃迁';m.speed*=1.18;
@@ -205,7 +254,7 @@ const frontier=(()=>{
     if(m.form==='虫母')m.phaseHint=m.health<=m.maxHealth*.5?'孵化':'虫母';
   }
   function spawn(fn){
-    const g=gameData,bag=g.rogue?.relics,day=practice?.duel?.seed||practice?.race?.seed||mapConfigs[g.selectedMap].day;
+    const g=gameData,bag=inventory(),day=practice?.duel?.seed||practice?.race?.seed||mapConfigs[g.selectedMap].day;
     if(bag?.charge)g.skillPoints=Math.min(100,g.skillPoints+3);
     if(bag?.aegis)addCoreShield(4);
     if(bag){updateGameInfo();refreshEnergy()}
@@ -261,6 +310,7 @@ const frontier=(()=>{
   }
   function archive(won){
     if(practice)return;
+    if(operations.isolated()){operations.archive(won);return}
     const g=gameData,b=fieldOps.log();
     if(b.recorded===g.currentWave)return;
     b.recorded=g.currentWave;
@@ -288,8 +338,6 @@ const frontier=(()=>{
     for(const points of lines){
       if(!Array.isArray(points)||points.length<2||points.length>216)throw Error('每条路线至少要有起点和终点');
       for(const point of points)if(!Array.isArray(point)||point.length!==2||point.some((n,i)=>!Number.isInteger(n)||n<0||n>=(i?12:18)))throw Error('坐标超出战场');
-      const [x,y]=points.at(-1);
-      if(x!==0&&x!==17&&y!==0&&y!==11)throw Error('核心必须位于地图最外围');
       starts.add(points[0].join());ends.add(points.at(-1).join());
     }
     const map=makeMap('自制战区','#5ad5bc',...lines);
@@ -303,7 +351,7 @@ const frontier=(()=>{
   let lines=[[]];
   function editor(){
     main.innerHTML=`<div class="op-pair"><div><canvas id="edit-map" class="op-board"></canvas><p id="edit-msg" role="status"></p></div><div class="op-controls"><h3>路线编辑器</h3>
-      <p>首次点格子放入口，再点同行或同列的拐点。最后一格是外围核心。每路至少 10 格，最多 5 路，可共用核心。</p>
+      <p>点任意格放入口，再点同行或同列的拐点。最后一格为核心，也可放在地图内部。每路至少 10 格，最多 5 路，可共用核心。</p>
       <div class="op-line"><button id="edit-undo">撤销</button><button id="edit-new">新增路线</button><button id="edit-clear">清空</button></div>
       <div class="op-line"><button id="edit-in">导入地图</button><button id="edit-out">导出地图</button></div>
       <button id="edit-play">使用地图 → 选择难度</button></div></div>`;
@@ -559,9 +607,15 @@ const frontier=(()=>{
       startInSlot('normal');
     };
   }
-  function show(key){
+  function show(key,previewType){
+    const fromBook=key==='models'&&!!previewType;
+    const title=fromBook?'炮塔图鉴':'战术工坊';
+    lab.setAttribute('aria-label',title);
+    lab.querySelector('header h2').textContent=title;
+    lab.querySelector('header small').textContent=fromBook?'选择等级与进化路线，查看对应属性和技能':'关卡设计 · 阵容演练 · 战斗记录';
+    lab.classList.toggle('from-book',fromBook);
     const tabs={editor:['地图编辑',editor],training:['沙盒演练',training],gauntlet:['首领远征',gauntlet],trials:['战术试炼',()=>trials.show(main)],race:['竞速防线',()=>race.show(main)],lanes:['变轨防线',()=>atlas.switchboard(main)],
-      models:['进化图鉴',()=>atlas.gallery(main)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory],voyage:['远征战役',()=>voyage.show(main)]};
+      models:['进化图鉴',()=>atlas.gallery(main,previewType)],daily:['每日挑战',daily],career:['生涯档案',()=>atlas.career(main)],history:['历史战报',showHistory],voyage:['远征战役',()=>voyage.show(main)]};
     const nav=lab.querySelector('nav');nav.replaceChildren();
     for(const [id,[title]] of Object.entries(tabs)){
       const button=document.createElement('button');
@@ -609,13 +663,13 @@ const frontier=(()=>{
         }
       }
       for(const [id,[name,desc]] of Object.entries(relics)){
-        const p=document.createElement('p');p.textContent=(gameData.rogue?.relics?.[id]?'◆ ':'◇ ')+name+' · '+desc;section.append(p);
+        const p=document.createElement('p');p.textContent=(inventory()?.[id]?'◆ ':'◇ ')+name+' · '+desc;section.append(p);
       }
     };
   }
-  function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)}
-  return {init,show,start,leave,rehearse,simulate,comparison,compareFrame,combatRoll,preparingDuel,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
-    validBuild,canEvolve,evolve,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
+  function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)*(masteryById[t.mastery]?.effect==='repair'?1.12:1)}
+  return {relics,inventory,init,show,start,leave,rehearse,simulate,comparison,compareFrame,combatRoll,preparingDuel,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,branchInfo,masteryProfiles,masteryById,confirmEvolve,mapFrom,
+    buildPower,buildRange,buildRate,buildImpact,validBuild,canEvolve,evolve,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
     escort:()=>practice?.gauntlet?escorts[gameData.currentWave-1]:null,
     get practice(){return practice}};
 })();

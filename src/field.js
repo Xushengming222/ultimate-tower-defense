@@ -447,26 +447,28 @@ const fieldOps=(()=>{
     }
     function evolution(units){
       const details=$('op-evolution'),list=$('op-paths'),eligible=units.filter(ready);
-      details.querySelector('summary').textContent='批量进化 · '+eligible.length+' 座可选';
+      details.querySelector('summary').textContent='同种建筑批量选分支 · '+eligible.length+' 座可选';
       list.replaceChildren();
       if(!eligible.length){list.textContent='选中 20 级建筑解锁分支，已有分支的 40 级建筑可选专精。';return}
       const options=new Map();
       for(const t of eligible)for(const id of frontier.paths(t)){
-        if(!options.has(id))options.set(id,[]);
-        options.get(id).push(t);
+        const key=t.type+'|'+id;
+        if(!options.has(key))options.set(key,{id,towers:[]});
+        options.get(key).towers.push(t);
       }
-      for(const [id,towers] of options){
-        const [name,desc]=frontier.branches[id],btn=document.createElement('button');
+      for(const {id,towers} of options.values()){
+        const [name,desc]=frontier.branchInfo(towers[0].type,id),btn=document.createElement('button');
         btn.dataset.path=id;
-        btn.innerHTML='<b>'+(towers[0].branch?'40':'20')+' 级 · '+name+'</b><em>'+towers.length+' 座</em><small>'+desc+'</small>';
+        btn.innerHTML='<b>'+(towers[0].branch?'40':'20')+' 级 · '+name+'</b><em>批量应用 · '+towers.length+' 座同类建筑</em><small>'+desc+'</small>';
         btn.onclick=()=>{
           if(!g.isPaused||g.gameState!=='game')return;
           const counts=new Map();
           for(const t of towers)counts.set(label(t),(counts.get(label(t))||0)+1);
           const names=[...counts].map(([s,n])=>s+' × '+n).join('、');
-          if(!confirm('为 '+towers.length+' 座建筑选择「'+name+'」？\n'+names+'\n'+desc+'。免费，本局无法更换。'))return;
-          if(!frontier.evolve(towers,id))return refresh('所选建筑已变化，请重新选择。');
-          showBattleIntel();refresh('已为 '+towers.length+' 座建筑选择「'+name+'」。');
+          frontier.confirmEvolve(towers,id,()=>{
+            if(!frontier.evolve(towers,id))return refresh('所选建筑已变化，请重新选择。');
+            showBattleIntel();refresh('已为 '+towers.length+' 座建筑选择「'+name+'」。');
+          });
         };
         list.append(btn);
       }
@@ -593,6 +595,7 @@ const fieldOps=(()=>{
     return !frontier.practice&&[1,3,5,10,15].includes(seconds)?seconds*1000:g.waveDelay;
   }
   function autoWave(){
+    if(operations.last())return;
     const g=gameData,b=g.gameStats.field,p=b?.prefs;
     if(!p?.chain||b.groupBreached||p.manual||frontier.practice||!g.isWaveActive||g.isPaused||g.isGameOver||
        g.isVictory||g.rogue?.offer||pending||g.coreHealth<=0||g.gameState!=='game')return;
@@ -752,6 +755,7 @@ function fieldValidate(file){
   for(const k of ['towers','monsters','projectiles','effects','explosions','skills','playerSkills','towerTypes','monsterTypes','pendingActions'])if(!Array.isArray(s[k]))throw Error();
   if(map.rotation!==undefined&&![3,5,8].includes(map.rotation))throw Error();
   if(s.monsters.some(m=>m.form&&!Object.hasOwn(atlas.forms,m.form)))throw Error();
+  if(!operations.valid(s,map))throw Error();
   const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<18&&p.y>=0&&p.y<12;
   if(!Array.isArray(map.routes)||map.routes.length>32||map.path!==map.routes[0]||map.routes.some(r=>!Array.isArray(r)||r.length<2||r.length>216||!r.every(validPoint)))throw Error();
   for(const k of ['towerTypes','monsterTypes','skills','playerSkills']){

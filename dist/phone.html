@@ -4132,6 +4132,8 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 .wave-review button[aria-pressed=true]{background:#614332;color:#ffdeb0}
 .wave-list{max-height:42vh;overflow:auto;overscroll-behavior:contain;font-size:13px;margin-top:8px}
 .wave-list>div{display:grid;grid-template-columns:auto 1fr;text-align:right;gap:4px;padding:9px;border-top:1px solid #2b415b}
+.wave-routes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.wave-routes button{min-height:36px;font-size:12px;color:#bcdbff}
 .wave-list strong{text-align:left;color:#9ce8d7}
 .wave-list .wave-loss{background:#3b2c2c;color:#ffbc91}
 .wave-list small{grid-column:1/-1;font-size:12px;text-align:left}
@@ -17945,6 +17947,12 @@ const fieldOps=(()=>{
     const shield=drain+Math.min(g.coreShield-drain,damage);
     const row=book.ledger.findLast(item=>item.wave===wave);
     if(row?.lost!=null){
+      if(lane>=0){
+        const lanes=row.lanes??=[];
+        let entry=lanes.find(e=>e.lane===lane&&e.air===!!m.isFlying);
+        if(!entry){entry={lane,air:!!m.isFlying,count:0};lanes.push(entry)}
+        entry.count++;
+      }
       row.lost++;row.shield+=shield;row.life+=Math.min(g.coreHealth,damage+drain-shield);
     }
     const history=book.impacts??=[];
@@ -18105,7 +18113,33 @@ const fieldOps=(()=>{
         heading.textContent=trials.label(r.wave);
         count.textContent='击杀 '+kills+' · 漏怪 '+loss(r.lost);
         stats.textContent='盾 −'+loss(r.shield)+'　生命 −'+loss(r.life)+'　金币 +'+num(next.income-r.income)+' / −'+num(next.spent-r.spent);
-        line.append(heading,count,stats);list.append(line);
+        line.append(heading,count,stats);
+        if(r.lanes?.length){
+          const routes=document.createElement('div');
+          routes.className='wave-routes';
+          for(const {lane,air,count} of r.lanes.slice().sort((a,b)=>b.count-a.count)){
+            if(!mapConfigs[gameData.selectedMap].routes[lane])continue;
+            const link=document.createElement('button');
+            link.textContent=String.fromCharCode(65+lane)+' 线 · '+(air?'空中':'地面')+' ×'+count+' ↗';
+            link.onclick=()=>{
+              const top=list.scrollTop;
+              coverage.mount(body,board,()=>{
+                review();
+                const restored=body.querySelector('.wave-review');
+                restored.open=true;
+                restored.querySelector('button').setAttribute('aria-pressed',String(only));
+                restored.addEventListener('toggle',()=>{
+                  restored.scrollIntoView({block:'nearest'});
+                  restored.querySelector('.wave-list').scrollTop=top;
+                },{once:true});
+              },air,undefined,undefined,lane);
+              body.querySelector('.review-tabs')?.scrollIntoView({block:'nearest'});
+            };
+            routes.append(link);
+          }
+          line.append(routes);
+        }
+        list.append(line);
       }
       if(!list.childElementCount)list.textContent=only?'没有符合条件的漏怪记录':'暂无波次记录';
     }
@@ -21028,7 +21062,7 @@ const orders=(()=>{
 </script>
   <script>
 // 显示版本号
-console.log('终极塔防 V7.4.1');
+console.log('终极塔防 V7.4.2');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -21099,7 +21133,7 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V7.4.1';
+  versionElement.textContent = 'V7.4.2';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();

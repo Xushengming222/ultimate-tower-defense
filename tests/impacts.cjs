@@ -28,9 +28,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await press('.impact-jump');await press('.impact-body button');
    assert.equal(await page.inputValue('#cov-route'),'1');assert.equal(await page.inputValue('#cov-type'),'anti-air');
    await press('.review-tabs button:first-child');await page.selectOption('.op-impact select','1');
-   await press('.wave-review summary');await press('.wave-review button');
+   await press('.wave-review summary');await press('.wave-review button[aria-pressed]');
    assert.equal(await page.locator('.wave-list>div').count(),2);
    assert.match(await page.innerText('.wave-list'),/盾 −27.*生命 −34/);
+   const links=page.locator('.wave-routes button');
+   assert.equal(await links.count(),3);
+   await links.filter({hasText:'地面 ×2'}).click();
+   assert.equal(await page.inputValue('#cov-route'),'1');assert.equal(await page.inputValue('#cov-type'),'energy');
+   await press('.review-tabs button:first-child');
+   await page.waitForSelector('.wave-review[open] .wave-routes button');
+   assert.equal(await page.locator('.wave-list>div').count(),2);
+   await links.first().click();
+   assert.equal(await page.inputValue('#cov-type'),'anti-air');
+   await press('.review-tabs button:first-child');
+   await page.waitForSelector('.wave-review[open] .wave-routes button');
    await page.evaluate(()=>{
     document.getElementById('field-ops').close();saveSession();resumeSession(1);
     if(fieldOps.log().impacts.length!==4||fieldOps.log().ledger[0].lost!==3)throw Error('lost impacts');

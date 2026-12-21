@@ -94,6 +94,12 @@ const fieldOps=(()=>{
     const shield=drain+Math.min(g.coreShield-drain,damage);
     const row=book.ledger.findLast(item=>item.wave===wave);
     if(row?.lost!=null){
+      if(lane>=0){
+        const lanes=row.lanes??=[];
+        let entry=lanes.find(e=>e.lane===lane&&e.air===!!m.isFlying);
+        if(!entry){entry={lane,air:!!m.isFlying,count:0};lanes.push(entry)}
+        entry.count++;
+      }
       row.lost++;row.shield+=shield;row.life+=Math.min(g.coreHealth,damage+drain-shield);
     }
     const history=book.impacts??=[];
@@ -254,7 +260,33 @@ const fieldOps=(()=>{
         heading.textContent=trials.label(r.wave);
         count.textContent='击杀 '+kills+' · 漏怪 '+loss(r.lost);
         stats.textContent='盾 −'+loss(r.shield)+'　生命 −'+loss(r.life)+'　金币 +'+num(next.income-r.income)+' / −'+num(next.spent-r.spent);
-        line.append(heading,count,stats);list.append(line);
+        line.append(heading,count,stats);
+        if(r.lanes?.length){
+          const routes=document.createElement('div');
+          routes.className='wave-routes';
+          for(const {lane,air,count} of r.lanes.slice().sort((a,b)=>b.count-a.count)){
+            if(!mapConfigs[gameData.selectedMap].routes[lane])continue;
+            const link=document.createElement('button');
+            link.textContent=String.fromCharCode(65+lane)+' 线 · '+(air?'空中':'地面')+' ×'+count+' ↗';
+            link.onclick=()=>{
+              const top=list.scrollTop;
+              coverage.mount(body,board,()=>{
+                review();
+                const restored=body.querySelector('.wave-review');
+                restored.open=true;
+                restored.querySelector('button').setAttribute('aria-pressed',String(only));
+                restored.addEventListener('toggle',()=>{
+                  restored.scrollIntoView({block:'nearest'});
+                  restored.querySelector('.wave-list').scrollTop=top;
+                },{once:true});
+              },air,undefined,undefined,lane);
+              body.querySelector('.review-tabs')?.scrollIntoView({block:'nearest'});
+            };
+            routes.append(link);
+          }
+          line.append(routes);
+        }
+        list.append(line);
       }
       if(!list.childElementCount)list.textContent=only?'没有符合条件的漏怪记录':'暂无波次记录';
     }

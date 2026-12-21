@@ -41,7 +41,7 @@ const unitArt = (() => {
     const pen = brushes(c, matte ? adjustColorBrightness(color||rim,-8) : color||rim,matte);
     if (kind==='base') {
       chassis(pen);
-      if (skin!=='default') skinFrame(pen,skin);
+      if (skin!=='default') {skinFrame(pen,skin);skinTexture(pen,skin,0,type)} 
     } else if (kind==='head') {
       c.save();
       if(tier) rankArmor(pen,tier,skin);
@@ -50,11 +50,11 @@ const unitArt = (() => {
       else turret(pen,type,tier);
       c.restore();
       if (tier&&!build?.branch) {c.save();equipment(pen,type,tier);c.restore()}
-      if (skin!=='default') fittings(pen,type,skin);
+      if (skin!=='default') {fittings(pen,type,skin);skinTexture(pen,skin,tier,type)} 
       if(build?.branch)evolutionKit(pen,tier,build,skin);
     }
     else if(form)champion(pen,form,build.twinSide??build.echo);
-    else enemy(pen,type);
+    else {enemy(pen,type);enemyBadge(pen,type);} 
     if(matte){
       c.save();c.globalCompositeOperation='source-atop';c.fillStyle='rgba(12,27,46,.12)';c.fillRect(-40,-40,80,80);c.restore();
     }
@@ -119,6 +119,55 @@ const unitArt = (() => {
       c.restore();
     }
     return {c,color,paint,bright,metal,dark,path,line,disk,mirror,glow};
+  }
+
+  // 皮肤改变装甲轮廓，等级配件随炮头旋转。仅生成缓存图时绘制。
+  function skinTexture(p,skin,tier,type){
+    const {c,line,disk,path,color,bright,metal,dark}=p;
+    c.save();c.globalAlpha=.72;
+    const mark=skin==='gold'?'#ffe7a2':skin==='neon'?'#52fff2':skin==='crystal'?'#e8fbff':skin==='shadow'?'#bd8cff':
+      skin==='rainbow'?'#ffcf65':skin==='cyber'?'#9affae':skin==='dragon'?'#ffb96e':skin==='phoenix'?'#ffe68a':
+      skin==='galaxy'?'#f0e5ff':skin==='mech'?'#d4e4ec':skin==='elemental'?'#8af7dc':bright;
+    switch(skin){
+      case 'gold': for(const x of [-12,0,12])disk(x,27,1.7,mark,null);break;
+      case 'neon': line('M-24 24H-10L-5 29H9L14 24H25',mark,2);break;
+      case 'crystal': path('M-20 24L-13 30L-6 24L1 30L8 24L15 30L22 24',null,mark,2);break;
+      case 'shadow': line('M-24 28L-13 20M-8 30L3 22M9 29L21 21',mark,2.4);break;
+      case 'rainbow': ['#ff718f','#ffd35d','#67e6c5'].forEach((v,i)=>line('M'+(-20+i*12)+' 27h8',v,3));break;
+      case 'cyber': for(let x=-21;x<=18;x+=8)line('M'+x+' 23v7',mark,2);break;
+      case 'dragon': path('M-22 25Q-16 18 -10 25T2 25T14 25T26 25',null,mark,2.2);break;
+      case 'phoenix': path('M-20 29Q-13 17 -6 28Q1 16 8 28Q15 18 22 29',null,mark,2);break;
+      case 'galaxy': for(const [x,y] of [[-18,26],[0,21],[17,28]])disk(x,y,1.5,mark,null);break;
+      case 'mech': for(const x of [-20,-10,0,10,20]){disk(x,27,2,dark,mark,1);line('M'+x+' 27v-5',metal,1.3)}break;
+      case 'elemental': path('M-20 28Q-14 17 -8 28Q0 17 8 28Q16 17 22 28',null,mark,2.2);break;
+    }
+    if(tier>0){line('M-28 -29H'+(-28+tier*10),mark,1.5);line('M'+(28-tier*10)+' 29H28',mark,1.5)}
+    c.restore();
+  }
+
+  // 低密度时仍保持小怪轮廓清晰，高密度时只绘制一次缓存图。
+  function enemyBadge(p,type){
+    const {c,line,disk,path,bright,metal,ink}=p;
+    const accent=bright||'#d9f4ff';c.save();c.globalAlpha=.88;
+    switch(type){
+      case 'normal':disk(0,22,2.2,accent,ink,1);break;
+      case 'fast':line('M-12 23L-4 19L4 23L12 19',accent,2.5);break;
+      case 'heavy':case 'mech':for(const x of [-7,0,7])line('M'+x+' 19v7',accent,2.2);break;
+      case 'shield':case 'shielder':path('M-9 20H9L6 29L0 32L-6 29Z',null,accent,2);break;
+      case 'healer':line('M0 19v11M-6 25H6',accent,2.5);break;
+      case 'poisoner':disk(0,24,4,accent,ink,1);disk(-1,23,1,metal,null);break;
+      case 'ghost':line('M-15 24Q-8 19 0 25T15 24',accent,2);break;
+      case 'drone':line('M-14 25H14M-7 20L0 27L7 20',accent,1.8);break;
+      case 'bomber':disk(0,24,5,accent,ink,1.3);line('M0 20v8',ink,1.5);break;
+      case 'teleporter':case 'phase':c.beginPath();c.arc(0,24,7,.2,2.9);c.strokeStyle=accent;c.lineWidth=2;c.stroke();break;
+      case 'adaptive':case 'carapace':path('M-12 24L-6 19L0 25L6 19L12 24',null,accent,2);break;
+      case 'phalanx':case 'bulwark':path('M-11 20L0 17L11 20L8 29L0 32L-8 29Z',null,accent,2);break;
+      case 'scavenger':case 'vampire':line('M-10 20L0 29L10 20',accent,2.4);break;
+      case 'decoy':case 'escort':line('M-12 28L0 20L12 28',accent,2);break;
+      case 'besieger':case 'breaker':line('M-12 20H12M-8 25H8M-4 30H4',accent,2);break;
+      default:disk(0,24,2,accent,ink,1);
+    }
+    c.restore();
   }
 
   // 皮肤改变装甲轮廓，等级配件随炮头旋转。仅生成缓存图时绘制。

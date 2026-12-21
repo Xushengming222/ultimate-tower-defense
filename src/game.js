@@ -2334,6 +2334,9 @@ function generateTowerSelection() {
     const towerOption = document.createElement('div');
     towerOption.className = 'tower-option';
     towerOption.dataset.id = tower.id;
+    towerOption.setAttribute('role','button');
+    towerOption.tabIndex=0;
+    towerOption.setAttribute('aria-label',tower.name+'，'+towerRoles[tower.id]+'，'+tower.price+' 金币');
     towerOption.innerHTML = `
       <h3>${tower.name}</h3>
       <p>价格: ${tower.price} 金钱</p>
@@ -2367,6 +2370,7 @@ function generateTowerSelection() {
       gameData.buildHoverStartTime = 0;
     });
 
+    towerOption.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();towerOption.click()}});
     towerSelection.appendChild(towerOption);
   });
   buildFilters(towerSelection);
@@ -2392,6 +2396,8 @@ function generateSkillSelection() {
     skillOption.dataset.id = skill.id;
     skillOption.dataset.key = skillKeyMap[skill.id] || '';
     skillOption.dataset.description = skill.description;
+    skillOption.setAttribute('role','group');
+    skillOption.setAttribute('aria-label',skill.name+'，'+skill.description);
 
     const currentCooldown = gameData.skillCooldowns[skill.id] || 0;
     const isOnCooldown = currentCooldown > 0;
@@ -3504,6 +3510,8 @@ function updateBossHealthBar() {
     row.firstChild.style.transform='scaleX('+Math.min(1,boss.health/boss.maxHealth)+')';
     const repeated=repeats.has(boss.spawnWave);
     const title=boss.form||hint||'BOSS';
+    row.dataset.form=boss.form||'';
+    row.dataset.mark=(boss.form||'首').slice(0,1);
     row.children[1].textContent=title+' · '+(trials.active()?trials.label(boss.spawnWave):(boss.spawnWave??g.currentWave)+'波')+(repeated?' #'+(i+1):'');
     row.children[2].textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
     const pathText=Number.isFinite(left)?(cores.length>1&&core?core+' 号核心 · ':'距核心 ')+left+' 格':'';

@@ -2227,7 +2227,7 @@ html[data-device="desktop"] #game-canvas {flex:none}
   #map-screen .map-card h3 span {display:block;margin:2px 0 0}
 }
 .rogue-row {margin-top:12px;border-top:1px solid #304665;padding-top:12px}
-#rogue-toggle {border-radius:20px;background:#213651;color:#c5d4ea;border:1px solid #476182;font-size:14px;padding:7px 20px}
+#rogue-toggle,#recruit-toggle {border-radius:20px;background:#213651;color:#c5d4ea;border:1px solid #476182;font-size:14px;padding:7px 20px}
 #rogue-toggle[aria-pressed=true] {background:#37295d;color:#d8bdff;border-color:#a67bf8}
 #rogue-draft {margin:auto;width:min(92vw,840px);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#182b49,#0b1426);color:#edf5ff;border-radius:24px;border:1px solid #526d9e;padding:28px;box-shadow:0 28px 110px #0009}
 #rogue-draft::backdrop {background:#030919c9;backdrop-filter:blur(5px)}

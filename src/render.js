@@ -443,6 +443,11 @@ function renderTowers() {
     const active = progress >= 0 && progress < 1;
     const recoil = active && heavyGuns.has(tower.type) ? .09*size*Math.sin(Math.PI*Math.sqrt(progress)) : 0;
     unitArt.drawTower(ctx,tower.type,x,y,size,angle,recoil,tower.level,undefined,tower);
+    if(tower.type==='capacitor'){
+      const charge=chargeRatio(tower);
+      ctx.save();ctx.lineWidth=Math.max(1.5,size*.053);ctx.strokeStyle=charge===1?'#ffe8a7':'#d5a55b';
+      ctx.beginPath();ctx.arc(x,y,size*.41,Math.PI*.65,Math.PI*(.65+.7*charge));ctx.stroke();ctx.restore();
+    }
     drawSquadBadge(tower,x,y,size);
     if(tower.jamUntil>gameData.skillClock||tower.silenceUntil>gameData.skillClock){
       ctx.save();ctx.translate(x,y);ctx.strokeStyle='#dfa1ff';ctx.lineWidth=2;ctx.setLineDash([3,3]);
@@ -670,7 +675,7 @@ function getMonsterColorRGB(type) {
 
 // 只合并画面，不改战斗列表。高密度时隔离空军、支援单位、精英、隐身和首领。
 const crowdLife=[],crowdMax=[];
-const crowdSupport=new Set(['shield','shielder','healer','mender','priest','jammer','summoner','ice-mage','reaper','parasite']);
+const crowdSupport=new Set(['shield','shielder','healer','mender','priest','jammer','summoner','ice-mage','reaper','parasite','phalanx','besieger']);
 const crowdSlots=new Map(),crowdUnits=[],crowdCounts=[],crowdBosses=[];
 const crowdTypeIds=new Map(gameData.monsterTypes.map((t,i)=>[t.id,i+1]));
 function visibleCrowd(monsters,compact=false) {
@@ -722,7 +727,9 @@ function renderMonsters() {
       ctx.fillStyle = '#050a1688';
       ctx.beginPath();ctx.ellipse(x,y+s*.29,s*.38,s*.14,0,0,Math.PI*2);ctx.fill();
     }
-    unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
+    if(m.egg&&m.waitUntil>gameData.skillClock){
+      ctx.fillStyle='#8bc780';ctx.strokeStyle='#182e2c';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,s*.25,s*.36,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#354f41';ctx.beginPath();ctx.arc(x,y,s*.11,0,Math.PI*2);ctx.fill();
+    }else unitArt.stamp(ctx,'enemy',m.type,x,y,s,0,'default',m.form?m:null);
     if(m.linkEnd)links.paint(ctx,m,x,y,s);
     invasion.paint(ctx,m,x,y,s);
     if(m.form)atlas.telegraph(ctx,m,x,y,s);
@@ -886,7 +893,8 @@ function evolveAmmo(c,f,branch,mastery,shell){
 function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null) {
   if (kind==='hostile') skin='default';
   const evolved=kind!=='hostile'&&build?.branch;
-  const key = skin+'/'+kind+'/'+paint+(evolved?'/'+evolved+'/'+(build.mastery||''):'');
+  const tier=kind==='capacitor'||kind==='glaive'?Math.floor((build?.level||1)/10):0;
+  const key = skin+'/'+kind+'/'+tier+'/'+paint+(evolved?'/'+evolved+'/'+(build.mastery||''):'');
   if (ammoSprites.has(key)) return ammoSprites.get(key);
   const hostile = kind === 'hostile';
   const nuke = kind === 'howitzer';
@@ -955,6 +963,17 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
     poly(shell,[13,-5,17,-5,39,0,17,5,13,5]);
     c.fillStyle='#fff';c.fillRect(-32,-3,44,2);
     for(const x of [-35,-30,1]){c.fillStyle=color;c.fillRect(x,-7,3,14)}
+  } else if(kind==='capacitor') {
+    poly(metal,[-33,0,-15,-11,11,-10,33,0,11,10,-15,11],dark);
+    disc(6,0,13,dark);disc(6,0,10,shell);disc(7,0,5,'#fff5ce');
+    for(let i=0;i<=tier;i++){c.save();c.translate(-i*4,0);ring(17,shell,2,2.32,3.96);c.restore()}
+  } else if(kind==='glaive') {
+    c.save();const blades=2+Math.min(3,Math.ceil(tier/2));
+    for(let i=0;i<blades;i++){
+      poly(metal,[-7,-3,-10,-22,5,-32,24,-29,2,-20,6,-4],dark);
+      poly(shell,[-5,-5,-6,-21,12,-29,-1,-18,3,-5]);c.rotate(tau/blades);
+    }
+    c.restore();disc(0,0,10+tier,dark);ring(7+tier,shell,3);disc(0,0,4,'#dffaf5');
   } else if(kind==='hunter') {
     poly(metal,[-30,-5,4,-5,12,-12,38,0,12,12,4,5,-30,5],dark);
     poly(shell,[-34,-13,-9,0,-34,13,-27,0],dark);
@@ -1008,7 +1027,28 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
   f.fillStyle=trail;f.beginPath();f.moveTo(48,-10);
   f.bezierCurveTo(25,-18,4,-3,-48,0);f.bezierCurveTo(-6,4,27,17,48,10);f.fill();
   f.fillStyle='#fffde4';f.beginPath();f.moveTo(48,-5);f.lineTo(3,0);f.lineTo(48,5);f.fill();
-  if (ammoStyles[skin]) decorateAmmo(c,f,ammoStyles[skin],skin,paint);
+  if (ammoStyles[skin]) {
+    // 回旋刃的主题装饰位于轮心，蓄能弹的翼饰收向尾部，露出电芯和级别标志。
+    c.save();
+    if(kind==='glaive')c.scale(.6,.6);
+    if(kind==='capacitor'){c.translate(-9,0);c.scale(.85,.8)}
+    decorateAmmo(c,f,ammoStyles[skin],skin,paint);
+    c.restore();
+  }
+  if(kind==='capacitor'){
+    c.save();c.translate(6,0);disc(0,0,12,dark);disc(0,0,8,shell);
+    for(let i=0;i<=tier;i++)ring(11,'#ffecbf',3,-1.45+i*tau/6,-.75+i*tau/6);
+    poly('#fff7dc',[1,-7,-5,1,0,1,-1,7,5,-1,1,-1]);c.restore();
+  }
+  if(kind==='glaive'){
+    c.save();const n=2+Math.min(3,Math.ceil(tier/2));
+    for(let i=0;i<n;i++){
+      if(tier>=2)poly(tier===5?'#ffdb8d':shell,[3,-31,23,-29,10,-25],dark);
+      if(tier>=4)poly('#b8e9ee',[-9,-21,-13,-29,-4,-24]);
+      c.rotate(tau/n);
+    }
+    disc(0,0,11,dark);ring(8,shell,3);disc(0,0,4,'#dffaf5');c.restore();
+  }
   if(evolved)evolveAmmo(c,f,evolved,build.mastery,shell);
   const sprite={body:c.canvas,trail:f.canvas,missile};
   // 保留原有的 256 项上限，避免高波战斗不断生成贴图，同时让首领弹在换皮肤检查时保持稳定引用。
@@ -1018,12 +1058,21 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
 }
 
 const ammoSizes = {howitzer:1.13,hostile:1,rocket:.91,'anti-air':.7,titan:.78,
-  hunter:.65,pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
+  capacitor:.78,glaive:.88,hunter:.65,pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
 
+// 同一落点的敌方齐射只合并重叠的绘制，拦截、命中与伤害仍逐发处理。
+const salvoPixels=new Set();
 function renderProjectiles() {
+  const dense=gameData.projectiles.length>80;
+  salvoPixels.clear();
   const {cellSize,gridOffset,towerSkins,gameSpeed,displaySettings}=gameData;
   const colors=towerSkins.availableSkins[towerSkins.currentSkin].colors;
   for (const p of gameData.projectiles) {
+    if(dense&&p.isBossRocket){
+      const key=(p.target.y*18+p.target.x)*8192+Math.round(p.position.y*4)*96+Math.round(p.position.x*4);
+      if(salvoPixels.has(key))continue;
+      salvoPixels.add(key);
+    }
     const kind=p.isBossRocket?'hostile':p.towerType || p.type;
     const sprite=ammoSprite(kind,colors[kind],towerSkins.currentSkin,p.tower);
     const dest=p.target?.position || p.target;
@@ -1042,17 +1091,25 @@ function renderProjectiles() {
     if(length>0 && (sprite.missile || (displaySettings.particleQuality!=='low' && gameSpeed<8))) {
       ctx.drawImage(sprite.trail,-nozzle-length,-24,length,48);
     }
-    if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
+    if(kind==='glaive')ctx.rotate(gameData.skillClock*.013);
+    else if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
     ctx.drawImage(sprite.body,-48,-40,96,80);
     ctx.restore();
   }
 }
 
 // 绘制爆炸效果
+const blastPixels=new Set();
 function renderExplosions() {
+  blastPixels.clear();
   gameData.explosions.forEach(explosion => {
     const t=Math.min(1,explosion.time*4);
     if (t===1) return;
+    if(gameData.explosions.length>32&&explosion.gridRadius===.75){
+      const key=Math.round(t*8)*8192+Math.round(explosion.gridY*4)*96+Math.round(explosion.gridX*4);
+      if(blastPixels.has(key))return;
+      blastPixels.add(key);
+    }
     ctx.save();
     const {cellSize:s,gridOffset:o}=gameData;
     const radius=explosion.gridRadius==null?explosion.radius:explosion.gridRadius*s;

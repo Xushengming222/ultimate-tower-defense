@@ -244,7 +244,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
     showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `波次完成: +${waveReward}`, '#10B981', 2);
 
     // 检查是否是最后一波
-    const gauntletFinal=(frontier.practice?.gauntlet||voyage.active()) && gameData.currentWave>=frontier.practice.waves;
+    const gauntletFinal=(frontier.practice?.rewind||frontier.practice?.gauntlet||voyage.active()) && gameData.currentWave>=frontier.practice.waves;
     if (frontier.practice?.duel||race.final()||trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
@@ -368,18 +368,21 @@ function updateWaveStatus() {
 }
 
 // 玩家增益与毒师减益独立计算，结束时不覆盖升级或建筑技能。
+function chargeRatio(t){
+  return t.skillActive?1:Math.max(0,Math.min(1,(t.storedCharge||0)/4));
+}
 function shotDamage(tower) {
   const force = gameData.skillClock < gameData.forceUntil ? gameData.forceMultiplier : 1;
   const event = gameData.endlessMode.event;
   const boost = event === 'damageBoost' ? 1.25 : event === 'towerBonus' ? 1.1 : 1;
-  const factor=tower.type==='hunter'?1+.2*(tower.skillActive?5:tower.focusStacks||0):
+  const factor=tower.type==='capacitor'?1+2*chargeRatio(tower):tower.type==='hunter'?1+.2*(tower.skillActive?5:tower.focusStacks||0):
     tower.type==='pierce' && tower.pierceCount?2:1;
   return tower.damage * (voyage.active()?.power||1) * frontier.power(tower) * factor * force * boost * (gameData.rogue?.task?.id==='trial'?1.18:1) * (1+.12*contractRank("power")+.28*contractRank("overdrive")) *
     (tower.isPoisoned ? 0.5 : 1) * (tower.supportDamageMultiplier || 1);
 }
 
 function attackRange(tower) {
-  return tower.range + (voyage.active()?.r.land===4?.5:0) + frontier.range(tower) + .5*contractRank("scope")+contractRank("focus") + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
+  return tower.range + .4*(gameData.draft?.ranks[tower.type||tower.id]||0) + (voyage.active()?.r.land===4?.5:0) + frontier.range(tower) + .5*contractRank("scope")+contractRank("focus") + (gameData.endlessMode.event === 'towerRange' ? 1 : 0);
 }
 
 // 每次修复到半血后可再次触发濒危保护。按实际游玩秒数计时，暂停时冻结。
@@ -556,6 +559,7 @@ function updateTowers() {
     if (tower.type === 'howitzer') return;
     // 保留射击余量。无目标时只保留一发，避免空等后集中补射。
     const dt=elapsed*frontier.rate(tower)*(tower.supportHasteMultiplier||1);
+    if(tower.type==='capacitor')tower.storedCharge=Math.min(4,(tower.storedCharge||0)+gameData.effectiveDeltaTime);
     tower.fireTimer=Math.min(tower.fireTimer||0,tower.fireRate)+dt;
     while(tower.fireRate>=.001 && tower.fireTimer+1e-9>=tower.fireRate){
       const target=findTarget(tower);
@@ -893,6 +897,13 @@ function shootTarget(tower, target) {
       createAAProjectile(tower, target);
       break;
 
+    case 'capacitor':
+      createSniperProjectile(tower,target);
+      tower.storedCharge=0;
+      break;
+    case 'glaive':
+      createPierceProjectile(tower,target);
+      break;
     case 'hunter':
       tower.focusStacks=tower.focusTarget===target?Math.min(5,(tower.focusStacks||0)+1):0;
       tower.focusTarget=target;
@@ -991,7 +1002,8 @@ function createPierceProjectile(tower, target) {
     distance: 0,
     hitTargets: new Set(),
     maxDistance: attackRange(tower),
-    penetration: tower.pierceCount ? 10 : 5,
+    penetration: tower.type==='glaive' ? (tower.skillActive?5:3) : tower.pierceCount ? 10 : 5,
+    empoweredReturn: tower.type==='glaive'&&!!tower.skillActive,
     tower: tower
   };
 
@@ -1252,11 +1264,56 @@ function interceptRocket(rocket) {
   return false;
 }
 
+// 按飞行线段判定。跨过折返点的一帧把余量留给回程，避免倍速改变命中。
+function advanceBlade(projectile,index){
+  const blade=projectile.towerType==='glaive';
+  let travel=projectile.speed*gameData.effectiveDeltaTime;
+  while(travel>0){
+    const step=Math.min(travel,projectile.maxDistance-projectile.distance);
+    const {x, y} = projectile.direction;
+    const hits = [];
+    const half=step/2;
+    const candidates=projectile.hitTargets.size>=projectile.penetration?[]:combatGrid.query(projectile.position.x+x*half,projectile.position.y+y*half,half+.5);
+    for (const monster of candidates) {
+      const dx = monster.position.x - projectile.position.x;
+      const dy = monster.position.y - projectile.position.y;
+      const along = Math.max(0, Math.min(step, dx*x + dy*y));
+      if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
+      if (monster.health<=0 || !validLayer('pierce',monster) || projectile.hitTargets.has(monster)) continue;
+      const rank=dx*x+dy*y, cap=projectile.penetration-projectile.hitTargets.size;
+      if(hits.length===cap && hits[cap-1].along<=rank)continue;
+      let j=hits.length;
+      while(j && hits[j-1].along>rank)j--;
+      hits.splice(j,0,{monster,along:rank});
+      if(hits.length>cap)hits.pop();
+    }
+    for (const {monster} of hits) {
+      if (projectile.hitTargets.size >= projectile.penetration) break;
+      projectile.hitTargets.add(monster);
+      const dealt=blade?projectile.damage:projectile.damage*.5**(projectile.hitTargets.size-1);
+      damageMonster(monster,dealt,false,projectile.towerType,projectile.tower);
+    }
+    projectile.position.x += x * step;
+    projectile.position.y += y * step;
+    projectile.distance+=step;
+    travel-=step;
+    if(projectile.distance+1e-9>=projectile.maxDistance){
+      if(blade&&!projectile.returning){
+        projectile.returning=true;projectile.distance=0;projectile.hitTargets.clear();
+        projectile.direction={x:-x,y:-y};
+        if(projectile.empoweredReturn)projectile.damage*=2;
+        continue;
+      }
+    }else if(blade||projectile.hitTargets.size<projectile.penetration)return;
+    gameData.projectiles.splice(index,1);return;
+  }
+}
+
 function updateProjectiles() {
   for (let i = gameData.projectiles.length - 1; i >= 0; i--) {
     const projectile = gameData.projectiles[i];
 
-    if (projectile.isBossRocket && interceptRocket(projectile)) {
+    if (projectile.isBossRocket && interceptRocket(projectile) || invasion.intercept(projectile)) {
       gameData.projectiles.splice(i,1);
       continue;
     }
@@ -1344,36 +1401,7 @@ function updateProjectiles() {
         break;
 
       case 'pierce': {
-        // 对这一帧飞过的线段做碰撞检测，每发穿刺弹对同一目标只结算一次。
-        const step = Math.min(projectile.speed * gameData.effectiveDeltaTime,
-          projectile.maxDistance - projectile.distance);
-        const {x, y} = projectile.direction;
-        const hits = [];
-        const half=step/2;
-        const candidates=combatGrid.query(projectile.position.x+x*half,projectile.position.y+y*half,half+.5);
-        for (const monster of candidates) {
-          const dx = monster.position.x - projectile.position.x;
-          const dy = monster.position.y - projectile.position.y;
-          const along = Math.max(0, Math.min(step, dx*x + dy*y));
-          if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
-          if (monster.health<=0 || !validLayer('pierce',monster) || projectile.hitTargets.has(monster)) continue;
-          const rank=dx*x+dy*y, cap=projectile.penetration-projectile.hitTargets.size;
-          if(hits.length===cap && hits[cap-1].along<=rank)continue;
-          let j=hits.length;
-          while(j && hits[j-1].along>rank)j--;
-          hits.splice(j,0,{monster,along:rank});
-          if(hits.length>cap)hits.pop();
-        }
-        for (const {monster} of hits) {
-          if (projectile.hitTargets.size >= projectile.penetration) break;
-          projectile.hitTargets.add(monster);
-          const dealt=projectile.damage*.5**(projectile.hitTargets.size-1);
-          damageMonster(monster,dealt,false,projectile.towerType,projectile.tower);
-        }
-        projectile.position.x += x * step;
-        projectile.position.y += y * step;
-        projectile.distance += step;
-        if (projectile.hitTargets.size >= projectile.penetration || projectile.distance >= projectile.maxDistance) gameData.projectiles.splice(i, 1);
+        advanceBlade(projectile,i);
         break;
       }
     }
@@ -1687,7 +1715,7 @@ function healWounded(group,x,y){
     if(dx*dx+dy*dy>4||m.healBlockedUntil>gameData.skillClock)continue;
     const amount=gameData.endlessMode.active?Math.max(8,Math.round(m.maxHealth*.004)):8;
     m.health=Math.min(m.maxHealth,m.health+amount);
-    if(m.twin)m.twin.health=m.health;
+    if(m.twin&&!m.separated)m.twin.health=m.health;
     if(m.health===m.maxHealth)woundedThisStep.delete(m);
   }
 }
@@ -1738,7 +1766,7 @@ function healingSweep(units){
       // 逐次加算以保持小数生命值的舍入顺序。
       while(count--&&m.health<m.maxHealth)m.health+=amount;
       if(m.health>m.maxHealth)m.health=m.maxHealth;
-      if(m.twin)m.twin.health=m.health;
+      if(m.twin&&!m.separated)m.twin.health=m.health;
     }
   }
   return {
@@ -1956,7 +1984,12 @@ function advanceMonsters(sweep) {
       }
 
       invasion.fallen(monster);
-      if(monster.echo){if(gameData.monsters.length>=256)settledDeaths.push(monster);else gameData.monsters.splice(i,1);continue}
+      if(monster.echo){
+        bossDefeated=true;
+        if(gameData.monsters.length>=256)settledDeaths.push(monster);
+        else gameData.monsters.splice(i,1);
+        continue;
+      }
       // 无尽模式统计击杀数
       if (gameData.endlessMode.active) {
         gameData.endlessMode.totalKills++;
@@ -2595,7 +2628,8 @@ function updateExplosions() {
 
     explosion.time += gameData.deltaTime;
 
-    if (explosion.time >= 0.5) {
+    // 动画在 0.25 秒时已完全透明，立即回收。
+    if (explosion.time >= 0.25) {
       gameData.explosions.splice(i, 1);
     }
   }

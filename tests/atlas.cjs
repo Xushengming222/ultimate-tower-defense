@@ -55,7 +55,7 @@ const assert=require('node:assert/strict');
         if(skins!==JSON.stringify(gameData.towerSkins))throw Error('preview changed inventory');
         return total;
       });
-      assert.equal(variants,130);
+      assert.equal(variants,142);
       await press('[data-tab=career]');await press('#career-tabs button:nth-child(3)');
       await fit();await shot('foes');
       assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('#career-list canvas')].slice(0,6).map(c=>c.toDataURL())).size),6);

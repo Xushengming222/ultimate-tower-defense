@@ -600,7 +600,7 @@ const fieldOps=(()=>{
        !g.monsters.length||g.monsters.length>([1,3,5,10].includes(p.tail)?p.tail:3))return;
     const next=g.currentWave+1;
     if(next%20===0||next===g.waveSettings.bossWave||(!g.waveSettings.endlessMode&&next>=CAMPAIGN_WAVES)||
-       g.currentWave%20===0||(g.rogue&&g.currentWave%5===0)||selectingTarget()||coreThreat()||
+       g.currentWave%20===0||((g.rogue||g.draft)&&g.currentWave%5===0)||selectingTarget()||coreThreat()||
        g.monsters.some(m=>m.type==='boss'||m.health<=0))return;
     startWave();
   }
@@ -755,12 +755,19 @@ function fieldValidate(file){
   const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<18&&p.y>=0&&p.y<12;
   if(!Array.isArray(map.routes)||map.routes.length>32||map.path!==map.routes[0]||map.routes.some(r=>!Array.isArray(r)||r.length<2||r.length>216||!r.every(validPoint)))throw Error();
   for(const k of ['towerTypes','monsterTypes','skills','playerSkills']){
-    if(k==='monsterTypes')for(const m of invasionTypes)if(!s[k].some(o=>o.id===m.id))s[k].push({...m});
+    if(k==='towerTypes'||k==='skills')for(const m of gameData[k])if(newWeapons.some(([id])=>id===m.id)&&!s[k].some(o=>o.id===m.id))s[k].push({...m,auto:false});
+    if(k==='monsterTypes')for(const m of [...invasionTypes,...specialistEnemies])if(!s[k].some(o=>o.id===m.id))s[k].push({...m});
     if(s[k].length!==gameData[k].length||gameData[k].some(item=>!s[k].some(o=>o.id===item.id)))throw Error();
   }
   for(const t of s.towers)if(!validPoint(t.position)||!s.towerTypes.some(b=>b.id===t.type)||!Number.isInteger(t.level)||t.level<1||t.level>50||!(t.fireRate>=.001)||!frontier.validBuild(t))throw Error();
   if(s.towers.some(t=>!validSquads(t.squadMask)||t.guardRange!=null&&!orders.validGuard(t.guardRange)||t.autoLevel!=null&&(!Number.isInteger(t.autoLevel)||t.autoLevel<0||t.autoLevel>50)||
     t.targetMode!=null&&typeof t.targetMode!=='string'))throw Error();
+  if(s.draft!=null){
+    const d=s.draft,valid=id=>s.towerTypes.some(t=>t.id===id),list=a=>Array.isArray(a)&&a.every(valid)&&new Set(a).size===a.length;
+    if(!list(d.ids)||d.offer!=null&&!list(d.offer)||!d.ranks||typeof d.ranks!=='object'||
+      (!d.ids.length?d.offer?.length!==9:d.ids.length<5)||!Number.isSafeInteger(d.last)||d.last<0||d.last>s.currentWave||
+      !Number.isSafeInteger(d.rolls??0)||(d.rolls??0)<0||Object.entries(d.ranks).some(([key,n])=>!d.ids.includes(key)||!Number.isInteger(n)||n<1||n>5))throw Error();
+  }
   if(s.rogue?.offer&&!s.rogue.offer.every(id=>Object.hasOwn(expeditionCards,id)||contracts.some(c=>c.id===id)))throw Error();
   if(s.rogue?.task&&!Object.hasOwn(expeditionCards,s.rogue.task.id))throw Error();
   const field=s.gameStats.field;

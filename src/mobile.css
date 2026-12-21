@@ -583,9 +583,9 @@ canvas {
   #back-from-difficulty {height:34px;font-size:14px}
   .brief-map,#mission-levels {padding:9px;border-radius:13px}
   .brief-map strong,.difficulty-button strong {font-size:14px}
-  #mission-preview {height:clamp(44px,calc(100dvh - 275px),136px);object-fit:contain;margin:5px 0}
+  #mission-preview {height:clamp(44px,calc(100dvh - 365px),100px);object-fit:contain;margin:5px 0}
   .mode-row.rogue-row {padding-top:5px;margin-top:6px}
-  #rogue-toggle,#endless-mode-toggle {padding:5px 12px;min-height:34px;font-size:13px}
+  #rogue-toggle,#recruit-toggle,#endless-mode-toggle {padding:5px 12px;min-height:34px;font-size:13px}
   #mission-levels .difficulty-button,.level-labels {padding:0 4px}
   #mission-levels .difficulty-button {height:clamp(36px,11.5dvh,52px);font-size:14px;margin-bottom:5px}
   .briefing small,.level-labels {font-size:11px;line-height:1.35;margin:5px 0 0}

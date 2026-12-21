@@ -70,6 +70,7 @@ const blueprints=(()=>{
       const vouchers=Array.from(g.vouchers);
       let paid=0;
       const result=rows.map(t=>{
+        if(!recruitment.allowed(t.type))return {t,state:'未征召'};
         const type=g.towerTypes.find(b=>b.id===t.type);
         const existing=g.towers.find(o=>o.position.x===t.x&&o.position.y===t.y);
         if(existing)return {t,state:existing.type===t.type?'已建':'占用'};

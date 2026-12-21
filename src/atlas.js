@@ -83,16 +83,16 @@ const atlas=(()=>{
   const forms={
     铁壁:['#a7c3dc','装甲持续 3 秒，随后暴露弱点 2 秒。'],
     时隙:['#9986ff','半血回溯 3 格，随后提速 18%。'],
-    虫母:['#85cb70','每 5 秒召唤，半血后每 3 秒召唤。'],
+    虫母:['#85cb70','沿路产卵，2.2 秒后孵化。半血后召唤和产卵加快，提前清掉虫卵。'],
     棱甲:['#53d7db','正面直击减伤 40%，背面直击增伤 30%。在弯道前后交叉布防。'],
     静默:['#c385ed','锁定附近最多 3 座攻击塔，预警 2 秒后使其攻速降低 45%，持续 3 秒。摧毁首领可取消预警。'],
     熔心:['#fc805b','每 12 次塔击后过热 3 秒，移速降低 25%，受到的建筑直击伤害增加 35%。']
   };
   Object.assign(forms,{
-    虚空巨鲸:['#8b91df','每 5 秒吞噬一只附近小怪，获得 5% 生命值的护盾，最多 15%。'],
-    机械母舰:['#84cedb','携带两座可独立击破的装甲模块，每座提供 25% 减伤。'],
-    深渊双子:['#dc8cbb','双体共享生命，后方分身稍后起步。任一抵达即失败。'],
-    熔岩泰坦:['#ef9156','连续遭受 16 次直击后加速 35%，持续 3 秒。停火一秒可重置蓄热。']
+    虚空巨鲸:['#8b91df','每 5 秒吞噬一只附近小怪，获得 5% 生命值的护盾，最多 15%。半血后每次吞噬时展开 1.8 秒屏障，普通伤害降低 40%。'],
+    机械母舰:['#84cedb','携带两座可独立击破的装甲模块，每座提供 25% 减伤。定期释放无人机拦截锁定母舰的火箭，半血后增至两架。'],
+    深渊双子:['#dc8cbb','半血时分离并平分剩余生命。一方倒下后另一方提速 45%。任一抵达即失败。'],
+    熔岩泰坦:['#ef9156','连续遭受 16 次直击后加速 35%，持续 3 秒。停火一秒可重置蓄热。半血碎甲后提速 20%，普通伤害增加 20%。']
   });
   function facing(m,t){
     const r=monsterRoute(m),p=r[m.pathIndex],q=r[m.pathIndex+1];
@@ -153,19 +153,72 @@ const atlas=(()=>{
     }else invasion.signal(c,m,s);
     c.restore();
   }
+  // 演示只读图鉴数据，不启动战斗或改写战局时钟。
+  function foePreview(type,form){
+    const dialog=document.createElement('dialog');dialog.className='unit-demo';
+    dialog.innerHTML='<header><select aria-label="敌军类型"></select><button aria-label="关闭">×</button></header><canvas width="560" height="270"></canvas><p></p>';
+    document.body.append(dialog);const select=dialog.querySelector('select'),c=dialog.querySelector('canvas').getContext('2d');
+    for(const key of Object.keys(forms))select.add(new Option(key+'领主',key));
+    for(const t of gameData.monsterTypes)if(t.id!=='boss')select.add(new Option(t.name,t.id));
+    select.value=form||type;let frame;
+    function show(){
+      const key=select.value,boss=Object.hasOwn(forms,key),t=gameData.monsterTypes.find(o=>o.id===(boss?'boss':key));
+      dialog.querySelector('p').textContent=boss?forms[key][1]:t.special||'沿路线向核心移动。';
+      cancelAnimationFrame(frame);
+      function draw(now){
+        if(!dialog.open)return;
+        const u=(now%4200)/4200,x=90+380*u;
+        c.clearRect(0,0,560,270);c.fillStyle='#102238';c.fillRect(0,106,560,62);
+        c.fillStyle='#36526b';for(let i=0;i<560;i+=40)c.fillRect(i,136,16,3);
+        const size=boss?138:98;
+        c.save();c.translate(x,135+Math.sin(now*.005)*5);
+        if(key==='burrow'||key==='ghost')c.globalAlpha=u>.54&&u<.8?.35:1;
+        if(key==='虫母')for(let i=1;i<=3;i++){c.fillStyle='#8bc887';c.beginPath();c.ellipse(-56*i-19,8,12,17,0,0,7);c.fill()}
+        if(key==='深渊双子')unitArt.stamp(c,'enemy','boss',-108,42,108,0,'default',{form:key,twinSide:true});
+        if(key==='机械母舰'||key==='decoy')for(const side of [-1,1])unitArt.stamp(c,'enemy','drone',-66,side*(60+Math.sin(now*.003)*14),48);
+        unitArt.stamp(c,'enemy',t.id,0,0,size,0,'default',boss?{form:key}:null);c.restore();
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(draw);
+      }
+      draw(2100);
+    }
+    dialog.onkeydown=e=>e.stopPropagation();select.onchange=show;dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.onclose=()=>{cancelAnimationFrame(frame);dialog.remove()};dialog.showModal();show();
+  }
   function gallery(main){
     const g=gameData;
     main.innerHTML=`<div class="catalog-head"><select id="model-type" aria-label="建筑类型"></select><select id="model-skin" aria-label="皮肤预览"></select></div>
       <div class="catalog-layout"><div class="model-deck">
         <div class="atlas-tabs" id="model-view"><button>整塔</button><button>分支对比</button><button>专精对比</button></div>
-        <canvas width="500" height="330" aria-label="进化效果预览"></canvas><div id="model-title"></div><small id="model-caption"></small><div id="model-level" class="atlas-tabs" aria-label="等级预览"></div></div>
+        <canvas width="500" height="330" aria-label="进化效果预览"></canvas><div id="model-title"></div><button id="model-fire" aria-pressed="false">试射演示</button><small id="model-caption"></small><div id="model-level" class="atlas-tabs" aria-label="等级预览"></div></div>
       <div><h3>Lv.20　选择分支</h3><div id="model-path"></div><h3>Lv.40　选择专精</h3><div id="model-mastery"></div></div></div>
       <p>图鉴仅供预览。每座塔可在战斗中独立选择进化，未解锁皮肤不会被装备。</p>`;
     links.list(main);
     const type=$('model-type'),skin=$('model-skin'),canvas=main.querySelector('canvas'),c=canvas.getContext('2d');
     for(const t of g.towerTypes)type.add(new Option(t.name,t.id,false,t.id==='rocket'));
     for(const s of Object.values(g.towerSkins.availableSkins))skin.add(new Option(s.name,s.id,false,s.id===g.towerSkins.currentSkin));
-    let branch,mastery,level=50,mode=0;
+    let branch,mastery,level=50,mode=0,frame;
+    const fire=$('model-fire');
+    fire.onclick=()=>{fire.setAttribute('aria-pressed',String(fire.getAttribute('aria-pressed')!=='true'));mode=0;paint()};
+    function demo(t){
+      const start=performance.now(),color=g.towerSkins.availableSkins[skin.value].colors[t.type],s=ammoSprite(t.type,color,skin.value,{...t,level});
+      function draw(now){
+        if(!fire.isConnected||!fire.closest('dialog')?.open)return;
+        const u=((now-start)%2600)/2600,blade=t.type==='glaive',phase=Math.min(1,Math.max(0,(u-.22)/.68));
+        c.clearRect(0,0,500,330);c.fillStyle='#18314a';c.fillRect(0,137,500,56);
+        unitArt.stamp(c,'enemy',t.type==='anti-air'?'drone':'heavy',404,165,90);
+        unitArt.drawTower(c,t.type,98,165,133,0,Math.max(0,1-Math.abs(u-.24)*21)*9,level,skin.value,t);
+        if(t.type==='capacitor'&&u<.22){c.beginPath();c.strokeStyle='#e1be6f';c.lineWidth=5;c.arc(98,165,68,-1.57,-1.57+6.28*u/.22);c.stroke()}
+        if(u>=.22&&u<.9){
+          const x=164+(blade?286*(1-Math.abs(phase*2-1)):240*phase);
+          c.save();c.translate(x,165);
+          if(['laser','prism','magnetic'].includes(t.type)){c.fillStyle=color;c.fillRect(0,0,404-x,4);c.drawImage(s.trail,0,-16,404-x,32)}
+          else{if(blade)c.rotate(now*.013);else c.drawImage(s.trail,-89,-22,72,44);c.drawImage(s.body,-40,-33,80,66)}
+          c.restore();
+        }
+        frame=requestAnimationFrame(draw);
+      }
+      draw(start);
+    }
     for(const [i,btn] of [...$('model-view').children].entries()){
       btn.onclick=()=>{mode=i;level=Math.max(level,20*i);paint()};
     }
@@ -183,7 +236,7 @@ const atlas=(()=>{
         unitArt.drawTower(c,t.type,x,ammo?112:135,ids.length>2?114:150,-.44,0,level,skin.value,build);
         if(ammo){
           const color=g.towerSkins.availableSkins[skin.value].colors[t.type];
-          const s=ammoSprite(t.type,color,skin.value,build);
+          const s=ammoSprite(t.type,color,skin.value,{...build,level});
           if(beam){
             c.fillStyle=color||'#b6ebff';c.fillRect(x-56,222,112,3);
             c.drawImage(s.trail,x-56,204,112,38);
@@ -207,7 +260,13 @@ const atlas=(()=>{
       for(const [i,b] of [...$('model-view').children].entries())b.setAttribute('aria-pressed',String(i===mode));
       for(const b of $('model-level').children)b.setAttribute('aria-pressed',String(+b.textContent===level));
       c.clearRect(0,0,500,330);c.lineWidth=1.5;c.strokeStyle='#335676';
-      if(mode)compare(t);
+      cancelAnimationFrame(frame);
+      fire.hidden=supportTowers.has(t.type);
+      if(mode||fire.hidden)fire.setAttribute('aria-pressed','false');
+      const playing=fire.getAttribute('aria-pressed')==='true';
+      fire.textContent=playing?'停止演示':'试射演示';
+      if(playing)demo(t);
+      else if(mode)compare(t);
       else{
         for(const r of [109,127,142]){c.beginPath();c.setLineDash(r===142?[3,10]:[]);c.arc(250,165,r,0,Math.PI*2);c.stroke()}
         c.setLineDash([]);
@@ -334,6 +393,8 @@ const atlas=(()=>{
         for(const [name,[color,desc]] of Object.entries(forms)){
           const icon=unitArt.icon('enemy','boss',1,'default',{form:name});
           add(icon,name+'领主',desc,'击败 '+fmt(p.forms[name]));
+          const row=list.lastElementChild;row.tabIndex=0;row.setAttribute('role','button');row.onclick=()=>foePreview('boss',name);
+          row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click()}};
         }
         for(const t of gameData.monsterTypes)add(unitArt.icon('enemy',t.id),t.name,t.special||'普通敌人','击败 '+fmt(p.foes[t.id]));
       },
@@ -350,5 +411,5 @@ const atlas=(()=>{
     }
     $('career-tabs').firstChild.click();
   }
-  return {stage,route,forecast,mark,switchboard,forms,impact,advance,telegraph,gallery,start,kill,finish,career};
+  return {stage,route,forecast,mark,switchboard,forms,impact,advance,telegraph,foePreview,gallery,start,kill,finish,career};
 })();

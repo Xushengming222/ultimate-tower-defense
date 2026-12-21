@@ -3,13 +3,14 @@ const unitArt = (() => {
   const cache = new Map(), previewCache = new Map();
   const ink = '#060e1d', steel = '#475d79', rim = '#9eb6ce', white = '#f1fcff';
   const towerPaint = {
-    energy:'#398aff', rapid:'#0dd59d', ice:'#5fd5ff', pierce:'#9268ff', laser:'#fb518f',
+    capacitor:'#dda650',glaive:'#3cc4b4',energy:'#398aff', rapid:'#0dd59d', ice:'#5fd5ff', pierce:'#9268ff', laser:'#fb518f',
     rocket:'#ff5549', electro:'#ffbe29', titan:'#d47d44', sniper:'#93adbc', 'anti-air':'#31b8bc',
     flame:'#ff781f', howitzer:'#ffd13f', storm:'#04caec', magnetic:'#aa64ff', prism:'#db74ff',
     poison:'#97de38', shockwave:'#6b83ff', repair:'#32db85',
     beacon:'#f5c451', amplifier:'#bf7cff', bastion:'#5aa9d6'
   };
   const enemyPaint = {
+    phalanx:'#67a9cf',adaptive:'#ab8ade',scavenger:'#c57464',decoy:'#55cbb2',besieger:'#d19b59',
     normal:'#92a9c4', fast:'#13d4a3', heavy:'#6a809d', shield:'#387dff', healer:'#ad7aff',
     drone:'#fa5baa', bomber:'#ff533f', mech:'#5b748b', thief:'#ffad2e', charger:'#46aeff',
     assassin:'#9a63ef', reaper:'#72738d', 'ice-mage':'#59deff', ghost:'#89baca', poisoner:'#a3d640',
@@ -23,7 +24,7 @@ const unitArt = (() => {
   function sprite(kind,type,tier,skin,build,large=false) {
     if(kind==='enemy')skin='default';
     const form=kind==='enemy'&&build?.form;
-    const key = kind+'/'+type+'/'+tier+'/'+skin+(form?'/'+form:build?.branch?'/'+build.branch+'/'+(build.mastery||''):'');
+    const key = kind+'/'+type+'/'+tier+'/'+skin+(form?'/'+form+((build.twinSide??build.echo)?'/echo':''):build?.branch?'/'+build.branch+'/'+(build.mastery||''):'');
     const color = kind === 'enemy' ? (form&&atlas.forms[form]?.[0])||enemyPaint[type] :
       gameData.towerSkins.availableSkins[skin].colors[type] || towerPaint[type];
     // 图鉴单独保留少量高清图层，翻看全部皮肤不会挤出战斗缓存。
@@ -44,14 +45,15 @@ const unitArt = (() => {
     } else if (kind==='head') {
       c.save();
       if(tier) rankArmor(pen,tier,skin);
-      if(build?.branch)evolvedHead(pen,type,tier,build);
+      if(type==='capacitor'||type==='glaive')specialHead(pen,type,tier,skin,build);
+      else if(build?.branch)evolvedHead(pen,type,tier,build);
       else turret(pen,type,tier);
       c.restore();
       if (tier&&!build?.branch) {c.save();equipment(pen,type,tier);c.restore()}
       if (skin!=='default') fittings(pen,type,skin);
       if(build?.branch)evolutionKit(pen,tier,build,skin);
     }
-    else if(form)champion(pen,form);
+    else if(form)champion(pen,form,build.twinSide??build.echo);
     else enemy(pen,type);
     if(matte){
       c.save();c.globalCompositeOperation='source-atop';c.fillStyle='rgba(12,27,46,.12)';c.fillRect(-40,-40,80,80);c.restore();
@@ -173,7 +175,7 @@ const unitArt = (() => {
 
   // 每种炮头有自己的挂点，皮肤组件跟随炮头一起旋转。
   const mounts = {
-    hunter:[-12,14,Math.PI], energy:[16,12,0], rapid:[-14,16,Math.PI], ice:[3,16,-.65],
+    capacitor:[13,16,.15],glaive:[-12,18,Math.PI-.35],hunter:[-12,14,Math.PI], energy:[16,12,0], rapid:[-14,16,Math.PI], ice:[3,16,-.65],
     pierce:[14,12,-.18], laser:[19,11,.3], rocket:[-17,12,Math.PI],
     electro:[16,12,.4], titan:[-7,19,0], sniper:[-17,11,Math.PI],
     'anti-air':[17,15,-.25], flame:[12,14,-.45], howitzer:[10,18,0],
@@ -709,51 +711,44 @@ const unitArt = (() => {
     });
   }
 
-  function champion(p,form){
+  function champion(p,form,echo){
     const {c,path,line,disk,mirror,paint,dark,metal,bright}=p;
-    mirror(()=>{
-      if(form==='铁壁'){
-        path('M-8 -17L-21 -28L-33 -20L-31 14L-20 27L-10 11Z',metal);
-        path('M-20 -21L-28 -16L-25 12L-19 17Z',dark);
-        line('M-23 -14V5',bright,3);
-      }else if(form==='时隙'){
-        path('M-10 -21Q-41 -10 -26 16L-13 23L-23 -3Z',paint);
-        line('M-24 -23L-32 -10M-32 8L-24 22',bright,3);
-      }else if(form==='虫母'){
-        for(const y of [-17,0,17]){
-          c.save();c.translate(-14,y);path('M0 -7L-15 -12L-21 5L-12 0L-3 9Z',paint);disk(-10,-4,3,bright);c.restore();
-        }
-      }else if(form==='棱甲'){
-        path('M-5 -12L-19 -32L-30 -12L-19 18L-5 12Z',paint);
-        path('M-19 -28L-26 -12L-16 -4Z',metal,null);
-        line('M-19 -28L-16 -4L-19 12',white,1.5);
-      }else if(form==='虚空巨鲸'){
-        path('M-7 -10Q-42 -34 -30 -2Q-23 23 -11 20Z',paint);line('M-26 -8Q-24 6 -12 10',bright,3);
-      }else if(form==='机械母舰'){
-        path('M-12 -25H-26L-32 17L-21 25L-11 11Z',metal);for(let y=-14;y<=8;y+=7)line('M-24 '+y+'h8',bright,3);
-      }else if(form==='深渊双子'){
-        disk(-21,-8,13,dark,bright);disk(-22,-8,6,bright);line('M-30 5Q-27 23 -10 24',paint,5);
-      }else if(form==='熔岩泰坦'){
-        path('M-9 -11L-20 -30L-31 -8L-28 18L-16 23Z',metal);line('M-20 -20L-23 -3L-15 4L-22 15',bright,4);
-      }else if(form==='静默'){
-        line('M-13 -3L-26 -13V-28',metal,5);
-        disk(-26,-27,5,bright);
-        path('M-14 -10L-33 0L-22 23L-9 8Z',dark);
-        line('M-23 3L-19 13',bright,3);
-      }else{
-        path('M-7 -10L-28 -29L-25 -8L-34 -12L-25 17L-11 22Z',paint);
-        line('M-22 -12L-18 3L-28 -2L-20 11','#ffca78',3);
-      }
-    });
-    path('M-18 -13L-9 -24H9L18 -13L16 11L0 28L-16 11Z',dark);
-    path('M-17 -8L0 -15L17 -8L10 8L0 14L-10 8Z',paint);
-    path('M-13 -5L0 -1L13 -5L9 5L0 9L-9 5Z',ink);
-    line('M-8 0L-4 2M8 0L4 2',white,3);
-    if(form==='时隙')path('M-7 -23H7L-6 -11H6Z',white,null);
-    else if(form==='虫母')disk(0,-18,6,bright);
-    else if(form==='静默')line('M-7 -16H-3L0 -25L3 -14L6 -18',bright,2);
-    else path('M-12 -17L-15 -30L-6 -24L0 -34L6 -24L15 -30L12 -17L0 -10Z',metal);
-    disk(0,-19,3,bright);
+    switch(form){
+      case '虚空巨鲸':
+        path('M-13 0Q-24 -2 -24 -17Q-34 -14 -35 -30Q-25 -30 -20 -24Q-14 -35 -4 -33Q-5 -23 -16 -17Q-10 -10 3 -16Q28 -23 34 1Q37 20 12 24Q-16 26 -24 7Z',paint);
+        path('M-21 5Q5 16 33 4Q30 25 7 23Q-13 22 -21 5Z',metal);
+        for(let i=0;i<4;i++)line(`M${4+i*6} 11l-3 9`,steel,1.6);
+        path('M-4 3Q-27 5 -29 24Q-11 23 2 10',dark);disk(19,0,4,white);disk(20,0,2,ink,null);line('M-5 -11Q9 -20 23 -10',bright,2);break;
+      case '机械母舰':
+        mirror(()=>{path('M-7 -21L-21 -13L-34 18L-28 25H-9Z',dark);path('M-14 -16L-24 -23L-29 10L-17 15Z',metal);line('M-20 -11L-23 5',ink,6);line('M-20 -11L-23 5',bright,2);line('M-25 23V29',bright,5)});
+        path('M0 -36L13 -15L10 26L0 33L-10 26L-13 -15Z',paint);path('M0 -24L7 -11L5 16H-5L-7 -11Z',dark);line('M0 -10V10M-5 -1L0 -6L5 -1',white,2);line('M-5 23H5',ink,5);break;
+      case '虫母':
+        mirror(()=>{for(let i=0;i<3;i++){c.save();c.translate(-12,-15+i*14);c.rotate(.42-i*.44);path('M0 -4L-15 -10L-23 9L-13 -2L0 5Z',paint);c.restore()}});
+        path('M0 -30C-32 -30 -26 14 0 23C26 14 32 -30 0 -30Z',dark);
+        for(const [x,y] of [[0,-19],[-10,-9],[10,-9],[0,0]])disk(x,y,6,paint,ink,2);
+        path('M-15 9L0 5L15 9L10 25L0 31L-10 25Z',paint);mirror(()=>{disk(-7,15,3,white);path('M-9 20Q-22 28 -5 34L-11 28Z',metal)});break;
+      case '深渊双子':
+        if(echo)c.scale(-1,1);
+        path('M10 -33C-31 -26 -23 16 12 18L-1 34Q-38 20 -31 -12Q-23 -32 10 -33Z',echo?'#80c9df':paint);
+        path('M12 -27L31 -11L27 12L13 25L18 7L5 0Z',dark);disk(1,-3,16,ink,echo?'#97dfec':bright,3);path('M-11 -3Q0 -17 13 -3Q0 11 -11 -3Z',white);disk(1,-3,5,echo?'#468ec8':'#b54d86');disk(-21,15,4,metal);break;
+      case '熔岩泰坦':
+        mirror(()=>{path('M-6 -10L-19 -30L-33 -13L-30 0L-35 19L-22 28L-12 17Z',dark);path('M-31 2L-18 -3L-15 19L-27 23L-34 16Z',steel);line('M-18 -22L-24 -10L-18 -6M-30 8L-25 13L-27 20',bright,3)});
+        path('M-16 -13L0 -20L16 -13L12 20L0 31L-12 20Z',dark);path('M0 -4L9 7L0 23L-9 7Z',paint);line('M0 4V13','#ffdf8c',4);path('M-12 -27L0 -33L12 -27L8 -11H-8Z',steel);line('M-6 -21L0 -18L6 -21',bright,3);break;
+      case '铁壁':
+        path('M-31 -27H-18V-17H-7V-29H7V-17H18V-27H31V7Q23 26 0 35Q-23 26 -31 7Z',metal);
+        path('M-23 -9H23V6Q17 20 0 27Q-17 20 -23 6Z',dark);line('M-15 -1H15M0 0V18',bright,5);mirror(()=>disk(-26,-15,2,ink,null));break;
+      case '时隙':
+        disk(0,0,29,dark,bright,3);mirror(()=>{line('M-32 -12L-26 -24L-15 -29M-30 14L-20 28',metal,3);disk(-27,0,3,white)});
+        path('M-17 -21H17Q17 -7 4 0Q17 7 17 21H-17Q-17 7 -4 0Q-17 -7 -17 -21Z',paint);path('M-11 -12H11L0 0L12 16H-12L0 0Z',white,null);line('M-19 -22H19M-19 22H19',metal,5);break;
+      case '棱甲':
+        mirror(()=>{path('M-7 -17L-24 -27L-35 -4L-18 22L-6 14Z',dark);path('M-23 -22L-31 -4L-16 8Z',paint);line('M-23 -22L-15 -8L-31 -4',white,1.5)});
+        path('M0 -35L19 -5L0 35L-19 -5Z',paint);path('M0 -35V35L-19 -5Z',metal);path('M-19 -5L0 4L19 -5L0 35Z',dark);line('M-14 -6L0 0L14 -6',white,3);break;
+      case '静默':
+        path('M0 -32Q19 -28 22 4L31 24L0 30L-31 24L-22 4Q-19 -28 0 -32Z',paint);path('M0 -21Q17 -11 15 10L0 22L-15 10Q-17 -11 0 -21Z',ink);mirror(()=>{line('M-26 9L-30 -15',metal,4);disk(-30,-18,5,bright);line('M-10 -4L-4 -1',white,2)});line('M-6 9H6',bright,3);line('M-3 6V12M3 6V12',bright,2);break;
+      case '熔心':
+        mirror(()=>path('M0 33Q-37 17 -31 -17L-17 -5L-13 -30L0 -12Z',dark));path('M0 28C-28 5 -6 -2 2 -34Q9 -19 7 -8L20 -21Q29 7 0 28Z',paint);disk(0,5,13,'#942838');path('M0 -6L8 5L0 16L-8 5Z','#ffdf8c');break;
+      default:enemy(p,'boss');
+    }
   }
 
   function chassis({c,path,disk,line,dark,color}) {
@@ -765,6 +760,49 @@ const unitArt = (() => {
       line('M-25 -15L-25 -19L-19 -25H-15',color,3);
       disk(-19,-19,1.7,rim,null);
       c.rotate(Math.PI/2);
+    }
+  }
+
+  // 两门新炮保留各自的剪影。主题决定蓄电芯、刃型和侧挂，进化套件叠在后座。
+  function specialHead(p,type,tier,skin,build){
+    const {c,path,line,disk,metal,dark,bright,paint}=p;
+    const crystal=['crystal','rainbow','gold'].includes(skin),wild=['phoenix','dragon','elemental'].includes(skin);
+    const tech=['cyber','mech','neon'].includes(skin),heavy=build?.branch==='siege';
+    function pair(fn){for(const side of [1,-1]){c.save();c.scale(1,side);fn();c.restore()}}
+    if(type==='capacitor'){
+      // 双轨、独立电容环、随等级延伸的导电线圈。
+      pair(()=>{
+        path(heavy?'M-14 -14L23 -17L36 -10V-3H-14Z':'M-14 -12L23 -11L33 -7V-3H-14Z',metal);
+        line('M-6 -7H26',ink,4);line('M-3 -7H24',bright,1.6);
+        if(tier>=1)path('M7 -9L11 -15H19L23 -10L18 -7H9Z',metal,ink,1.5);
+        if(tier>=2)path('M-20 -9L-22 -18H1L9 -11L-3 -7Z',paint);
+        if(tier>=4)path('M20 -11L26 -17L36 -13L32 -5L26 -6Z',dark,bright,1.6);
+      });
+      for(let i=0;i<1+tier;i++)line('M'+(6+3.7*i)+' -9v18',i%2?metal:bright,2.1);
+      disk(-7,0,15+tier*.75,dark);disk(-7,0,11+tier*.55,ink,paint,3);
+      if(crystal)path('M-19 0L-7 -12L5 0L-7 12Z',paint,metal,2);
+      else if(wild)path('M-14 7Q-21 -2 -7 -13L-8 -4L2 -7Q4 8 -7 11Z',paint);
+      else if(tech)path('M-17 -6L-7 -12L3 -6V6L-7 12L-17 6Z',paint);
+      else disk(-7,0,8,paint);
+      path('M-5 -10L-14 1H-8L-10 10L0 -2H-6Z',white,ink,1.2);
+      if(tier>=3)pair(()=>line('M-19 -11L-11 -17H-2',metal,3));
+      if(tier===5)path('M25 0L30 -5L36 0L30 5Z','#ffe1a2');
+    }else{
+      path('M-24 -10L-10 -17L27 -7L34 0L27 7L-10 17L-24 10Z',dark);
+      pair(()=>{line('M7 -4L25 -5L31 0',metal,3);if(tier>=2)path('M-21 -5L-28 -19L-6 -12Z',paint)});
+      const count=2+Math.min(3,Math.ceil(tier/2))+(build?.branch==='cadence'?1:0);
+      c.save();c.rotate(-.42);
+      for(let i=0;i<count;i++){
+        c.save();c.scale(heavy?1.12:1,.84+tier*.043);
+        path(crystal?'M-7 -4L-14 -24L7 -32L18 -29L-2 -19L9 -4Z':wild?'M-8 -5Q-22 -32 19 -32L5 -24L14 -24L0 -17L9 -4Z':tech?'M-8 -5L-11 -23L3 -31L21 -28L7 -23L0 -13L9 -4Z':'M-8 -4Q-21 -35 21 -30Q-1 -24 9 -5Z',metal);
+        line('M-4 -9Q-9 -24 8 -27',paint,4);
+        if(tier>=3)line('M1 -15L8 -21',bright,2.3);
+        if(tier===5)path('M4 -28L21 -30L11 -25Z','#ffda8e',null);
+        c.restore();c.rotate(Math.PI*2/count);
+      }
+      c.restore();disk(0,0,10+tier*.65,dark,ink,2);disk(0,0,7,paint);
+      if(tier>=4)disk(0,0,10,null,metal,2);
+      path('M-4 -5L6 0L-4 5Z',white,null);
     }
   }
 
@@ -917,6 +955,26 @@ const unitArt = (() => {
       mirror(()=>path('M-13 -2L-3 1L-4 6L-11 5Z',tint,null));
     }
     function wing() { path('M-12 1L-34 -15L-29 6L-18 14Z',paint); }
+    if(type==='phalanx'){
+      mirror(()=>{path('M-9 -12L-29 -22L-31 11L-16 24L-7 9Z',metal);line('M-24 -10V9',bright,3)});
+      crest('M0 -29L18 -18V9L0 30L-18 9V-18Z');line('M-12 -6L0 1L12 -6M0 1V19',ink,5);return;
+    }
+    if(type==='adaptive'){
+      for(let i=0;i<6;i++){path('M-10 -12L0 -31L12 -12L0 -4Z',paint);line('M0 -23L6 -13',metal,2);c.rotate(Math.PI/3)}
+      disk(0,0,16,dark);path('M-12 0Q0 -15 12 0Q0 15 -12 0Z',white);disk(0,0,5,paint);return;
+    }
+    if(type==='scavenger'){
+      mirror(()=>path('M-9 -12L-26 -28L-28 6L-16 21L0 30L-8 5Z',paint));
+      disk(0,2,20,ink,metal,3);for(let i=0;i<9;i++){path('M-5 -17L0 -7L5 -17Z',white,null);c.rotate(Math.PI*2/9)}disk(0,2,5,paint);return;
+    }
+    if(type==='decoy'){
+      mirror(()=>{path('M-5 3L-31 -18L-23 13L-5 19Z',dark);line('M-23 -5L-17 7',bright,4);disk(-26,15,5,metal)});
+      crest('M0 -30L12 5L0 23L-12 5Z');disk(0,-2,6,white);return;
+    }
+    if(type==='besieger'){
+      mirror(()=>{path('M-6 -17L-23 -24L-33 -4L-28 24H-12Z',dark);path('M-26 -7L-20 -18L-14 -7V12H-26Z',paint);line('M-24 5H-16',white,3)});
+      path('M-14 -12L0 -28L14 -12V15L0 27L-14 15Z',metal);line('M-8 2L0 6L8 2',ink,5);disk(0,-12,6,paint);return;
+    }
     if(type==='drone') {
       mirror(()=>{
         path('M-8 -8L-22 -19L-25 -2L-16 18L-7 11Z',metal);

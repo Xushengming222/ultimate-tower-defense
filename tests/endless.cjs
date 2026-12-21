@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
       updateGameInfo = updateWaveStatus = updateSkillSelection = showFloatingText = () => {};
       if(lineup==='rogue') document.getElementById('rogue-toggle').click();
       startGame(difficulty);
-      const tactics=['smart','rogue','barrage'].includes(lineup);
+      const tactics=['smart','rogue','barrage','weapons','support','single','element'].includes(lineup);
       if(lineup!=='mixed') for(const skill of gameData.skills) skill.auto=true;
       const g = gameData;
       const slots = [], log = [];
@@ -36,7 +36,13 @@ const assert = require('node:assert/strict');
       }
       const score = ([x,y]) => g.path.filter(p=>Math.hypot(p.x-x,p.y-y)<=5).length + (x<6?5:0);
       slots.sort((a,b)=>score(b)-score(a));
-      const order = lineup==='barrage' ? ['rocket','prism','rocket','prism','shockwave','anti-air'] : lineup==='splash' ? ['rocket','prism'] : lineup==='rocket' ? ['rocket'] : ['energy','rapid','pierce','flame','anti-air','laser','titan','sniper','rocket','titan','repair','laser'];
+      const strategies={
+        weapons:['energy','glaive','capacitor','anti-air','pierce','capacitor','laser','glaive','repair','sniper','rocket','titan'],
+        support:['energy','rapid','amplifier','anti-air','laser','beacon','titan','bastion','repair','sniper','rocket','capacitor'],
+        single:['energy','rapid','hunter','anti-air','capacitor','sniper','laser','titan'],
+        element:['energy','ice','poison','anti-air','storm','prism','laser','shockwave']
+      };
+      const order = strategies[lineup] || (lineup==='barrage' ? ['rocket','prism','rocket','prism','shockwave','anti-air'] : lineup==='splash' ? ['rocket','prism'] : lineup==='rocket' ? ['rocket'] : ['energy','rapid','pierce','flame','anti-air','laser','titan','sniper','rocket','titan','repair','laser']);
       let built = 0;
       function evolve(){
         if(!window.evolveLineup)return;
@@ -50,7 +56,9 @@ const assert = require('node:assert/strict');
           const type = order[built % order.length];
           if (g.money < g.towerTypes.find(t=>t.id===type).price) return;
           g.selectedTower = type;
+          const n=g.towers.length;
           placeTower(...slots[built++]);
+          if(g.towers.length===n)throw Error('build failed: '+type+' wave '+g.currentWave);
         }
         if(tactics) {
           const force=g.playerSkills.find(s=>s.id==='force');

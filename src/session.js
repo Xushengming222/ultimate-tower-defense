@@ -245,7 +245,7 @@ const savedFields = ('selectedMap difficulty challengeMode currentWave waveStart
   'skillPoints regenLevel skills skillCooldowns playerSkills playerSkillCooldowns towerTypes monsterTypes '+
   'isHowitzerTargeting selectedHowitzer selectedTargetCell isSkySkillActive skySkillSelections isWindSkillActive isEarthSkillActive isIceSkillActive').split(' ');
 
-savedFields.push('desktopRules','rogue','gifts','vouchers');
+savedFields.push('draft','desktopRules','rogue','gifts','vouchers');
 // 1 号位沿用原键，升级前的存档无需迁移或复制。
 const slotNumbers=[1,2,3];
 const slotKey=n=>n===1?sessionKey:sessionKey+'.slot'+n;
@@ -255,7 +255,7 @@ function slotSummary({state,map,savedAt,now}) {
   if(!state.currentWave || !map.routes?.length || !state.waveSettings) throw Error('存档不完整');
   const mode=[{easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty],
     challengeRules[state.challengeMode]?.name,
-    state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':''].filter(Boolean).join(' · ');
+    state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':'',state.draft?'征召':''].filter(Boolean).join(' · ');
   return {wave:state.currentWave,map,mode,hp:state.coreHealth,gold:Math.floor(state.money),time:savedAt||now};
 }
 function scanSlots() {
@@ -394,7 +394,7 @@ function backgroundSave(){
 }
 
 function saveSession(manual=false,slot=activeSlot) {
-  if(frontier.practice)return false;
+  if(frontier.practice||campaign.planning)return false;
   const g = gameData;
   if (g.gameState !== 'game' || g.isGameOver || g.isVictory || g.coreHealth <= 0) return;
   cancelAutoSave();
@@ -435,10 +435,11 @@ function clearSession() {
   pauseStarted = 0;
 }
 
-function resumeSession(slot=activeSlot) {
+function resumeSession(slot=activeSlot,snapshot=null) {
   cancelAutoSave();
   try {
-    const save = decodeSession(localStorage.getItem(slotKey(slot)));
+    const save = snapshot||decodeSession(localStorage.getItem(slotKey(slot)));
+    if(!snapshot)campaign.reset();
     const {state,map,normal,endless,now} = save;
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
     // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
@@ -478,7 +479,7 @@ function resumeSession(slot=activeSlot) {
       for(const t of state.towers)t.placedAt=state.skillClock||0;
       state.gameStats.towerDamage={};
     }
-    state.rogue??=null;state.gifts??=[];state.vouchers??=[];
+    state.draft??=null;state.rogue??=null;state.gifts??=[];state.vouchers??=[];
     state.challengeMode=challengeRules[state.challengeMode]?state.challengeMode:'standard';
     state.playerSkillCooldowns={};
     for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
@@ -531,6 +532,8 @@ function resumeSession(slot=activeSlot) {
     }
     Object.assign(gameData,{isGameOver:false,isVictory:false,isPaused:true,lastTime:0,
       selectedTower:null,selectedTowerForInfo:null,selectedCell:null,hoverTower:null,hoverMonster:null,
+      isHowitzerTargeting:false,selectedHowitzer:null,selectedTargetCell:null,skySkillSelections:[],
+      isSkySkillActive:false,isIceSkillActive:false,isWindSkillActive:false,isEarthSkillActive:false,
       particles:[],floatingTexts:[],shieldMonsters:state.monsters.filter(m=>m.type==='shield'),
       waveStartTime:Date.now()-(now-state.waveStartTime)});
     fieldOps.log().runId??='legacy-'+state.gameStats.startTime+'-'+now;
@@ -558,7 +561,8 @@ function resumeSession(slot=activeSlot) {
     const toggle=document.getElementById('rogue-toggle');
     toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
     toggle.textContent=gameData.rogue?'已启用':'已禁用';
-    showContracts();
+    if(!snapshot)campaign.capture(true);
+    recruitment.toggle(!!gameData.draft);recruitment.show();showContracts();
     lastSaved = performance.now();
   } catch (err) {
     console.warn('存档读取失败',err);
@@ -589,8 +593,9 @@ function foldPause(folded){
 function syncPauseTools() {
   foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
+  campaign.refresh();
   const gauntlet=frontier.practice?.gauntlet;
-  document.querySelector('#pause-tools strong').textContent=frontier.practice?.duel?'对照演练 · 方案 '+(frontier.practice.duel.baseline?'B':'A'):voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  document.querySelector('#pause-tools strong').textContent=frontier.practice?.rewind?'回溯练习 · 不存档':frontier.practice?.duel?'对照演练 · 方案 '+(frontier.practice.duel.baseline?'B':'A'):voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   const relics=document.getElementById('relic-list');
   relics.querySelector('summary').textContent=voyage.active()?'远征敌情与备用能量':race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;
@@ -638,6 +643,7 @@ const enemyBrief=(()=>{
     mender:['poison','两秒未受伤便开始再生。叠毒持续扣血，阻止它在火力空隙回血。'],
     phase:['rapid','紫环亮起时普通伤害降低 65%。用持续火力覆盖相位结束后的窗口。'],
     absorber:['rapid','单次非真实伤害最多扣除 30% 最大生命。多次快速命中更有效。'],
+    ...Object.fromEntries(specialistEnemies.map(m=>[m.id,[({besieger:'anti-air',decoy:'anti-air',scavenger:'laser',adaptive:'glaive',phalanx:'capacitor'})[m.id],m.special]])),
     ...Object.fromEntries(invasionTypes.map(m=>[m.id,[m.id==='escort'?'anti-air':'sniper',m.special]])),
     breaker:['titan','抵达核心会先摧毁最多 25 点护盾。在末段设置离核心最近优先。']
   };

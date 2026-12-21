@@ -49,6 +49,7 @@ const frontier=(()=>{
         t.health=t.maxHealth*ratio;
       }
     }
+    if(campaign.planning)campaign.refresh();
     if(batch)return true;
     updateSupportAuras();
     fieldOps.refreshUndo();
@@ -233,11 +234,17 @@ const frontier=(()=>{
     const g=gameData;
     if(practice)return;
     practice=options;
-    previous={selectedMap:g.selectedMap,difficulty:g.difficulty,rogue:g.rogue,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
+    previous={selectedMap:g.selectedMap,difficulty:g.difficulty,rogue:g.rogue,draft:g.draft,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
     for(const k of ['waveSettings','achievements','towerSkins'])g[k]=structuredClone(g[k]);
     g.selectedMap=map;
     if(lab.open)lab.close();
     startGame(options.difficulty||'normal');
+  }
+  function rehearse(waves){
+    if(practice)return;
+    const g=gameData;
+    previous={selectedMap:g.selectedMap,difficulty:g.difficulty,rogue:g.rogue,draft:g.draft,challengeMode:g.challengeMode,waveSettings:g.waveSettings,achievements:g.achievements,towerSkins:g.towerSkins};
+    practice={rewind:true,waves};g.achievements=structuredClone(g.achievements);g.towerSkins=structuredClone(g.towerSkins);
   }
   function leave(){
     if(!practice)return;
@@ -607,7 +614,7 @@ const frontier=(()=>{
     };
   }
   function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)}
-  return {init,show,start,leave,simulate,comparison,compareFrame,combatRoll,preparingDuel,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
+  return {init,show,start,leave,rehearse,simulate,comparison,compareFrame,combatRoll,preparingDuel,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
     validBuild,canEvolve,evolve,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
     escort:()=>practice?.gauntlet?escorts[gameData.currentWave-1]:null,
     get practice(){return practice}};

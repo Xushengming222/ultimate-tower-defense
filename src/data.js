@@ -387,7 +387,14 @@ const invasionTypes=[
   ['truck','重装运输车',44,260,2,'被击毁后放出两名步兵。'],
   ['walker','时间行者',47,165,3.2,'首次半血时后退两格，恢复 20% 生命。禁疗可以阻止回复。']
 ].map(([id,name,from,health,speed,special])=>({id,name,from,health,speed,special,reward:25,coreDamage:8}));
-reinforcements.push(...invasionTypes);
+const specialistEnemies=[
+  ['phalanx','盾阵兵',22,210,2.2,'为身边最多三名地面友军减伤 30%。在入口用单体火力先击破盾阵。'],
+  ['adaptive','适应兽',28,175,2.9,'两秒内连续受到同类塔直击时逐次减伤 12%，最多 48%。交叉使用不同武器。'],
+  ['scavenger','吞噬兽',34,245,2.4,'附近有单位阵亡时回复 12% 生命，最多三次。激光炮的禁疗能打断回复。'],
+  ['decoy','诱饵机',39,130,3.1,'首次半血时释放两架低血量无人机。用防空炮溅射清理诱饵。'],
+  ['besieger','攻城兽',46,315,1.9,'每 8 秒锁定附近建筑，预警 1.5 秒后发射火箭。击杀可打断蓄力，防空炮可以拦截。']
+].map(([id,name,from,health,speed,special])=>({id,name,from,health,speed,special,reward:28,coreDamage:9}));
+reinforcements.push(...invasionTypes,...specialistEnemies);
 gameData.monsterTypes.push(...reinforcements);
 const initialMonsterTypes = JSON.parse(JSON.stringify(gameData.monsterTypes));
 
@@ -684,6 +691,16 @@ const baseTowerHealth = 2000;
   for (const t of gameData.towerTypes) if (info[t.id]) t.special=info[t.id];
   for (const s of gameData.skills) if (skills[s.id]) s.description=skills[s.id];
 }
+// 两种地面武器沿用现有升级曲线。蓄能以战斗秒计，回旋按单程分别结算。
+const newWeapons=[
+  ['capacitor','蓄能炮',6,120,1.75,115,'每秒蓄力增加 50% 伤害，4 秒满蓄为 3 倍。每次发射后清空，适合守住间歇来敌的后段。','超载放电','8 秒内每发都以满蓄力发射。','electro'],
+  ['glaive','回旋炮',4,49,1.6,105,'沿直线飞到射程尽头再返回。去程和回程各命中至多 3 个地面目标，同一目标每程只命中一次。','回风刃阵','8 秒内发出的飞刃每程最多命中 5 个目标，回程伤害翻倍。','storm']
+];
+for(const [id,name,range,damage,fireRate,price,special,skill,description,palette] of newWeapons){
+  gameData.towerTypes.push({id,name,range,damage,fireRate,price:price*10,special});
+  gameData.skills.push({id,name:skill,description,cooldown:32,level:1,upgradeCostBase:900});
+  for(const skin of Object.values(gameData.towerSkins.availableSkins))skin.colors[id]=skin.colors[palette]||(id==='capacitor'?'#dda650':'#3cc4b4');
+}
 const initialTowerTypes = JSON.parse(JSON.stringify(gameData.towerTypes));
 const MAX_TOWER_LEVEL = 50;
 const playerLevelCap = 20;
@@ -729,7 +746,7 @@ function repairAmount(level) {
 const endlessTuning={
   easy:{horizon:500,pressure:.88,stipend:3},
   normal:{horizon:300,pressure:1.55,stipend:3},
-  hard:{horizon:150,pressure:1.55,stipend:1.5},
+  hard:{horizon:150,pressure:1.36,stipend:2.2},
   hell:{horizon:110,pressure:1.25,stipend:1}
 };
 const challengeRules={
@@ -754,6 +771,7 @@ function monsterStats(base, wave, difficulty) {
   const lateEasy=tuning===endlessTuning.easy ? Math.max(0,wave-300)/200 : 0;
   const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2
     + 1.08*lateEasy*lateEasy
+    + (tuning===endlessTuning.easy ? 3.1*(Math.max(0,wave-465)/65)**2 : 0)
     + (tuning===endlessTuning.normal ? 1.9*(Math.max(0,wave-210)/100)**2 : 0) : 1;
   // 肉鸽仅在无尽中后段追加压力，弥补多轮强化和遗物带来的持续增幅。
   const roguePressure=tuning&&gameData.rogue?1+Math.min(2.4,1.25*(Math.max(0,wave-100)/Math.max(100,tuning.horizon-100))**1.65):1;

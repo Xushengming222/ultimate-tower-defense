@@ -2,7 +2,7 @@
 const coverage=(()=>{
   const $=id=>document.getElementById(id);
   const fmt=n=>Number(n.toFixed(2))+' 格';
-  const canFire=(type,air)=>!supportTowers.has(type)&&type!=='howitzer'&&validLayer(type,{type:air?'drone':'normal',isFlying:air});
+  const canFire=(type,air)=>recruitment.allowed(type)&&!supportTowers.has(type)&&type!=='howitzer'&&validLayer(type,{type:air?'drone':'normal',isFlying:air});
   function intersect(seg,pos,r){
     const dx=pos.x-seg.x,dy=pos.y-seg.y;
     const along=dx*seg.ux+dy*seg.uy,side=dx*seg.uy-dy*seg.ux;

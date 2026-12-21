@@ -19,7 +19,7 @@ const assert=require('node:assert/strict');
    const plain={...gun,position:{x:3,y:3},health:1000,maxHealth:1000,guardTime:0,guardUsed:false,supportDamageReduction:0};
    const guarded={...plain,supportDamageReduction:.36};hitTower(plain,100);hitTower(guarded,100);check(guarded.health>plain.health && guarded.health===936,'guard reduction');
    g.monsters=[{type:'normal',health:100000,maxHealth:100000,position:{x:5,y:5}}];const m=g.monsters[0];for(let i=0;i<500;i++)damageMonster(m,100);check(m.health===50000,'concurrent damage');
-   check(g.towerTypes.length===22 && new Set(Object.values(towerRoles)).size===22,'22 unique roles');
+   check(g.towerTypes.length===24 && new Set(Object.values(towerRoles)).size===24,'24 unique roles');
    for(const t of g.towerTypes)check(towerRoles[t.id] && g.skills.some(s=>s.id===t.id),'role '+t.id);
    const beam={...gun,type:'laser',damage:10,supportDamageMultiplier:1},other={...m,position:{x:6,y:6}};
    g.monsters.push(other);

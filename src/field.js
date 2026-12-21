@@ -50,6 +50,11 @@ const fieldOps=(()=>{
     return true;
   }
   function retire(t){
+    if(frontier.preparingDuel()){
+      gameData.gameStats.moneySpent-=towerRefund(t);
+      gameData.gameStats.towersBuilt--;
+      return;
+    }
     if(!t.record)return;
     const list=log().retired;
     list.push({type:t.type,position:t.position,level:t.level,branch:t.branch,mastery:t.mastery,invested:t.invested,record:t.record,end:gameData.skillClock});
@@ -76,6 +81,7 @@ const fieldOps=(()=>{
   }
   function breach(m){
     const book=log(),rows=book.breaches;
+    if(frontier.practice?.duel)book.firstBreachAt??=gameData.skillClock;
     const r=rows[m.type]??={count:0,last:0};
     r.count++;r.last=gameData.currentWave;
     const g=gameData,map=mapConfigs[g.selectedMap],path=monsterRoute(m);

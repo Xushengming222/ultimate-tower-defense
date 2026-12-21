@@ -33,6 +33,7 @@ const gameData = {
 
   // 显示设置
   displaySettings: {
+    compactCrowd: true,
     showDamageNumbers: true,
     showFloatingText: true,
     particleQuality: 'high', // 'high', 'medium', 'low'
@@ -784,7 +785,8 @@ function towerUpgradeCost(tower, levels = 1) {
 }
 
 function towerRefund(tower) {
-  return Math.floor((tower.invested ?? tower.price) * 0.6);
+  const paid=tower.invested??tower.price;
+  return frontier.preparingDuel()?paid:Math.floor(paid*.6);
 }
 
 function earnGold(amount) {

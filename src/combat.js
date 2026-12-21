@@ -101,6 +101,7 @@ function updateGame() {
 }
 
 function advanceFrame() {
+  if(frontier.practice?.duel)return frontier.compareFrame();
   if(race.active())return race.frame();
   if (!gameData.endlessMode.active) return updateStep();
   if (!gameData.isPaused) checkCoreAlert();
@@ -227,7 +228,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
 
     // 检查是否是最后一波
     const gauntletFinal=(frontier.practice?.gauntlet||voyage.active()) && gameData.currentWave>=frontier.practice.waves;
-    if (race.final()||trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
+    if (frontier.practice?.duel||race.final()||trials.final()||gauntletFinal||(!gameData.waveSettings.endlessMode && gameData.currentWave >= CAMPAIGN_WAVES)) {
       gameData.isVictory = true;
       changeGameState('victory');
       return;
@@ -281,6 +282,11 @@ function updateStep(alertChecked=false,fixedStep=0) {
 // 更新波次状态显示
 let lastWaveLabel='';
 function updateWaveStatus() {
+  if(frontier.practice?.duel){
+    lastWaveLabel='';nextWaveBtn.disabled=true;
+    hudText(nextWaveBtn,frontier.practice.duel.baseline?'方案 B':'方案 A');
+    hudText(waveStatus,gameData.monsters.length+' 只');return;
+  }
   if(race.active()){lastWaveLabel='';race.status();return}
   if(trials.active()){lastWaveLabel='';trials.status();return}
   if(frontier.practice?.gauntlet||voyage.active()){
@@ -1535,7 +1541,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
           }
         } else if (projectile.towerType === 'sniper') {
           // 25%概率造成双倍伤害
-          if ((race.active()?race.random():Math.random()) < (projectile.tower?.critRate ?? 0.25)) {
+          if ((race.active()?race.random():frontier.combatRoll()) < (projectile.tower?.critRate ?? 0.25)) {
             damageMonster(monsterToDamage, projectile.damage, false, projectile.towerType,projectile.tower);
             showFloatingText(monsterToDamage.position.x, monsterToDamage.position.y, '暴击!', '#FFD700');
             createCritEffect(monsterToDamage.position.x, monsterToDamage.position.y);
@@ -2049,7 +2055,7 @@ function advanceMonsters(sweep) {
           { x: -1, y: 0 }, // 左
           { x: 1, y: 0 }   // 右
         ];
-        const direction = directions[Math.floor(Math.random() * directions.length)];
+        const direction = directions[Math.floor(frontier.combatRoll() * directions.length)];
 
         // 创建激光效果
         const startX = gameData.gridOffset.x + monster.position.x * gameData.cellSize + gameData.cellSize / 2;
@@ -2084,7 +2090,7 @@ function advanceMonsters(sweep) {
       monster.iceMageTimer -= gameData.effectiveDeltaTime;
       if (monster.iceMageTimer <= 0 && gameData.towers.length > 0) {
         // 随机选择一个炮台
-        const tower = gameData.towers[Math.floor(Math.random() * gameData.towers.length)];
+        const tower = gameData.towers[Math.floor(frontier.combatRoll() * gameData.towers.length)];
 
         // 冻结炮台
         if (!tower.isFrozen && !tower.isProtectedByFlame) {
@@ -2240,7 +2246,7 @@ function advanceMonsters(sweep) {
       monster.summonTimer -= abilityTime;
       if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) { // 限制最多30个怪物同时存在
         // 随机选择一个怪物类型
-        const monsterType = gameData.waveSettings.allMonsters[Math.floor(Math.random() * gameData.waveSettings.allMonsters.length)];
+        const monsterType = gameData.waveSettings.allMonsters[Math.floor(frontier.combatRoll() * gameData.waveSettings.allMonsters.length)];
         const monsterData = gameData.monsterTypes.find(m => m.id === monsterType);
 
         // 应用难度乘数
@@ -2301,7 +2307,7 @@ function advanceMonsters(sweep) {
         const availableTowers = [...gameData.towers];
 
         for (let j = 0; j < rocketCount && availableTowers.length > 0; j++) {
-          const index = Math.floor(Math.random() * availableTowers.length);
+          const index = Math.floor(frontier.combatRoll() * availableTowers.length);
           targetTowers.push(availableTowers[index]);
           availableTowers.splice(index, 1);
         }

@@ -489,6 +489,7 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
           <div class="settings-item quality-extra"><label class="settings-label"><input type="radio" name="particle-quality" value="ultra"> 极致 · 更多碎片和环境细节</label></div>
           <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="reduce-flash"> 减少闪光</label></div>
           <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="contrast-hp"> 高对比血条 · 蓝黄配色与分段</label></div>
+          <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="compact-crowd"> 千怪合并显示 · 分组血条与数量</label></div>
           <div class="settings-item">
             <label class="settings-label">
               <input type="radio" name="particle-quality" value="high" checked>

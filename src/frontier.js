@@ -203,7 +203,7 @@ const frontier=(()=>{
     if(m.form==='虫母')m.phaseHint=m.health<=m.maxHealth*.5?'孵化':'虫母';
   }
   function spawn(fn){
-    const g=gameData,bag=g.rogue?.relics,day=practice?.race?.seed||mapConfigs[g.selectedMap].day;
+    const g=gameData,bag=g.rogue?.relics,day=practice?.duel?.seed||practice?.race?.seed||mapConfigs[g.selectedMap].day;
     if(bag?.charge)g.skillPoints=Math.min(100,g.skillPoints+3);
     if(bag?.aegis)addCoreShield(4);
     if(bag){updateGameInfo();refreshEnergy()}
@@ -218,6 +218,7 @@ const frontier=(()=>{
     g.rogue=null;g.currentWave=practice.wave-1;
     // 首领远征使用固定 12 波并在清场后结算，普通沙盒仍保持无尽演练。
     g.waveSettings.endlessMode=!practice.gauntlet&&!practice.race;
+    if(practice.duel)Object.assign(practice.duel,{carry:0,rng:practice.duel.seed,done:false,opening:null})
     if(practice.race){
       race.reset();
       waveStatus.parentElement.dataset.label='竞速用时';
@@ -337,25 +338,178 @@ const frontier=(()=>{
     $('edit-play').onclick=()=>run(()=>{mapConfigs.random=mapFrom(lines);gameData.selectedMap='random';lab.close();changeGameState('difficulty')});
     paint();
   }
+  // 对照演练的战斗随机数与装饰粒子分离，两轮均以 50ms 的步长推进。
+  function preparingDuel(){
+    return !!practice?.duel&&gameData.isPaused&&!practice.duel.opening&&gameData.skillClock===0;
+  }
+  function combatRoll(){
+    const d=practice?.duel;
+    return d?(d.rng=d.rng*16807%2147483647)/2147483647:Math.random();
+  }
+  function compareFrame(){
+    const d=practice.duel,g=gameData,dt=g.deltaTime;
+    if(g.isPaused||g.isVictory||g.isGameOver)return;
+    d.opening??=g.towers.map(t=>({...t.position,type:t.type,level:t.level,invested:t.invested,
+      branch:t.branch,mastery:t.mastery,targetMode:t.targetMode,guardRange:t.guardRange,squadMask:t.squadMask}));
+    checkCoreAlert();
+    const speed=g.gameSpeed;
+    d.carry+=Math.min(400,dt*1000*speed);
+    try{
+      while(d.carry>=50-1e-7){
+        d.carry-=50;g.deltaTime=.05;
+        updateStep(true,.05);
+        if(g.isPaused||g.isVictory||g.isGameOver||g.gameSpeed!==speed){d.carry=0;break}
+      }
+    }finally{g.deltaTime=dt}
+  }
+  function replayOpening(layout){
+    const g=gameData;
+    if(!practice?.duel||!g.isPaused||g.towers.length)return;
+    // 只还原开局建筑。按原实付金额结算，保留批量升级折扣。
+    for(const {x,y,type,level,invested,...settings} of layout){
+      if(g.money<invested)break;
+      const n=g.towers.length;
+      g.selectedTower=type;placeTower(x,y,true);
+      if(g.towers.length===n)break;
+      const t=g.towers[n],cost=invested-t.invested;
+      Object.assign(t,settings,{invested});
+      upgradeBy(t,level-1);
+      g.money-=cost;g.gameStats.moneySpent+=cost;
+    }
+    clearBuildChoice();updateSupportAuras();updateGameInfo();updateSkillSelection();
+    if(isMobileVersion)syncMobileChoice();
+    showBattleIntel();fieldOps.header();
+    sessionNotice('沿用 A 的开局建筑 '+g.towers.length+' / '+layout.length+' 座 · 技能单独配置');
+  }
+  function comparison(screen,won){
+    const d=practice.duel,g=gameData,b=g.gameStats;
+    if(d.done)return;
+    d.done=true;
+    const result=[won?'守住':'失守',g.currentGameKills,g.currentGameDamageTaken,
+      Object.values(b.field?.breaches||{}).reduce((n,r)=>n+r.count,0),
+      b.field?.firstBreachAt==null?'未漏怪':(b.field.firstBreachAt/1000).toFixed(2)+' 秒',
+      (g.skillClock/1000).toFixed(2)+' 秒',b.moneySpent,b.skillsUsed,Math.round(b.totalDamage),
+      Object.values(b.field?.links||{}).reduce((n,r)=>n+r.n,0)];
+    const baseline=d.baseline;
+    const pin=()=>{d.baseline=result;d.layout=d.opening||[]};
+    if(!baseline)pin();
+    screen.querySelector('time').textContent=baseline?'方案 B':'方案 A';
+    const labels=['结果','击杀','核心承伤','漏怪数','首次漏怪','战斗时长','累计花费','玩家施法','有效伤害','协同触发'];
+    const panel=document.createElement('div');panel.className='sim-results';
+    const cell=(s,cls='')=>{const el=document.createElement('span');el.className=cls;
+      el.textContent=typeof s==='number'?s.toLocaleString('zh-CN'):s;panel.append(el)};
+    cell('单波对照');cell('基准 A');cell('本次 B');
+    labels.forEach((name,i)=>{
+      cell(name);cell(d.baseline[i]);
+      const diff=baseline&&result[i]!==baseline[i];
+      cell(baseline?result[i]:'—',diff?'changed':'');
+    });
+    screen.querySelector('.report-map').textContent='第 '+practice.wave+' 波 · '+getDifficultyName(g.difficulty)+' · '+mapConfigs[g.selectedMap].name+' · 种子 '+d.seed;
+    const footer=screen.querySelector('footer');
+    const reuse=document.createElement('label');reuse.className='sim-reuse';
+    const option=document.createElement('input');option.type='checkbox';
+    const refresh=()=>{
+      reuse.replaceChildren(option,'沿用 A 开局建筑 · '+d.layout.length+' 座 / '+d.layout.reduce((n,t)=>n+t.invested,0).toLocaleString('zh-CN')+' 金');
+      reuse.hidden=!d.layout.length;
+    };
+    refresh();footer.before(panel,reuse);
+    if(baseline){
+      const replace=document.createElement('button');replace.className='sim-replace';replace.textContent='将本次 B 设为基准 A';
+      replace.onclick=()=>{pin();refresh();replace.textContent='已更新，下轮将与本次对比';replace.disabled=true};
+      footer.before(replace);
+    }
+    const home=footer.querySelector('.report-home');
+    home.textContent='结束对照';home.onclick=()=>{changeGameState('menu');show('training')};
+    const next=footer.lastElementChild;
+    next.textContent=baseline?'再测一轮':'布置方案 B';
+    next.onclick=()=>{
+      const layout=option.checked?d.layout:null;
+      startGame(g.difficulty);
+      if(layout?.length)replayOpening(layout);
+    };
+  }
+  function buildRoster(){
+    const box=$('sim-roster'),rows=[],presets=[
+      ['空中突袭',{drone:18,escort:8,fast:12}],
+      ['冰封压制',{'ice-mage':8,heavy:10,healer:6,mech:6}],
+      ['首领护卫',{boss:1,shielder:8,healer:4,fast:14}]
+    ];
+    const select=$('sim-mob'),count=$('sim-count'),form=$('sim-form'),status=box.querySelector('small');
+    function read(){
+      if(select.value!=='custom')return null;
+      const group={};
+      for(const {type,n} of rows)if(type.value)group[type.value]=(group[type.value]||0)+n.valueAsNumber;
+      return group;
+    }
+    function refresh(){
+      const group=read();
+      box.hidden=!group;
+      const total=Object.values(group||{}).reduce((a,b)=>a+b,0);
+      for(const {type,n} of rows){
+        n.disabled=!group||!type.value||type.value==='boss';
+        if(type.value==='boss')n.value=1;
+      }
+      count.disabled=count.parentElement.hidden=!!group||select.value==='boss';
+      form.hidden=select.value!=='boss'&&!group?.boss;
+      const ok=total>=1&&total<=1000&&!(group?.boss>1);
+      status.textContent=ok?'每波 '+total+' 只 · 交替出场，首领先行':'请配置 1～1000 只敌人，首领最多 1 只';
+      status.classList.toggle('invalid',!ok);
+      $('sim-play').disabled=!!group&&!ok;
+    }
+    for(let i=0;i<4;i++){
+      const row=document.createElement('div');
+      row.innerHTML='<select aria-label="第 '+(i+1)+' 组敌人"><option value="">不出场</option></select><input aria-label="第 '+(i+1)+' 组数量" type="number" min="1" max="1000" value="1">';
+      const [type,n]=row.children;
+      for(const m of gameData.monsterTypes)type.add(new Option(m.name,m.id));
+      rows.push({type,n});box.insertBefore(row,status);
+      type.onchange=()=>{if(type.value==='boss')n.value=1;refresh()};
+      n.oninput=refresh;
+    }
+    function apply(preset){
+      const values=Object.entries(preset);
+      rows.forEach(({type,n},i)=>{[type.value,n.value]=values[i]||['',1]});
+      refresh();
+    }
+    for(const [label,preset] of presets){
+      const button=document.createElement('button');button.textContent=label;
+      button.onclick=()=>apply(preset);box.firstElementChild.append(button);
+    }
+    select.onchange=refresh;apply(presets[0][1]);
+    return read;
+  }
   function training(){
     const g=gameData;
     main.innerHTML=`<div class="op-pair"><div><canvas class="op-board"></canvas><p>演练不会写入存档、成就和历史战报。开局暂停，可从预设波次布防。退出后演练进度清除。</p></div>
       <div class="op-controls"><select id="sim-map" aria-label="演练地图"></select>
+      <select id="sim-difficulty" aria-label="演练难度"></select>
       <label class="op-line">起始波次<input id="sim-wave" type="number" min="1" max="1000" value="50"></label>
       <label class="op-line">初始金币<input id="sim-gold" type="number" min="0" max="99999999" value="200000"></label>
       <label class="op-line">每波数量<input id="sim-count" type="number" min="1" max="1000" value="50"></label>
-      <select id="sim-mob" aria-label="演练敌人"><option value="">自然混编 · 保留首领波</option></select>
+      <select id="sim-mob" aria-label="演练敌人"><option value="">自然混编 · 保留首领波</option><option value="custom">自选混编 · 最多四组</option></select>
+      <section id="sim-roster" hidden><div></div><small role="status"></small></section>
       <select id="sim-form" aria-label="首领形态" hidden><option value="">普通首领</option></select>
-      <button id="sim-play">开始演练 · 普通难度</button><p role="status"></p></div></div>`;
+      <label class="op-check">单波对照演练<input type="checkbox" id="sim-compare"></label>
+      <label class="op-line" id="sim-seed-row" hidden>出怪种子<input type="number" id="sim-seed" value="962" min="1" max="999999" disabled></label>
+      <small id="sim-policy" hidden>每轮使用相同初始金币、地图、敌军与随机种子，结束后比较两轮。开战前拆塔全额返还。可沿用开局建筑、等级、分支与索敌，技能需重新配置。退出清除对照结果。</small>
+      <button id="sim-play">开始演练</button><p role="status"></p></div></div>`;
+    for(const id of Object.keys(g.difficultySettings))$('sim-difficulty').add(new Option('演练难度 · '+getDifficultyName(id),id,false,id==='normal'));
     const maps=$('sim-map');
     for(const [id,map] of Object.entries(mapConfigs))if(map.routes.length)maps.add(new Option(map.name,id,false,g.selectedMap===id));
     maps.onchange=()=>drawPreview(main.querySelector('canvas'),mapConfigs[maps.value]);maps.onchange();
     for(const m of g.monsterTypes)$('sim-mob').add(new Option(m.name+(m.id==='boss'?' · 每波一只':''),m.id));
     for(const form of Object.keys(atlas.forms))$('sim-form').add(new Option(form+'领主',form));
-    $('sim-mob').onchange=()=>{$('sim-form').hidden=$('sim-mob').value!=='boss'};
+    const roster=buildRoster();
+    $('sim-compare').onchange=()=>{
+      const on=$('sim-compare').checked;
+      $('sim-seed-row').hidden=$('sim-seed').disabled=$('sim-policy').hidden=!on;
+      $('sim-play').textContent=on?'开始对照 · 布置方案 A':'开始演练';
+    };
     $('sim-play').onclick=()=>{
-      if([...main.querySelectorAll('input')].some(el=>!el.value||!el.reportValidity()))return;
-      simulate({wave:$('sim-wave').valueAsNumber,gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,type:$('sim-mob').value,form:$('sim-mob').value==='boss'?$('sim-form').value:''},maps.value);
+      if([...main.querySelectorAll('input:enabled')].some(el=>!el.value||!el.reportValidity()))return;
+      const duel=$('sim-compare').checked?{seed:$('sim-seed').valueAsNumber}:null;
+      simulate({duel,difficulty:$('sim-difficulty').value,wave:$('sim-wave').valueAsNumber,
+        gold:$('sim-gold').valueAsNumber,count:$('sim-count').valueAsNumber,roster:roster(),
+        type:$('sim-mob').value==='custom'?'':$('sim-mob').value,form:$('sim-form').hidden?'':$('sim-form').value},maps.value);
     };
   }
   const escorts=[
@@ -452,7 +606,7 @@ const frontier=(()=>{
     };
   }
   function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)}
-  return {init,show,start,leave,simulate,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
+  return {init,show,start,leave,simulate,comparison,compareFrame,combatRoll,preparingDuel,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,mapFrom,
     validBuild,canEvolve,evolve,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
     escort:()=>practice?.gauntlet?escorts[gameData.currentWave-1]:null,
     get practice(){return practice}};

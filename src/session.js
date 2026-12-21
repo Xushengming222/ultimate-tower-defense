@@ -586,7 +586,7 @@ function syncPauseTools() {
   foldPause(false);
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
   const gauntlet=frontier.practice?.gauntlet;
-  document.querySelector('#pause-tools strong').textContent=voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  document.querySelector('#pause-tools strong').textContent=frontier.practice?.duel?'对照演练 · 方案 '+(frontier.practice.duel.baseline?'B':'A'):voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
   const relics=document.getElementById('relic-list');
   relics.querySelector('summary').textContent=voyage.active()?'远征敌情与备用能量':race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;

@@ -332,7 +332,7 @@ function initEventListeners() {
   const monsterEffectRadios = document.querySelectorAll('input[name="monster-effect-theme"]');
   try {
     const saved = JSON.parse(localStorage.getItem('td.displaySettings') || '{}');
-    for (const key of ['showDamageNumbers','showFloatingText','particleQuality','monsterEffectTheme','reduceFlash','contrastHp']) {
+    for (const key of ['showDamageNumbers','showFloatingText','particleQuality','monsterEffectTheme','reduceFlash','contrastHp','compactCrowd']) {
       if (saved[key] !== undefined) gameData.displaySettings[key] = saved[key];
     }
   } catch {}
@@ -353,7 +353,7 @@ function initEventListeners() {
     try { localStorage.setItem('td.displaySettings', JSON.stringify(gameData.displaySettings)); } catch {}
   };
 
-  for(const [id,key] of [['reduce-flash','reduceFlash'],['contrast-hp','contrastHp']]){
+  for(const [id,key] of [['reduce-flash','reduceFlash'],['contrast-hp','contrastHp'],['compact-crowd','compactCrowd']]){
     const el=document.getElementById(id);
     el.checked=!!gameData.displaySettings[key];
     el.onchange=()=>{gameData.displaySettings[key]=el.checked;saveDisplaySettings()};
@@ -710,6 +710,7 @@ function showBattleReport(won) {
   if(trials.active())trials.report(screen,won);
   if(race.active())race.report(screen,won);
   if(voyage.active())voyage.report(screen,won);
+  if(frontier.practice?.duel)frontier.comparison(screen,won);
   screen.classList.remove('hidden');
 }
 
@@ -1680,7 +1681,7 @@ function startGame(difficulty) {
   startWave();
   if(frontier.practice){
     if(!gameData.isPaused)pauseBtn.click();
-    sessionNotice(race.active()?"竞速防线 · 解除暂停开始计时，可提前开波":frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
+    sessionNotice(frontier.practice.duel?"开战前拆塔全额返还 · 对照不存档":race.active()?"竞速防线 · 解除暂停开始计时，可提前开波":frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
   }
   saveSession();
 }
@@ -2767,6 +2768,7 @@ function startWaveEarly() {
 }
 
 function startWave() {
+  if(frontier.practice?.duel&&gameData.currentWave>=frontier.practice.wave)return;
   if(race.final()||voyage.active()&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
   if(trials.active()&&(gameData.isWaveActive||trials.final()))return;
   if(frontier.practice?.gauntlet&&(gameData.isWaveActive||gameData.currentWave>=frontier.practice.waves))return;
@@ -3095,8 +3097,8 @@ function generateMonsters(random=Math.random) {
     (gameData.currentWave % 20 === 0) ||
     (!gameData.waveSettings.endlessMode && gameData.currentWave===CAMPAIGN_WAVES);
 
-  let scripted=frontier.escort()||trials.current()||race.current()||voyage.current();
-  if((sim?.voyage?.hard||sim?.trial)&&scripted?.boss&&Object.keys(scripted).length>1){
+  let scripted=sim?.roster||frontier.escort()||trials.current()||race.current()||voyage.current();
+  if((sim?.roster||sim?.voyage?.hard||sim?.trial)&&scripted?.boss&&Object.keys(scripted).length>1){
     generateBoss();
     const {boss,...escorts}=scripted;scripted=escorts;
   }
@@ -3360,7 +3362,7 @@ function generateMonsters(random=Math.random) {
   if (monsterQueues.length) {
     const batch = {groups:monsterQueues, tick:0, time:0};
     if (spawnBatch(batch)) {
-      if (gameData.endlessMode.active||sim?.gauntlet||sim?.race||sim?.voyage) endlessQueues.add(batch);
+      if (gameData.endlessMode.active||sim?.gauntlet||sim?.race||sim?.voyage||sim?.duel) endlessQueues.add(batch);
       else scheduleBatch(batch);
     }
   }
@@ -3662,8 +3664,8 @@ function executeWindSkill(gridX, gridY) {
     if (distance <= pullRange) {
       // 将怪物向目标点移动，保留一定的随机偏移
       const pullStrength = distance>.5 ? .7 : 0; // 聚集力度
-      const offsetX = (Math.random() - 0.5) * 0.8;
-      const offsetY = (Math.random() - 0.5) * 0.8;
+      const offsetX = (frontier.combatRoll() - 0.5) * 0.8;
+      const offsetY = (frontier.combatRoll() - 0.5) * 0.8;
 
       monster.position.x += pullStrength ? (dx / distance) * pullStrength + offsetX * 0.15 : 0;
       monster.position.y += pullStrength ? (dy / distance) * pullStrength + offsetY * 0.15 : 0;
@@ -4404,6 +4406,7 @@ function sellTower() {
   if (!gameData.selectedTowerForInfo) return;
 
   const tower = gameData.selectedTowerForInfo;
+  if(!gameData.towers.includes(tower))return;
   const sellAmountValue = towerRefund(tower);
 
   // 添加金钱

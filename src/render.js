@@ -668,22 +668,30 @@ function getMonsterColorRGB(type) {
   return hexToRgb(unitArt.enemyPaint[type] || '#9CA3AF');
 }
 
-// 同类怪重叠时只画一个代表。千怪以上按半格合并，首领始终单独绘制。
+// 只合并画面，不改战斗列表。高密度时隔离空军、支援单位、精英、隐身和首领。
+const crowdLife=[],crowdMax=[];
+const crowdSupport=new Set(['shield','shielder','healer','mender','priest','jammer','summoner','ice-mage','reaper','parasite']);
 const crowdSlots=new Map(),crowdUnits=[],crowdCounts=[],crowdBosses=[];
 const crowdTypeIds=new Map(gameData.monsterTypes.map((t,i)=>[t.id,i+1]));
-function visibleCrowd(monsters) {
+function visibleCrowd(monsters,compact=false) {
   crowdSlots.clear();crowdUnits.length=crowdCounts.length=crowdBosses.length=0;
   const resolution=monsters.length>=8000?1:monsters.length>=1000?2:4;
   for(const m of monsters){
     if(m.type==='boss'){crowdBosses.push(m);continue}
     const x=Math.round(m.position.x*resolution),y=Math.round(m.position.y*resolution);
-    const key=(crowdTypeIds.get(m.type)||0)*32768+(y*80+x)*4+(m.isElite?2:0)+(m.isGhostInvisible?1:0);
+    const kind=compact?(m.isFlying?3:crowdSupport.has(m.type)?2:1):(crowdTypeIds.get(m.type)||0);
+    const key=kind*32768+(y*80+x)*4+(m.isElite?2:0)+(m.isGhostInvisible?1:0);
     const index=crowdSlots.get(key);
     if(index===undefined){
+      if(compact){crowdLife[crowdUnits.length]=m.health;crowdMax[crowdUnits.length]=m.maxHealth}
       crowdSlots.set(key,crowdUnits.length);crowdUnits.push(m);crowdCounts.push(1);
     } else {
       crowdCounts[index]++;
-      if(m.health<crowdUnits[index].health)crowdUnits[index]=m;
+      if(compact){
+        crowdLife[index]+=m.health;crowdMax[index]+=m.maxHealth;
+        // 同组以最大生命值最高者为代表，避免因受伤切换模型。
+        if(m.maxHealth>crowdUnits[index].maxHealth)crowdUnits[index]=m;
+      }else if(m.health<crowdUnits[index].health)crowdUnits[index]=m;
     }
   }
   for(const m of crowdBosses)crowdUnits.push(m);
@@ -700,7 +708,8 @@ function renderMonsters() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const crowded=gameData.monsters.length>350;
-  const units=crowded?visibleCrowd(gameData.monsters):gameData.monsters;
+  const compact=gameData.monsters.length>=1000&&gameData.displaySettings.compactCrowd;
+  const units=crowded?visibleCrowd(gameData.monsters,compact):gameData.monsters;
   let unitIndex=-1;
   for (const m of units) {
     unitIndex++;
@@ -747,7 +756,8 @@ function renderMonsters() {
       ctx.fillStyle='#fff';
       ctx.fillText(Math.ceil(m.bomberTimer),x,y+font*.21);
     }
-    const hp = Math.max(0,Math.min(1,m.health/m.maxHealth));
+    const merged=compact&&!boss&&crowdCounts[unitIndex]>1;
+    const hp = Math.max(0,Math.min(1,merged?crowdLife[unitIndex]/crowdMax[unitIndex]:m.health/m.maxHealth));
     const bar = s*.83, top = y-s*.52-2;
     ctx.fillStyle = '#081224';
     ctx.fillRect(x-bar/2-1,top-1,bar+2,4);
@@ -763,7 +773,7 @@ function renderMonsters() {
       ctx.fillStyle='#ffdf78';
       ctx.fillRect(x-bar/2-4,top-1,3,4);
     }
-    if(crowded && crowdCounts[unitIndex]>=10 && !m.isGhostInvisible && labels.length<24) {
+    if(crowded && crowdCounts[unitIndex]>=(compact?2:10) && !m.isGhostInvisible && labels.length<24) {
       const ly=top-font*.65, name='×'+crowdCounts[unitIndex],half=name.length*font*.29+2;
       if(!labels.some(l=>Math.abs(l.y-ly)<font+3 && Math.abs(l.x-x)<l.half+half))
         labels.push({x,y:ly,half,name,elite:false});

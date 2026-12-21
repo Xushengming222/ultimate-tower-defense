@@ -38,7 +38,7 @@ const frontier=(()=>{
     return !t.mastery&&t.level>=(t.branch?40:20)&&paths(t).includes(id);
   }
   // 单塔与整队共用一次校验和结算，强化基座保留受损比例。
-  function evolve(towers,id){
+  function evolve(towers,id,batch=false){
     if(!towers.length||new Set(towers).size!==towers.length||
        towers.some(t=>!gameData.towers.includes(t)||!canEvolve(t,id)))return false;
     for(const t of towers){
@@ -49,6 +49,7 @@ const frontier=(()=>{
         t.health=t.maxHealth*ratio;
       }
     }
+    if(batch)return true;
     updateSupportAuras();
     fieldOps.refreshUndo();
     soundManager.playSound('towerUpgradeSound');

@@ -16,7 +16,7 @@ const fieldOps=(()=>{
   }
   function remember(items){
     placement=gameData.isPaused&&items.length?{
-      items:items.map(({t,voucher})=>({t,voucher,level:t.level})),wave:gameData.currentWave
+      items:items.map(({t,voucher})=>({t,voucher,level:t.level,branch:t.branch,mastery:t.mastery})),wave:gameData.currentWave
     }:null;
     refreshUndo();
   }
@@ -24,8 +24,8 @@ const fieldOps=(()=>{
     const button=$('op-undo');
     if(!button)return;
     const g=gameData;
-    if(!g.isPaused||!placement||g.currentWave!==placement.wave||placement.items.some(({t,level})=>
-      g.skillClock!==t.placedAt||!g.towers.includes(t)||t.level!==level||t.skillActive||t.branch||
+    if(!g.isPaused||!placement||g.currentWave!==placement.wave||placement.items.some(({t,level,branch,mastery})=>
+      g.skillClock!==t.placedAt||!g.towers.includes(t)||t.level!==level||t.skillActive||t.branch!==branch||t.mastery!==mastery||
       t.health!==t.maxHealth||firing.has(t)||g.projectiles.some(p=>p.tower===t)))placement=null;
     button.hidden=!placement;
     if(placement){
@@ -81,6 +81,7 @@ const fieldOps=(()=>{
   }
   function breach(m){
     const book=log(),rows=book.breaches;
+    book.groupBreached=true;
     if(frontier.practice?.duel)book.firstBreachAt??=gameData.skillClock;
     const r=rows[m.type]??={count:0,last:0};
     r.count++;r.last=gameData.currentWave;
@@ -97,6 +98,8 @@ const fieldOps=(()=>{
   }
   function wave(){
     const b=log(),p=progress(),stats=gameData.gameStats;
+    if(!gameData.isWaveActive)b.groupBreached=false;
+    b.waveGroup=gameData.isWaveActive?(b.waveGroup||1)+1:1;
     const row={wave:gameData.currentWave,income:p.income,spent:stats.moneySpent};
     if(b.ledger.at(-1)?.wave===row.wave)b.ledger.pop();
     b.ledger.push(row);
@@ -511,20 +514,64 @@ const fieldOps=(()=>{
     };
     refresh();
   }
+  function waveDelay(){
+    const g=gameData,seconds=g.gameStats.field?.prefs?.breakSeconds;
+    return !frontier.practice&&[1,3,5,10,15].includes(seconds)?seconds*1000:g.waveDelay;
+  }
+  function autoWave(){
+    const g=gameData,b=g.gameStats.field,p=b?.prefs;
+    if(!p?.chain||b.groupBreached||p.manual||frontier.practice||!g.isWaveActive||g.isPaused||g.isGameOver||
+       g.isVictory||g.rogue?.offer||pending||g.coreHealth<=0||g.gameState!=='game')return;
+    if(![2,3].includes(p.chain)||(b.waveGroup||1)>=p.chain||g.monstersSpawned<g.totalMonstersInWave||
+       !g.monsters.length||g.monsters.length>([1,3,5,10].includes(p.tail)?p.tail:3))return;
+    const next=g.currentWave+1;
+    if(next%20===0||next===g.waveSettings.bossWave||(!g.waveSettings.endlessMode&&next>=CAMPAIGN_WAVES)||
+       g.currentWave%20===0||(g.rogue&&g.currentWave%5===0)||selectingTarget()||coreThreat()||
+       g.monsters.some(m=>m.type==='boss'||m.health<=0))return;
+    startWave();
+  }
+  function waveOptions(prefs){
+    const box=document.createElement('section');
+    box.className='wave-options';
+    box.innerHTML='<h3>开波节奏</h3><div></div><small></small>';
+    body.prepend(box);
+    function choice(key,title,values,fallback){
+      const label=document.createElement('label'),select=document.createElement('select');
+      select.id='wave-'+key;label.textContent=title;
+      for(const [v,name] of values)select.add(new Option(name,v,false,(prefs[key]??fallback)===v));
+      select.onchange=()=>{prefs[key]=Number(select.value);refresh();lastWaveLabel='';updateWaveStatus();saveSession()};
+      label.append(select);box.querySelector('div').append(label);
+      return select;
+    }
+    const chain=choice('chain','自动提前',[[0,'关闭'],[2,'每组 2 波'],[3,'每组 3 波']],0);
+    const tail=choice('tail','场上剩余',[1,3,5,10].map(n=>[n,n+' 只以内']),3);
+    const rest=choice('breakSeconds','清场间歇',[1,3,5,10,15].map(n=>[n,n+' 秒']),5);
+    function refresh(){
+      chain.disabled=rest.disabled=!!prefs.manual;
+      tail.disabled=!!prefs.manual||!Number(chain.value);
+      box.querySelector('small').textContent=prefs.manual?'手动开波已启用，自动提前和间歇倒计时暂停。':
+        Number(chain.value)?'出怪完毕且余敌达到条件时提前开波。核心预警时暂缓，漏怪后本组停止追加。首领波和肉鸽选卡前等待清场。每组结束后结算奖励并休整。':
+        '清场后按现实时间倒计时，倍速不缩短布防时间。';
+    }
+    refresh();return refresh;
+  }
   function settings(){
     const prefs=log().prefs??={};
     body.innerHTML='<h3>关键事件自动暂停</h3><p>选择需要停下来处理的事件。继续战斗后，同一次事件不会反复触发。</p>';
-    for(const [id,title] of Object.entries({boss:'首领入场',danger:'建筑触发紧急护盾',manual:'清场后等待手动开波',meter:'显示实时性能监控'})){
+    const refreshWaves=frontier.practice?null:waveOptions(prefs);
+    for(const [id,title] of Object.entries({boss:'首领入场',danger:'建筑触发紧急护盾',breach:'漏怪后清场时暂停布防',manual:'清场后等待手动开波',meter:'显示实时性能监控'})){
+      if(id==='breach'&&frontier.practice)continue;
       if(id==='manual'&&(trials.active()||race.active()||frontier.practice?.gauntlet))continue;
       const line=document.createElement('label');
       line.className='op-check';line.textContent=title;
       const input=document.createElement('input');
+      input.id='field-pref-'+id;
       input.type='checkbox';input.checked=id==='meter'?monitor.on:!!prefs[id];
       input.onchange=()=>{
         if(id==='meter'){monitor.on=input.checked;$('field-meter').hidden=!monitor.on}
         else {
           prefs[id]=input.checked;
-          if(id==='manual')updateWaveStatus();
+          if(id==='manual'){refreshWaves?.();updateWaveStatus()}
         }
         saveSession();
       };
@@ -572,7 +619,7 @@ const fieldOps=(()=>{
       closeTowerInfo();open('group',t);selected=new Set(gameData.towers.filter(o=>o.type===t.type));draw();
     };
   }
-  return {init,open,openCoverage,refreshCurrent,header,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,remember,undo,refreshUndo,isRearGuard};
+  return {init,open,autoWave,waveDelay,openCoverage,refreshCurrent,header,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,remember,undo,refreshUndo,isRearGuard};
 })();
 
 // 仅在玩家选择文件后读入。文件跨设备通用，版本分区、目标槽位仍由本机控制。

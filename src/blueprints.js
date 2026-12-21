@@ -20,10 +20,14 @@ const blueprints=(()=>{
   }
   function levelOf(t){return Math.max(1,Math.min(MAX_TOWER_LEVEL,Number.isInteger(t.level)?t.level:1))}
   function growthCost(type,from,to){
-    const count=Math.max(0,Math.min(MAX_TOWER_LEVEL,to)-Math.max(1,from));
-    return count?towerUpgradeCost({price:type.price,level:Math.max(1,from)},count):0;
+    let cost=0;
+    for(let level=from;level<to;level+=10){
+      cost+=towerUpgradeCost({price:type.price,level},Math.min(10,to-level));
+    }
+    return cost;
   }
   function validGrowth(t){
+    if(t.level!==undefined&&(!Number.isInteger(t.level)||t.level<1||t.level>MAX_TOWER_LEVEL))return false;
     const level=levelOf(t);
     if(t.branch&&!frontier.paths({type:t.type}).includes(t.branch))return false;
     if(t.mastery&&(!t.branch||level<40||!frontier.paths({type:t.type,branch:t.branch}).includes(t.mastery)))return false;
@@ -53,12 +57,13 @@ const blueprints=(()=>{
       <label class="op-line">花费上限<input id="bp-budget" type="number" min="0" step="1" value="${Math.floor(g.money)}"></label>
       <label class="op-check">允许使用免费建造额度<input id="bp-vouchers" type="checkbox"></label>
       <label class="op-check">保存等级、分支与专精<input id="bp-growth" type="checkbox"></label>
+      <label class="op-check" hidden>只建塔位，跳过升级和进化<input id="bp-layout" type="checkbox"></label>
       <p id="bp-summary"></p><div class="op-line"><button id="bp-reset">全选</button><button id="bp-apply"></button></div>
       <p id="bp-note" role="status"></p><button id="bp-undo" hidden>撤销本次部署</button></div></div>
       <p>蓝图保存塔位、等级、分支、专精、索敌与编队。按原建造顺序补齐所选空位，已有建筑保持原样。新局会按当前价格重算升级费用。同一路线的战局可复用。</p>`;
     const canvas=host.querySelector('canvas');
     const tabs=$('bp-tabs'),budget=$('bp-budget'),useFree=$('bp-vouchers'),saveGrowth=$('bp-growth');
-    const apply=$('bp-apply'),note=$('bp-note');
+    const apply=$('bp-apply'),note=$('bp-note'),layoutOnly=$('bp-layout');
     function price(){
       const limit=budget.valueAsNumber;
       const valid=Number.isSafeInteger(limit)&&limit>=0;
@@ -71,17 +76,15 @@ const blueprints=(()=>{
         if(g.blockedCells.has(t.x+','+t.y)||g.gifts.some(b=>b.x===t.x&&b.y===t.y)||!isPathValid(t.x,t.y))return {t,state:'占用'};
         if(excluded.has(t))return {t,state:'已排除'};
         const v=vouchers.findIndex(o=>o.type===t.type);
-        if(v>=0){
-          if(!useFree.checked)return {t,state:'保留额度'};
-          const [voucher]=vouchers.splice(v,1);
-          const targetLevel=Math.max(levelOf(t),voucher.level);
-          return {t,state:'待建',voucher,cost:growthCost(type,voucher.level,targetLevel),targetLevel};
-        }
-        const targetLevel=levelOf(t);
-        const cost=type.price+growthCost(type,1,targetLevel);
-        if(!valid||paid+cost>Math.min(g.money,limit))return {t,state:'超预算'};
+        if(v>=0&&!useFree.checked)return {t,state:'保留额度'};
+        const voucher=vouchers[v],base=voucher?.level||1;
+        const targetLevel=Math.max(base,layoutOnly.checked?1:levelOf(t));
+        const upgrade=growthCost(type,base,targetLevel);
+        const cost=(voucher?0:type.price)+upgrade;
+        if(!valid||paid+cost>Math.min(g.money,limit))return {t,state:'超预算',cost,targetLevel};
+        if(voucher)vouchers.splice(v,1);
         paid+=cost;
-        return {t,state:'待建',cost,targetLevel};
+        return {t,state:'待建',cost,targetLevel,voucher,upgrade};
       });
       return {result,paid,valid,picks:result.filter(r=>r.state==='待建')};
     }
@@ -91,12 +94,12 @@ const blueprints=(()=>{
       for(const t of g.towers)unitArt.drawTower(c,t.type,t.position.x*40+20,t.position.y*40+20,36,0,0,t.level,undefined,t);
       const {result,paid,picks,valid}=price();
       const focused=result.find(r=>r.t===focus);
-      $('bp-detail').textContent=focused?g.towerTypes.find(b=>b.id===focus.type).name+' · '+(focus.x+1)+' 列 '+(focus.y+1)+' 行 · '+focused.state+(focused.voucher?' Lv.'+focused.voucher.level:''):'点按预览上的塔位，可排除或重新选中。';
+      $('bp-detail').textContent=focused?g.towerTypes.find(b=>b.id===focus.type).name+' · '+(focus.x+1)+' 列 '+(focus.y+1)+' 行 · '+focused.state+(focused.targetLevel?' Lv.'+focused.targetLevel+' · '+focused.cost+' 金':''):'点按预览上的塔位，可排除或重新选中。';
       for(const r of result){
         if(r.state==='已建')continue;
         const {t,state}=r,x=t.x*40,y=t.y*40;
         c.save();c.globalAlpha=state==='待建' ? .92 : .42;
-        if(state!=='占用')unitArt.drawTower(c,t.type,x+20,y+20,36,0,0,r.voucher?.level||1);
+        if(state!=='占用')unitArt.drawTower(c,t.type,x+20,y+20,36,0,0,r.targetLevel||1,undefined,layoutOnly.checked?undefined:t);
         c.globalAlpha=1;c.lineWidth=3;
         c.strokeStyle=state==='待建'?'#68f2cb':state==='超预算'?'#f1c26f':state==='占用'?'#fa7c82':'#7d91a5';
         c.strokeRect(x+2,y+2,36,36);c.restore();
@@ -111,15 +114,15 @@ const blueprints=(()=>{
       apply.textContent='部署 '+picks.length+' 座 · '+paid.toLocaleString('zh-CN')+' 金';
       $('bp-summary').textContent=!plan?'暂停时把当前布局存入此格。':!match?'地图路线不同，无法部署。':!valid?'请输入非负整数预算。':
         '已建 '+count('已建')+' · 占用 '+count('占用')+' · 超预算 '+count('超预算')+' · 已排除 '+count('已排除')+
-        (count('保留额度')?' · 保留额度跳过 '+count('保留额度'):'')+'。将使用 '+picks.filter(r=>r.voucher).length+' 份免费额度。';
+        (count('保留额度')?' · 保留额度跳过 '+count('保留额度'):'')+'。将使用 '+picks.filter(r=>r.voucher).length+' 份免费额度。升级费用 '+picks.reduce((n,r)=>n+r.upgrade,0).toLocaleString('zh-CN')+' 金。';
       note.textContent=message;
       apply.onclick=()=>{
         if(!valid||!match||!picks.length||!g.isPaused||g.gameState!=='game')return;
         const now=price();
-        if(paid!==now.paid||picks.length!==now.picks.length||picks.some((p,i)=>p.t!==now.picks[i].t||p.voucher!==now.picks[i].voucher))return refresh('布局或余额变化，请重新确认。');
+        if(paid!==now.paid||picks.length!==now.picks.length||picks.some((p,i)=>p.t!==now.picks[i].t||p.voucher!==now.picks[i].voucher||p.cost!==now.picks[i].cost||p.targetLevel!==now.picks[i].targetLevel))return refresh('布局或余额变化，请重新确认。');
         const placed=[];
         const before=g.money;
-        for(const {t,voucher,cost,targetLevel} of picks){
+        for(const {t,voucher,cost,targetLevel,upgrade:upgradeCost} of picks){
           if(bestVoucher(t.type)!==voucher||g.money<cost)break;
           const n=g.towers.length;
           g.selectedTower=t.type;placeTower(t.x,t.y,true);
@@ -128,14 +131,12 @@ const blueprints=(()=>{
           if(supportsMode(tower,t.aim)&&modes.has(t.aim))tower.targetMode=t.aim;
           if(t.squadMask)tower.squadMask=t.squadMask;
           if(t.guardRange)tower.guardRange=t.guardRange;
-          const wanted=Math.max(tower.level,targetLevel||levelOf(t));
-          const upgradeCost=growthCost(tower.baseStats||tower,tower.level,wanted);
-          if(upgradeCost){
+          if(targetLevel>tower.level){
             g.money-=upgradeCost;g.gameStats.moneySpent+=upgradeCost;tower.invested+=upgradeCost;
-            upgradeBy(tower,wanted-tower.level);recordUpgrade(tower);
+            upgradeBy(tower,targetLevel-tower.level);recordUpgrade(tower);
           }
-          if(t.branch&&frontier.paths({type:tower.type}).includes(t.branch)&&tower.level>=20)frontier.evolve([tower],t.branch);
-          if(t.mastery&&tower.branch===t.branch&&frontier.paths(tower).includes(t.mastery)&&tower.level>=40)frontier.evolve([tower],t.mastery);
+          if(!layoutOnly.checked&&t.branch)frontier.evolve([tower],t.branch,true);
+          if(!layoutOnly.checked&&t.mastery)frontier.evolve([tower],t.mastery,true);
           placed.push({t:tower,voucher});
         }
         fieldOps.remember(placed);
@@ -162,6 +163,8 @@ const blueprints=(()=>{
       slot=i;excluded.clear();focus=null;
       $('bp-undo').hidden=true;
       rows=plans[i]?.terrain===code?entries(plans[i]):[];
+      layoutOnly.checked=false;
+      layoutOnly.parentElement.hidden=!rows.some(t=>t.level>1);
       for(const [j,b] of [...tabs.children].entries()){
         b.setAttribute('aria-pressed',String(i===j));b.textContent='蓝图 '+(j+1)+(plans[j]?' · '+entries(plans[j]).length+' 座':' · 空');
       }
@@ -179,7 +182,7 @@ const blueprints=(()=>{
       }
       refresh();
     };
-    budget.oninput=useFree.onchange=()=>refresh();
+    budget.oninput=layoutOnly.onchange=useFree.onchange=()=>refresh();
     $('bp-reset').onclick=()=>{excluded.clear();refresh()};
     function store(plan){
       const copy=plans.slice();copy[slot]=plan;

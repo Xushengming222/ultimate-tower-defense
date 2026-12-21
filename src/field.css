@@ -43,6 +43,13 @@
 .op-pair>div{min-width:0}
 .op-board,.op-chart{width:100%;display:block;border-radius:10px;outline:1px solid #29445f;background:#081627;touch-action:none;cursor:crosshair}
 .op-chart{cursor:default;touch-action:auto}
+.wave-options{margin:10px 0 14px;padding:14px;border:1px solid #30546a;border-radius:12px;background:#10263a}
+.wave-options>div{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.wave-options label{display:grid;gap:5px;color:#a8cfdf;font-size:13px}
+.wave-options select{min-width:0;width:100%}
+.wave-options select:disabled{opacity:.55}
+.wave-options small{display:block;margin-top:10px;line-height:1.65}
+@media(max-width:560px){.wave-options>div{grid-template-columns:1fr}.wave-options label{grid-template-columns:1fr 1.5fr;align-items:center}}
 .op-controls{display:grid;gap:9px}
 .op-controls select{width:100%;min-width:0}
 .op-controls .op-line button{flex:auto}
@@ -50,6 +57,7 @@
 .op-controls .op-danger{background:#302336;color:#ffb7ac;border-color:#5c3544}
 .op-controls p{margin:0}
 .op-check{border-top:1px solid #223853;min-height:52px;cursor:pointer}
+.op-check[hidden]{display:none}
 .op-check input{width:20px;accent-color:#6fdbc9}
 .op-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
 .op-metrics>div{color:#abc5de;background:#122b40;border:1px solid #24465b;border-radius:12px;padding:13px 16px}

@@ -134,6 +134,9 @@ function updateStep(alertChecked=false,fixedStep=0) {
   // 等待布防不会额外充能、修复或缩短技能冷却。
   if(!gameData.isWaveActive&&(trials.active()||frontier.practice?.gauntlet||gameData.gameStats.field?.prefs?.manual)&&
     Date.now()-gameData.waveStartTime>=gameData.waveDelay)return;
+  // 延长的布防时间只用于操作，超过默认间歇的部分不再充能或维修。
+  if(!gameData.isWaveActive&&Date.now()-gameData.waveStartTime>=gameData.waveDelay&&
+    Date.now()-gameData.waveStartTime<fieldOps.waveDelay())return;
 
   if(!alertChecked)checkCoreAlert();
   advanceActions((fixedStep||gameData.deltaTime) * 1000);
@@ -247,6 +250,8 @@ function updateStep(alertChecked=false,fixedStep=0) {
       return;
     }
 
+    if(!frontier.practice&&gameData.gameStats.field?.groupBreached)
+      fieldOps.alert('breach','本组有敌人抵达核心');
     if(race.active())startWave();
     else if(trials.active()||frontier.practice?.gauntlet){
       updateWaveStatus();
@@ -257,7 +262,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
   }
 
   // 检查是否开始下一波
-  if (!gameData.isWaveActive && !trials.active() && !frontier.practice?.gauntlet && !gameData.gameStats.field?.prefs?.manual && Date.now() - gameData.waveStartTime >= gameData.waveDelay) {
+  if (!gameData.isWaveActive && !trials.active() && !frontier.practice?.gauntlet && !gameData.gameStats.field?.prefs?.manual && Date.now() - gameData.waveStartTime >= fieldOps.waveDelay()) {
     startWave();
   }
 
@@ -290,6 +295,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
   // 更新浮动文本
   updateFloatingTexts();
   if(spawning)advanceSpawnQueues(normalQueues,gameData.effectiveDeltaTime,NORMAL_SPAWN_INTERVAL);
+  if(gameData.gameStats.field?.prefs?.chain)fieldOps.autoWave();
 }
 
 // 更新波次状态显示
@@ -320,8 +326,11 @@ function updateWaveStatus() {
     nextWaveBtn.disabled=false;nextWaveBtn.textContent=switchTo?'开启 '+switchTo+' 线':'开始下一波';
     return;
   }
-  const key=switchTo+(final?'final'+gameData.monsters.length:gameData.isWaveActive?'active'+gameData.monsters.length:
-    'wait'+Math.max(0,Math.ceil((gameData.waveDelay-Date.now()+gameData.waveStartTime)/1000)));
+  const field=gameData.gameStats.field,prefs=field?.prefs;
+  const chain=!frontier.practice&&!prefs?.manual&&prefs?.chain&&gameData.isWaveActive
+    ?(field.groupBreached?'已停':Math.min(field.waveGroup||1,prefs.chain)+'/'+prefs.chain):'';
+  const key=switchTo+chain+'|'+(final?'final'+gameData.monsters.length:gameData.isWaveActive?'active'+gameData.monsters.length:
+    'wait'+Math.max(0,Math.ceil((fieldOps.waveDelay()-Date.now()+gameData.waveStartTime)/1000)));
   if(lastWaveLabel===key)return;
   lastWaveLabel=key;
   if(!gameData.waveSettings.endlessMode && gameData.currentWave>=CAMPAIGN_WAVES) {
@@ -335,11 +344,11 @@ function updateWaveStatus() {
     waveStatus.textContent = `${gameData.monsters.length} 只`;
     nextWaveBtn.disabled = false;
     nextWaveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-    nextWaveBtn.textContent = switchTo?'提前开 '+switchTo+' 线':'提前下一波';
+    nextWaveBtn.textContent = switchTo?'提前开 '+switchTo+' 线':chain?'提前开波 · '+chain:'提前下一波';
   } else {
     // 波次准备中
     const timeSinceWaveEnd = Date.now() - gameData.waveStartTime;
-    const timeUntilNextWave = Math.max(0, gameData.waveDelay - timeSinceWaveEnd);
+    const timeUntilNextWave = Math.max(0, fieldOps.waveDelay() - timeSinceWaveEnd);
 
     if (timeUntilNextWave > 0) {
       // 显示倒计时

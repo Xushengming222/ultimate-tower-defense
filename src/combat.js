@@ -139,10 +139,10 @@ function updateStep(alertChecked=false,fixedStep=0) {
     Date.now()-gameData.waveStartTime<fieldOps.waveDelay())return;
 
   if(!alertChecked)checkCoreAlert();
-  advanceActions((fixedStep||gameData.deltaTime) * 1000);
   if(!batchingFrame)remainingHitVisuals = gameData.gameSpeed >= 8 ? 12 : 32;
   gameData.effectiveDeltaTime = fixedStep || gameData.deltaTime * gameData.gameSpeed;
 
+  advanceActions(gameData.effectiveDeltaTime * 1000);
   gameData.skillClock += 1000 * gameData.effectiveDeltaTime;
   orders.tick();
   recoverPoints(gameData.effectiveDeltaTime);
@@ -291,7 +291,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
   updateExplosions();
 
   // 更新特效
-  updateEffects();
+  updateEffects(gameData.effectiveDeltaTime);
 
   // 更新浮动文本
   updateFloatingTexts();
@@ -1866,7 +1866,8 @@ function advanceDamageOverTime(monster) {
   }
 }
 function advanceMonsters(sweep) {
-  const abilityTime = gameData.endlessMode.active || race.active() ? gameData.effectiveDeltaTime : gameData.deltaTime;
+  // 怪物行动与移动共用游戏时间，避免普通波次开倍速时隐身和无敌被延长。
+  const abilityTime = gameData.effectiveDeltaTime;
 
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
     const monster = gameData.monsters[i];
@@ -2601,7 +2602,7 @@ function updateExplosions() {
 }
 
 // 更新特效
-function updateEffects() {
+function updateEffects(gameTime=gameData.deltaTime) {
   for (let i = gameData.effects.length - 1; i >= 0; i--) {
     const effect = gameData.effects[i];
 
@@ -2671,8 +2672,8 @@ function updateEffects() {
       case 'life':
       case 'ultimate':
       case 'ultimate_wave':
-        // 竞速中冲击波会参与命中判定，必须和怪物共用同一时钟。
-        effect.lifetime -= race.active()&&effect.type==='ultimate_wave'?gameData.effectiveDeltaTime:gameData.deltaTime;
+        // 冲击波参与命中判定，跟随游戏时间。纯视觉效果仍按实际时间播放。
+        effect.lifetime -= effect.type==='ultimate_wave'?gameTime:gameData.deltaTime;
 
         if (effect.type === 'ultimate_wave') {
           // 旧存档的分行特效只让第一行参与结算。

@@ -1,5 +1,5 @@
 // 显示版本号
-console.log('终极塔防 V7.5.0');
+console.log('终极塔防 V7.5.1');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V7.5.0';
+  versionElement.textContent = 'V7.5.1';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();

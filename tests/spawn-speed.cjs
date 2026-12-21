@@ -45,6 +45,32 @@ const fs=require('node:fs');
         }
         assert.deepEqual(runs[0],runs[1]);
       }
+      for(const speed of [1,8]){
+        const result=await page.evaluate(speed=>{
+          beginWave(32,speed);
+          const g=gameData,seed=g.monsters[0];
+          resetWaveQueues();
+          const unit=(type,fields)=>({...seed,type,...fields,speed:0,position:{...seed.position},health:1000,maxHealth:1000});
+          const ghost=unit('ghost',{ghostCooldown:0,isGhostInvisible:false});
+          const bomber=unit('bomber',{bomberTimer:5,isBomberActivated:false});
+          const shield=unit('shielder',{shieldRegenTimer:5,shieldHealth:0});
+          const assassin=unit('assassin',{isInvulnerable:true,invulnerableDuration:.5,invulnerableCooldown:4});
+          const reaper=unit('reaper',{reaperTimer:3});
+          g.monsters=[ghost,bomber,shield,assassin,reaper];
+          g.pendingActions=[{monster:reaper,delay:650,damage:10}];
+          createUltimateEffect(1);
+          const wave=()=>g.effects.find(e=>e.type==='ultimate_wave'&&e.wave===0);
+          const tick=s=>runForSeconds(s/speed,80);
+          tick(.4);
+          const start=[ghost.isGhostInvisible,assassin.isInvulnerable,g.pendingActions.length];
+          g.isPaused=true;tick(1);g.isPaused=false;
+          tick(.6);
+          const mid=[g.pendingActions.length,Math.round(wave().lifetime*100),ghost.isGhostInvisible,assassin.isInvulnerable,Math.round(assassin.invulnerableCooldown*100),Math.round(reaper.reaperTimer*100),Math.round(bomber.bomberTimer*100)];
+          tick(4.1);
+          return [start,mid,g.monsters.includes(bomber),shield.shieldHealth>0];
+        },speed);
+        assert.deepEqual(result,[[true,true,1],[0,50,false,false,300,200,400],false,true]);
+      }
       const info=await page.evaluate(()=>{
         const g=gameData;
         const check=(ok,msg)=>{if(!ok)throw Error(msg+' '+g.skillClock+'ms '+g.monstersSpawned)};

@@ -128,7 +128,7 @@ const assert = require('node:assert/strict');
         check(g.projectiles[0].hitTargets.has(g.monsters[0]) && g.projectiles[0].tower===g.towers[0],'references');
         check(g.monsters[0].poisonLayers[0]===24,'status');
         pauseBtn.click();
-        advanceEndlessSpawns(100);
+        advanceSpawnQueues(endlessQueues,100,.32);
         check(g.monstersSpawned===total && endlessQueues.size===0,'queues');
         renderGame();
         changeGameState('victory');
@@ -146,7 +146,10 @@ const assert = require('node:assert/strict');
       const before = await page.evaluate(()=>[gameData.monsters.length,gameData.totalMonstersInWave]);
       assert.ok(before[0]<before[1]);
       await page.click('#pause-btn');
-      await page.waitForFunction(()=>spawnTimers.size===0,null,{polling:100,timeout:9000});
+      await page.evaluate(()=>{
+        for(let i=0;i<180&&normalQueues.size;i++){gameData.deltaTime=1/30;updateGame()}
+        if(normalQueues.size)throw Error('normal spawn queue stalled');
+      });
       assert.equal(await page.evaluate(()=>gameData.monsters.length),before[1]);
       assert.deepEqual(errors,[]);
       await page.close();

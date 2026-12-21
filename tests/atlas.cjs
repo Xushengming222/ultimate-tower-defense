@@ -77,7 +77,7 @@ const assert=require('node:assert/strict');
         const g=gameData,map=mapConfigs[g.selectedMap],check=(ok,msg)=>{if(!ok)throw Error(msg)};
         check(map.rotation===3&&map.routes.length===3,'start zone');
         check(map.routes.flat().every(p=>g.blockedCells.has(p.x+','+p.y)),'unreserved road');
-        const first=g.monsters[0],old=[...spawnTimers.values()][0];
+        const first=g.monsters[0],old=[...normalQueues][0];
         first.position={...first.route[2]};first.pathIndex=2;
         startWaveEarly();startWaveEarly();updateWaveStatus();
         check(nextWaveBtn.textContent.includes('B'),'switch notice');startWaveEarly();

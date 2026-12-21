@@ -217,7 +217,10 @@ const assert = require('node:assert/strict');
         nextWaveBtn.click();
         check(!gameData.monsters.includes(old) && !gameData.currentBoss,'restart');
       });
-      await page.waitForFunction(()=>spawnTimers.size===0,null,{polling:100,timeout:9000});
+      await page.evaluate(()=>{
+        for(let i=0;i<180&&normalQueues.size;i++){gameData.deltaTime=1/30;updateGame()}
+        if(normalQueues.size)throw Error('normal spawn queue stalled');
+      });
       const result = await page.evaluate(()=>{
         const counts=[gameData.totalMonstersInWave,gameData.monstersSpawned,gameData.monsters.length];
         gameData.monsters=[];

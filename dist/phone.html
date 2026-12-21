@@ -6795,7 +6795,7 @@ function changeGameState(state) {
     }
 
     if (state !== 'game') {
-      if (spawnTimers.size || endlessQueues.size) resetWaveQueues();
+      if (normalQueues.size || endlessQueues.size) resetWaveQueues();
       bossHealthBar.classList.add('hidden');
     }
 
@@ -8701,18 +8701,17 @@ function spawnPosition(wave=gameData.currentWave) {
   return {route, position: {...route[0]}};
 }
 
-// 同一场战斗可以同时存在多条出怪队列。重开时取消旧局尚未执行的回调。
-const spawnTimers = new Map();
-// 无尽波次的交错队列按游戏时间推进。每条队列独立计时，允许连续提前开波。
+// 队列按开波时的规则保留各自的游戏秒间隔。提前开波和切换无尽不会重置旧队列。
+const NORMAL_SPAWN_INTERVAL = .34;
+const normalQueues = new Set();
 const endlessQueues = new Set();
-function advanceEndlessSpawns(dt) {
-  for (const queue of endlessQueues) {
+function advanceSpawnQueues(queues,dt,spacing) {
+  for (const queue of queues) {
     queue.time += dt;
-    const spacing=.32;
-    while (queue.time >= spacing) {
-      queue.time -= spacing;
+    while (queue.time + 1e-9 >= spacing) {
+      queue.time = Math.max(0,queue.time-spacing);
       if (!spawnBatch(queue)) {
-        endlessQueues.delete(queue);
+        queues.delete(queue);
         break;
       }
     }
@@ -8721,8 +8720,7 @@ function advanceEndlessSpawns(dt) {
 let waveNoticeTimer;
 function resetWaveQueues() {
   alertMarker=null;
-  for (const timer of spawnTimers.keys()) clearTimeout(timer);
-  spawnTimers.clear();
+  normalQueues.clear();
   endlessQueues.clear();
   clearTimeout(waveNoticeTimer);
   waveNotification?.classList.remove('show');
@@ -9338,7 +9336,7 @@ function generateMonsters(random=Math.random) {
     const batch = {groups:monsterQueues, tick:0, time:0};
     if (spawnBatch(batch)) {
       if (gameData.endlessMode.active||sim?.gauntlet||sim?.race||sim?.voyage||sim?.duel) endlessQueues.add(batch);
-      else scheduleBatch(batch);
+      else normalQueues.add(batch);
     }
   }
 }
@@ -9357,14 +9355,6 @@ function spawnBatch(batch) {
     return groups.some(g=>g.queue.length);
   }
   return false;
-}
-
-function scheduleBatch(batch) {
-  const timer = setTimeout(() => {
-    spawnTimers.delete(timer);
-    if (gameData.gameState === 'game' && (gameData.isPaused || spawnBatch(batch))) scheduleBatch(batch);
-  }, 340);
-  spawnTimers.set(timer, batch);
 }
 
 // 生成BOSS
@@ -10993,16 +10983,28 @@ function updateGame() {
 function advanceFrame() {
   if(frontier.practice?.duel)return frontier.compareFrame();
   if(race.active())return race.frame();
-  if (!gameData.endlessMode.active) return updateStep();
-  if (!gameData.isPaused) checkCoreAlert();
+  if (gameData.isPaused) return;
+  checkCoreAlert();
   // 每步最多推进 50ms 游戏时间，单帧限制追赶次数，避免高倍速漏发快炮。
   const frame = gameData.deltaTime;
   const elapsed = Math.min(0.4, frame * gameData.gameSpeed);
   const steps = Math.max(1, Math.ceil(elapsed / 0.05));
-  gameData.deltaTime = elapsed / (steps * gameData.gameSpeed);
-  // 首步前已检查，后续每步在敌人移动后检查，避免高倍速重复遍历整支队伍。
-  for (let i=0; i<steps; i++) updateStep(true);
-  gameData.deltaTime = frame;
+  const slice = elapsed / (steps * gameData.gameSpeed);
+  try {
+    for (let i=0; i<steps; i++) {
+      let remaining=slice;
+      do {
+        if(gameData.isPaused||gameData.isVictory||gameData.isGameOver)return;
+        // 走到下一次出生时刻再入场。新怪只移动本帧中出生后的那段时间。
+        const speed=gameData.gameSpeed;
+        let dt=remaining*speed;
+        for(const batch of normalQueues)dt=Math.min(dt,NORMAL_SPAWN_INTERVAL-batch.time);
+        gameData.deltaTime=dt/speed;
+        remaining-=gameData.deltaTime;
+        updateStep(true);
+      }while(remaining>1e-9);
+    }
+  } finally { gameData.deltaTime=frame; }
 }
 
 function updateStep(alertChecked=false,fixedStep=0) {
@@ -11021,7 +11023,8 @@ function updateStep(alertChecked=false,fixedStep=0) {
   gameData.skillClock += 1000 * gameData.effectiveDeltaTime;
   orders.tick();
   recoverPoints(gameData.effectiveDeltaTime);
-  advanceEndlessSpawns(gameData.effectiveDeltaTime);
+  const spawning=normalQueues.size>0;
+  advanceSpawnQueues(endlessQueues,gameData.effectiveDeltaTime,.32);
 
   gameData.uiUpdateTimer = (gameData.uiUpdateTimer || 0) + gameData.deltaTime;
   if (gameData.uiUpdateTimer >= 0.1) {
@@ -11166,7 +11169,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
 
   // 更新浮动文本
   updateFloatingTexts();
-
+  if(spawning)advanceSpawnQueues(normalQueues,gameData.effectiveDeltaTime,NORMAL_SPAWN_INTERVAL);
 }
 
 // 更新波次状态显示
@@ -13034,7 +13037,7 @@ function advanceMonsters(sweep) {
       }
     } else if (monster.type === 'summoner') {
       // 召唤师：每隔8秒召唤一个普通士兵
-      monster.summonTimer -= abilityTime;
+      monster.summonTimer -= gameData.effectiveDeltaTime;
       if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) {
         const monsterData = gameData.monsterTypes.find(m => m.id === 'normal');
         const difficulty = gameData.difficultySettings[gameData.difficulty];
@@ -13133,7 +13136,7 @@ function advanceMonsters(sweep) {
     } else if (monster.type === gameData.waveSettings.bossMonster) {
       // BOSS特殊效果 - 优化性能
       // 减少召唤频率和数量
-      monster.summonTimer -= abilityTime;
+      monster.summonTimer -= gameData.effectiveDeltaTime;
       if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) { // 限制最多30个怪物同时存在
         // 随机选择一个怪物类型
         const monsterType = gameData.waveSettings.allMonsters[Math.floor(frontier.combatRoll() * gameData.waveSettings.allMonsters.length)];
@@ -13267,8 +13270,15 @@ function advanceMonsters(sweep) {
           // 检查是否到达下一个点
           if (monster.progress >= distance) {
             monster.pathIndex++;
-            monster.progress = gameData.endlessMode.active ? monster.progress - distance : 0;
+            // 保留过弯时多走的距离，避免高倍速在每个路点多损失一段路程。
+            monster.progress -= distance;
             monster.position = { ...nextPoint };
+            const following=route[monster.pathIndex+1];
+            if(!gameData.endlessMode.active&&following&&monster.progress>0){
+              const dx=following.x-nextPoint.x,dy=following.y-nextPoint.y;
+              const ratio=monster.progress/(Math.hypot(dx,dy)||1);
+              monster.position.x+=dx*ratio;monster.position.y+=dy*ratio;
+            }
             // Boss 踏入终点当帧结算，避免下一帧被击退或补刀。
             if (monster.type==='boss' && monster.pathIndex===route.length-1) {
               resolveBreach(i,nextPoint,sweep);
@@ -17208,7 +17218,7 @@ function sessionSnapshot() {
   const state=Object.fromEntries(savedFields.map(k=>[k,gameData[k]]));
   const savedAt=Date.now();
   return {state,savedAt,map:mapConfigs[state.selectedMap],nextLane,now:pauseStarted||savedAt,
-    normal:[...spawnTimers.values()],endless:[...endlessQueues]};
+    normal:[...normalQueues],endless:[...endlessQueues]};
 }
 
 function writeSession(slot,summary,data) {
@@ -17394,6 +17404,10 @@ function resumeSession(slot=activeSlot) {
     mapConfigs[state.selectedMap] = map;
     nextLane = save.nextLane;
     for (const batch of endless) endlessQueues.add(batch);
+    for (const batch of normal) {
+      if (!Number.isFinite(batch.time)||batch.time<0||batch.time>=NORMAL_SPAWN_INTERVAL) batch.time=0;
+      normalQueues.add(batch);
+    }
     Object.assign(gameData,{isGameOver:false,isVictory:false,isPaused:true,lastTime:0,
       selectedTower:null,selectedTowerForInfo:null,selectedCell:null,hoverTower:null,hoverMonster:null,
       particles:[],floatingTexts:[],shieldMonsters:state.monsters.filter(m=>m.type==='shield'),
@@ -17424,7 +17438,6 @@ function resumeSession(slot=activeSlot) {
     toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
     toggle.textContent=gameData.rogue?'已启用':'已禁用';
     showContracts();
-    for (const batch of normal) scheduleBatch(batch);
     lastSaved = performance.now();
   } catch (err) {
     console.warn('存档读取失败',err);
@@ -17580,7 +17593,7 @@ function showBattleIntel(){
     }
     lane.count++;
   }
-  for(const queue of [...spawnTimers.values(),...endlessQueues]){
+  for(const queue of [...normalQueues,...endlessQueues]){
     for(const group of queue.groups)if(group.queue.length){
       rowFor(group.type).waiting+=group.queue.length;
       waiting+=group.queue.length;
@@ -20896,7 +20909,7 @@ const orders=(()=>{
 </script>
   <script>
 // 显示版本号
-console.log('终极塔防 V7.3.0');
+console.log('终极塔防 V7.3.1');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -20967,12 +20980,11 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V7.3.0';
+  versionElement.textContent = 'V7.3.1';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();
 });
-
 
 </script>
 </body>

@@ -36,7 +36,7 @@ const assert=require('node:assert/strict');
         if(g.coreShield<25)throw Error('missing escort shield');
         damageCore(5);
         if(g.rogue.task.failed)throw Error('shield hit');
-        for(const batch of spawnTimers.values())while(spawnBatch(batch)){}
+        for(const batch of normalQueues)while(spawnBatch(batch)){}
         resetWaveQueues();
         for(const m of g.monsters)m.health=0;
         g.deltaTime=g.effectiveDeltaTime=.02;

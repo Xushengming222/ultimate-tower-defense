@@ -103,16 +103,28 @@ function updateGame() {
 function advanceFrame() {
   if(frontier.practice?.duel)return frontier.compareFrame();
   if(race.active())return race.frame();
-  if (!gameData.endlessMode.active) return updateStep();
-  if (!gameData.isPaused) checkCoreAlert();
+  if (gameData.isPaused) return;
+  checkCoreAlert();
   // 每步最多推进 50ms 游戏时间，单帧限制追赶次数，避免高倍速漏发快炮。
   const frame = gameData.deltaTime;
   const elapsed = Math.min(0.4, frame * gameData.gameSpeed);
   const steps = Math.max(1, Math.ceil(elapsed / 0.05));
-  gameData.deltaTime = elapsed / (steps * gameData.gameSpeed);
-  // 首步前已检查，后续每步在敌人移动后检查，避免高倍速重复遍历整支队伍。
-  for (let i=0; i<steps; i++) updateStep(true);
-  gameData.deltaTime = frame;
+  const slice = elapsed / (steps * gameData.gameSpeed);
+  try {
+    for (let i=0; i<steps; i++) {
+      let remaining=slice;
+      do {
+        if(gameData.isPaused||gameData.isVictory||gameData.isGameOver)return;
+        // 走到下一次出生时刻再入场。新怪只移动本帧中出生后的那段时间。
+        const speed=gameData.gameSpeed;
+        let dt=remaining*speed;
+        for(const batch of normalQueues)dt=Math.min(dt,NORMAL_SPAWN_INTERVAL-batch.time);
+        gameData.deltaTime=dt/speed;
+        remaining-=gameData.deltaTime;
+        updateStep(true);
+      }while(remaining>1e-9);
+    }
+  } finally { gameData.deltaTime=frame; }
 }
 
 function updateStep(alertChecked=false,fixedStep=0) {
@@ -131,7 +143,8 @@ function updateStep(alertChecked=false,fixedStep=0) {
   gameData.skillClock += 1000 * gameData.effectiveDeltaTime;
   orders.tick();
   recoverPoints(gameData.effectiveDeltaTime);
-  advanceEndlessSpawns(gameData.effectiveDeltaTime);
+  const spawning=normalQueues.size>0;
+  advanceSpawnQueues(endlessQueues,gameData.effectiveDeltaTime,.32);
 
   gameData.uiUpdateTimer = (gameData.uiUpdateTimer || 0) + gameData.deltaTime;
   if (gameData.uiUpdateTimer >= 0.1) {
@@ -276,7 +289,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
 
   // 更新浮动文本
   updateFloatingTexts();
-
+  if(spawning)advanceSpawnQueues(normalQueues,gameData.effectiveDeltaTime,NORMAL_SPAWN_INTERVAL);
 }
 
 // 更新波次状态显示
@@ -2144,7 +2157,7 @@ function advanceMonsters(sweep) {
       }
     } else if (monster.type === 'summoner') {
       // 召唤师：每隔8秒召唤一个普通士兵
-      monster.summonTimer -= abilityTime;
+      monster.summonTimer -= gameData.effectiveDeltaTime;
       if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) {
         const monsterData = gameData.monsterTypes.find(m => m.id === 'normal');
         const difficulty = gameData.difficultySettings[gameData.difficulty];
@@ -2243,7 +2256,7 @@ function advanceMonsters(sweep) {
     } else if (monster.type === gameData.waveSettings.bossMonster) {
       // BOSS特殊效果 - 优化性能
       // 减少召唤频率和数量
-      monster.summonTimer -= abilityTime;
+      monster.summonTimer -= gameData.effectiveDeltaTime;
       if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) { // 限制最多30个怪物同时存在
         // 随机选择一个怪物类型
         const monsterType = gameData.waveSettings.allMonsters[Math.floor(frontier.combatRoll() * gameData.waveSettings.allMonsters.length)];
@@ -2377,8 +2390,15 @@ function advanceMonsters(sweep) {
           // 检查是否到达下一个点
           if (monster.progress >= distance) {
             monster.pathIndex++;
-            monster.progress = gameData.endlessMode.active ? monster.progress - distance : 0;
+            // 保留过弯时多走的距离，避免高倍速在每个路点多损失一段路程。
+            monster.progress -= distance;
             monster.position = { ...nextPoint };
+            const following=route[monster.pathIndex+1];
+            if(!gameData.endlessMode.active&&following&&monster.progress>0){
+              const dx=following.x-nextPoint.x,dy=following.y-nextPoint.y;
+              const ratio=monster.progress/(Math.hypot(dx,dy)||1);
+              monster.position.x+=dx*ratio;monster.position.y+=dy*ratio;
+            }
             // Boss 踏入终点当帧结算，避免下一帧被击退或补刀。
             if (monster.type==='boss' && monster.pathIndex===route.length-1) {
               resolveBreach(i,nextPoint,sweep);

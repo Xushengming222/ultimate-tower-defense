@@ -820,7 +820,7 @@ function changeGameState(state) {
     }
 
     if (state !== 'game') {
-      if (spawnTimers.size || endlessQueues.size) resetWaveQueues();
+      if (normalQueues.size || endlessQueues.size) resetWaveQueues();
       bossHealthBar.classList.add('hidden');
     }
 
@@ -2726,18 +2726,17 @@ function spawnPosition(wave=gameData.currentWave) {
   return {route, position: {...route[0]}};
 }
 
-// 同一场战斗可以同时存在多条出怪队列。重开时取消旧局尚未执行的回调。
-const spawnTimers = new Map();
-// 无尽波次的交错队列按游戏时间推进。每条队列独立计时，允许连续提前开波。
+// 队列按开波时的规则保留各自的游戏秒间隔。提前开波和切换无尽不会重置旧队列。
+const NORMAL_SPAWN_INTERVAL = .34;
+const normalQueues = new Set();
 const endlessQueues = new Set();
-function advanceEndlessSpawns(dt) {
-  for (const queue of endlessQueues) {
+function advanceSpawnQueues(queues,dt,spacing) {
+  for (const queue of queues) {
     queue.time += dt;
-    const spacing=.32;
-    while (queue.time >= spacing) {
-      queue.time -= spacing;
+    while (queue.time + 1e-9 >= spacing) {
+      queue.time = Math.max(0,queue.time-spacing);
       if (!spawnBatch(queue)) {
-        endlessQueues.delete(queue);
+        queues.delete(queue);
         break;
       }
     }
@@ -2746,8 +2745,7 @@ function advanceEndlessSpawns(dt) {
 let waveNoticeTimer;
 function resetWaveQueues() {
   alertMarker=null;
-  for (const timer of spawnTimers.keys()) clearTimeout(timer);
-  spawnTimers.clear();
+  normalQueues.clear();
   endlessQueues.clear();
   clearTimeout(waveNoticeTimer);
   waveNotification?.classList.remove('show');
@@ -3363,7 +3361,7 @@ function generateMonsters(random=Math.random) {
     const batch = {groups:monsterQueues, tick:0, time:0};
     if (spawnBatch(batch)) {
       if (gameData.endlessMode.active||sim?.gauntlet||sim?.race||sim?.voyage||sim?.duel) endlessQueues.add(batch);
-      else scheduleBatch(batch);
+      else normalQueues.add(batch);
     }
   }
 }
@@ -3382,14 +3380,6 @@ function spawnBatch(batch) {
     return groups.some(g=>g.queue.length);
   }
   return false;
-}
-
-function scheduleBatch(batch) {
-  const timer = setTimeout(() => {
-    spawnTimers.delete(timer);
-    if (gameData.gameState === 'game' && (gameData.isPaused || spawnBatch(batch))) scheduleBatch(batch);
-  }, 340);
-  spawnTimers.set(timer, batch);
 }
 
 // 生成BOSS

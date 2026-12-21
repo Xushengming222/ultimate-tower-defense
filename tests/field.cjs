@@ -123,7 +123,7 @@ const assert=require('node:assert/strict');
       await page.evaluate(()=>{
         const g=gameData;
         if(!mapConfigs[g.selectedMap].day||g.waveSettings.endlessMode||g.rogue||g.difficulty!=='normal')throw Error('daily');
-        const signature=()=>[...spawnTimers.values()].map(b=>b.groups.map(s=>s.queue.map(m=>[m.type,m.bomberTimer])));
+        const signature=()=>[...normalQueues].map(b=>b.groups.map(s=>s.queue.map(m=>[m.type,m.bomberTimer])));
         const first=JSON.stringify(signature());startGame('normal');
         if(first!==JSON.stringify(signature()))throw Error('day seed');
         for(const t of g.towerTypes){

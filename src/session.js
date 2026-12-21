@@ -339,7 +339,7 @@ function sessionSnapshot() {
   const state=Object.fromEntries(savedFields.map(k=>[k,gameData[k]]));
   const savedAt=Date.now();
   return {state,savedAt,map:mapConfigs[state.selectedMap],nextLane,now:pauseStarted||savedAt,
-    normal:[...spawnTimers.values()],endless:[...endlessQueues]};
+    normal:[...normalQueues],endless:[...endlessQueues]};
 }
 
 function writeSession(slot,summary,data) {
@@ -525,6 +525,10 @@ function resumeSession(slot=activeSlot) {
     mapConfigs[state.selectedMap] = map;
     nextLane = save.nextLane;
     for (const batch of endless) endlessQueues.add(batch);
+    for (const batch of normal) {
+      if (!Number.isFinite(batch.time)||batch.time<0||batch.time>=NORMAL_SPAWN_INTERVAL) batch.time=0;
+      normalQueues.add(batch);
+    }
     Object.assign(gameData,{isGameOver:false,isVictory:false,isPaused:true,lastTime:0,
       selectedTower:null,selectedTowerForInfo:null,selectedCell:null,hoverTower:null,hoverMonster:null,
       particles:[],floatingTexts:[],shieldMonsters:state.monsters.filter(m=>m.type==='shield'),
@@ -555,7 +559,6 @@ function resumeSession(slot=activeSlot) {
     toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
     toggle.textContent=gameData.rogue?'已启用':'已禁用';
     showContracts();
-    for (const batch of normal) scheduleBatch(batch);
     lastSaved = performance.now();
   } catch (err) {
     console.warn('存档读取失败',err);
@@ -711,7 +714,7 @@ function showBattleIntel(){
     }
     lane.count++;
   }
-  for(const queue of [...spawnTimers.values(),...endlessQueues]){
+  for(const queue of [...normalQueues,...endlessQueues]){
     for(const group of queue.groups)if(group.queue.length){
       rowFor(group.type).waiting+=group.queue.length;
       waiting+=group.queue.length;

@@ -130,6 +130,9 @@ const fieldOps=(()=>{
     open('heat');
     coverage.mount(body,board,review,air,type,enemy);
   }
+  function refreshCurrent(){
+    if(dialog?.open&&tab==='plans')draw();
+  }
   function draw(){
     const g=gameData,live=g.gameState==='game',b=log();
     dialog.querySelector('nav').replaceChildren();
@@ -569,7 +572,7 @@ const fieldOps=(()=>{
       closeTowerInfo();open('group',t);selected=new Set(gameData.towers.filter(o=>o.type===t.type));draw();
     };
   }
-  return {init,open,openCoverage,header,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,remember,undo,refreshUndo,isRearGuard};
+  return {init,open,openCoverage,refreshCurrent,header,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,remember,undo,refreshUndo,isRearGuard};
 })();
 
 // 仅在玩家选择文件后读入。文件跨设备通用，版本分区、目标槽位仍由本机控制。

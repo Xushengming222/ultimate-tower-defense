@@ -4088,6 +4088,7 @@ function placeTower(x, y, batch=false) {
     updateSupportAuras();
     updateSkillSelection();
     if(gameData.isPaused)showBattleIntel();
+    fieldOps.refreshCurrent?.();
   }
 
   // 更新统计
@@ -4427,6 +4428,7 @@ function sellTower() {
     updateSupportAuras();
     updateSkillSelection();
     if(gameData.isPaused)showBattleIntel();
+    fieldOps.refreshCurrent?.();
   }
 
   // 隐藏炮塔信息界面

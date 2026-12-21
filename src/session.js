@@ -124,6 +124,7 @@ function advanceActions(ms) {
 
 function sessionNotice(message) {
   const el = document.getElementById('session-notice');
+  if(!el)return;
   el.textContent = message;
   el.hidden = false;
   clearTimeout(noticeTimeout);

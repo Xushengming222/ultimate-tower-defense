@@ -4146,6 +4146,14 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 .field-dialog .coverage-key em{color:#ffda84}
 #field-ops #cov-place{background:#79e2cf;color:#0b3037}
 #cov-place[hidden]{display:none}
+.cov-route-row{display:flex;align-items:center;gap:5px;min-width:0}
+#cov-weak{flex:none;font-size:12px;padding:6px}
+#cov-weak[hidden]{display:none}
+.cov-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#cov-options{font-size:13px;color:#bcd3e7}
+#cov-options summary{cursor:pointer;padding:9px 0;color:#93e7d8}
+#cov-picks{display:grid;gap:5px;margin-bottom:5px}
+#field-ops #cov-picks button{font-size:12px;text-align:left;white-space:normal}
 #cov-focus[hidden]{display:none}
 #cov-focus{min-height:38px;color:#ffdcac;font-size:13px}
 #cov-focus span::before{content:'◉ ';color:#ff917a}
@@ -20265,6 +20273,22 @@ const coverage=(()=>{
     }
     return {total,covered,longest,spans,gaps};
   }
+  // 沿实际路线从终点倒推，转弯处保留折点，空中只取直线。
+  function finalStretch(route,air,distance){
+    const line=air?[route[0],route.at(-1)]:route;
+    const tail=[line.at(-1)];
+    for(let i=line.length-2;i>=0&&distance>0;i--){
+      const a=line[i],b=line[i+1],dx=a.x-b.x,dy=a.y-b.y;
+      const length=Math.hypot(dx,dy);
+      if(!length)continue;
+      if(length>=distance){
+        tail.push({x:b.x+dx*distance/length,y:b.y+dy*distance/length});
+        break;
+      }
+      tail.push(a);distance-=length;
+    }
+    return tail.reverse();
+  }
   function gainAt(gaps,pos,range){
     let gain=0;
     for(const piece of gaps){
@@ -20309,38 +20333,65 @@ const coverage=(()=>{
     const ahead=m.isFlying?[m.position,route.at(-1)]:[m.position,...route.slice(m.pathIndex+1)];
     return {index,ahead,name:gameData.monsterTypes.find(t=>t.id===id)?.name||id};
   }
-  function mount(host,board,review,air=false,preferred,enemy,routeIndex){
+  function mount(host,board,review,air=false,preferred,enemy,routeIndex,limit=0){
     const g=gameData,map=mapConfigs[g.selectedMap];
     const live=g.gameState==='game';
     const focus=live&&locate(enemy,map);
     host.innerHTML=`<div class="atlas-tabs review-tabs"><button>伤害复盘</button><button aria-pressed="${!air}">地面覆盖</button><button aria-pressed="${air}">对空覆盖</button></div>
     <div class="op-pair coverage-grid"><div><canvas class="op-board" aria-label="当前路线射程覆盖图"></canvas>
-      <p class="coverage-key"><b>━ 已覆盖</b>　<span>┄ 盲区</span>　<em>◎ 建议塔位</em></p>
-      <small>点按地图上的空格，比较该位置能补上的路程。地图坐标从左上角第 1 列、第 1 行开始。</small></div>
-      <div class="op-controls"><select id="cov-route" aria-label="选择分析路线"></select>
+      <p class="coverage-key"><b>━ 已覆盖</b>　<span>┄ 盲区</span>　<em>━ 预览路段</em></p>
+      <small>点按地图上的空格，比较该位置的射程。金色路段为预览，不计入当前覆盖率。地图坐标从左上角第 1 列、第 1 行开始。</small></div>
+      <div class="op-controls"><div class="cov-route-row"><select id="cov-route" aria-label="选择分析路线"></select><button id="cov-weak">最弱线</button></div>
+      <select id="cov-scope" aria-label="分析路段"><option value="0">全线分析</option><option value="5">核心前最后 5 格</option><option value="10">核心前最后 10 格</option></select>
       <label class="op-check" id="cov-focus" hidden><span></span><input type="checkbox" checked></label>
       <div class="op-metrics"><div>覆盖率<b id="cov-percent"></b></div><div>未覆盖<b id="cov-gap"></b></div><div>最长盲区<b id="cov-longest"></b></div></div>
+      <div class="cov-mode"><button id="cov-fill">填补盲区</button><button id="cov-boost">加固火力</button></div>
       <select id="cov-type" aria-label="模拟补防塔型"></select><p id="cov-advice" role="status"></p>
-      <div class="op-line"><button id="cov-best">推荐位置</button><button id="cov-place">确认建造</button></div></div></div>
-      <p>${air?'无人机按入口到目标核心的直线计算。':'地面敌人按实际转弯路径计算。'}计入当前射程增益，排除冻结、搬迁中、支援建筑和手动发射井。覆盖率只表示射程，不考虑射速、伤害与隐身。</p>`;
+      <div class="op-line"><button id="cov-best">推荐位置</button><button id="cov-place">确认建造</button></div>
+      <details id="cov-options"><summary>比较可负担的塔型</summary><div id="cov-picks"></div><small>按单塔射程比较，点选只预览。免费额度优先抵扣。</small></details></div></div>
+      <p>${air?'无人机按入口到目标核心的直线计算。':'地面敌人按实际转弯路径计算。'}最弱线按所选路段覆盖率最低、连续盲区最长的顺序选择。计入当前射程增益，排除冻结、搬迁中、支援建筑和手动发射井。覆盖率只表示射程，不考虑射速、伤害与隐身。</p>`;
     const tabs=host.querySelector('.review-tabs').children;
     tabs[0].onclick=review;
-    tabs[1].onclick=()=>mount(host,board,review,false);
-    tabs[2].onclick=()=>mount(host,board,review,true);
+    // 切换空地视图时沿用玩家选中的路线，变轨地图的本波标记独立计算。
+    tabs[1].onclick=()=>mount(host,board,review,false,undefined,undefined,+lane.value,+scope.value);
+    tabs[2].onclick=()=>mount(host,board,review,true,undefined,undefined,+lane.value,+scope.value);
     const canvas=host.querySelector('canvas'),lane=$('cov-route'),type=$('cov-type'),place=$('cov-place');
-    const active=routeIndex??(map.rotation?atlas.stage(map,g.currentWave):0);
+    host.scrollTop=0;
+    const scope=$('cov-scope');
+    scope.value=String(limit);
+    const active=map.rotation?atlas.stage(map,g.currentWave):0;
     map.routes.forEach((r,i)=>{
       const to=r.at(-1),n=map.cores.findIndex(p=>p.x===to.x&&p.y===to.y)+1;
       lane.add(new Option(String.fromCharCode(65+i)+' 线 → 核心 '+n+(map.rotation&&active===i?' · 本波':'')+
-        (focus?.index===i?' · 前锋':''),i,false,i===(focus?.index??active)));
+        (focus?.index===i?' · 前锋':''),i,false,i===(focus?.index??routeIndex??active)));
     });
     for(const t of g.towerTypes)if(canFire(t.id,air))type.add(new Option(t.name,t.id,false,t.id===(air?'anti-air':'energy')));
     if(preferred&&[...type.options].some(o=>o.value===preferred))type.value=preferred;
     const filter=$('cov-focus'),aheadOnly=filter.querySelector('input');
-    let report,others,reports;
+    let report,others,reports,target,boost=false,manual,placed;
+    const weakest=$('cov-weak');
+    weakest.hidden=map.routes.length<2;
+    weakest.onclick=()=>{
+      let index=0;
+      for(let i=1;i<reports.length;i++){
+        const a=reports[i],b=reports[index];
+        const diff=a.covered*b.total-b.covered*a.total;
+        if(diff< -1e-6||Math.abs(diff)<1e-6&&a.longest>b.longest)index=i;
+      }
+      lane.value=String(index);
+      aheadOnly.checked=false;
+      selectRoute();
+    };
+    const options=$('cov-options'),picks=$('cov-picks'),cache=new Map();
+    options.hidden=!live;
+    const fill=$('cov-fill'),strengthen=$('cov-boost');
+    fill.onclick=()=>setMode(false);
+    strengthen.onclick=()=>setMode(true);
+    options.ontoggle=()=>{if(options.open)compare()};
     const percent=r=>(r.total?+(100*r.covered/r.total).toFixed(1):0)+'%';
     function calculate(){
-      reports=map.routes.map(r=>analyze(r,air,g.towers));
+      const segment=r=>+scope.value?finalStretch(r,air,+scope.value):r;
+      reports=map.routes.map(r=>analyze(segment(r),air,g.towers));
       for(const [i,o] of [...lane.options].entries()){
         o.dataset.label??=o.textContent;
         o.textContent=o.dataset.label+'　'+percent(reports[i]);
@@ -20352,22 +20403,67 @@ const coverage=(()=>{
       filter.hidden=focus?.index!==index;
       report=reports[index];
       if(!filter.hidden){
-        const ahead=analyze(focus.ahead,air,g.towers);
-        filter.querySelector('span').textContent='仅看最前方'+focus.name+'剩余的 '+fmt(ahead.total);
+        const ahead=analyze(+scope.value?finalStretch(focus.ahead,air,+scope.value):focus.ahead,air,g.towers);
+        filter.querySelector('span').textContent='仅看最前方'+focus.name+'在所选段剩余的 '+fmt(ahead.total);
         if(aheadOnly.checked)report=ahead;
       }
       others=reports.filter((r,i)=>i!==index).flatMap(r=>r.gaps);
-      $('cov-percent').parentElement.firstChild.textContent=!filter.hidden&&aheadOnly.checked?'剩余段覆盖':'覆盖率';
+      $('cov-percent').parentElement.firstChild.textContent=!filter.hidden&&aheadOnly.checked?'剩余段覆盖':+scope.value?'核心段覆盖':'覆盖率';
       $('cov-percent').textContent=percent(report);
       $('cov-gap').textContent=fmt(Math.max(0,report.total-report.covered));
       $('cov-longest').textContent=fmt(report.longest);
-      draw();
+      setMode(report.total-report.covered<1e-6);
     }
-    function draw(pos){
-      const base=g.towerTypes.find(t=>t.id===type.value),voucher=bestVoucher(base.id),level=voucher?.level||1;
+    function setMode(reinforce){
+      boost=reinforce;
+      fill.disabled=report.total-report.covered<1e-6;
+      fill.setAttribute('aria-pressed',String(!boost));
+      strengthen.setAttribute('aria-pressed',String(boost));
+      target=boost?report.spans:report.gaps;
+      cache.clear();
+      draw();
+      if(options.open)compare();
+    }
+    function quote(base){
+      const voucher=bestVoucher(base.id),level=voucher?.level||1;
       const radius=attackRange({type:base.id,range:levelStats(base,level).range});
       const cost=voucher?0:base.price;
-      const chosen=pos||suggest(report.gaps,radius,others);
+      return {base,voucher,level,radius,cost};
+    }
+    function recommended(radius){
+      if(!cache.has(radius))cache.set(radius,suggest(target,radius,others));
+      return cache.get(radius);
+    }
+    function compare(){
+      picks.replaceChildren();
+      const choices=[];
+      for(const base of g.towerTypes){
+        if(!canFire(base.id,air))continue;
+        const q=quote(base);
+        if(q.cost>g.money)continue;
+        const best=recommended(q.radius);
+        if(best)choices.push({...q,gain:+best.gain.toFixed(2)});
+      }
+      if(!choices.length){picks.textContent='当前预算或空地不足，暂无可用方案。';return}
+      const used=new Set();
+      const rank=(label,sort,pool=choices)=>{
+        const q=pool.sort(sort)[0];
+        if(!q)return;
+        if(used.has(q.base.id))return;
+        used.add(q.base.id);
+        const btn=document.createElement('button');
+        btn.textContent=label+' · '+q.base.name+' Lv.'+q.level+'　'+(q.cost?q.cost+' 金':'免费')+' / '+fmt(q.gain);
+        btn.onclick=()=>{type.value=q.base.id;draw();canvas.scrollIntoView({block:'nearest'})};
+        picks.append(btn);
+      };
+      rank(boost?'覆盖最长':'补缺最多',(a,b)=>b.gain-a.gain||a.cost-b.cost);
+      rank('花费最低',(a,b)=>a.cost-b.cost||b.gain-a.gain);
+      rank('付费性价比',(a,b)=>b.gain*a.cost-a.gain*b.cost||b.gain-a.gain,choices.filter(q=>q.cost));
+    }
+    function draw(pos){
+      manual=pos;
+      const {base,voucher,level,radius,cost}=quote(g.towerTypes.find(t=>t.id===type.value));
+      const chosen=placed?null:pos||recommended(radius);
       const c=board(canvas);
       c.save();c.fillStyle='#07142482';c.fillRect(0,0,720,480);
       c.translate(20,20);c.scale(40,40);
@@ -20381,13 +20477,24 @@ const coverage=(()=>{
       c.setLineDash([.14,.18]);c.lineWidth=.075;c.strokeStyle='#651f30';c.beginPath();
       for(const p of report.gaps){c.moveTo(p.x,p.y);c.lineTo(p.x+p.ux*p.length,p.y+p.uy*p.length)}
       c.stroke();c.setLineDash([]);
+      const available=chosen&&!g.blockedCells.has(chosen.x+','+chosen.y)&&!g.gifts.some(b=>b.x===chosen.x&&b.y===chosen.y);
+      if(available){
+        c.strokeStyle='#ffda84';c.lineWidth=.105;c.beginPath();
+        for(const s of target){
+          const interval=intersect(s,chosen,radius);
+          if(!interval)continue;
+          const [a,b]=interval;
+          c.moveTo(s.x+a*s.ux,s.y+a*s.uy);
+          c.lineTo(s.x+b*s.ux,s.y+b*s.uy);
+        }
+        c.stroke();
+      }
       for(const t of g.towers){
         c.globalAlpha=t.health>0&&!t.isFrozen&&canFire(t.type,air)?1:.38;
         unitArt.drawTower(c,t.type,t.position.x,t.position.y,.9,0,0,t.level,undefined,t);
       }
       c.globalAlpha=1;
-      let text=report.gaps.length?'当前没有可补防的空地。':'本线已完全覆盖，可点选空格增加火力。';
-      const available=chosen&&!g.blockedCells.has(chosen.x+','+chosen.y)&&!g.gifts.some(b=>b.x===chosen.x&&b.y===chosen.y);
+      let text='没有合适的推荐位置，可点选空格预览。';
       if(chosen&&!available)text='该格已有建筑、礼盒或道路，请选择空格。';
       if(available){
         const {x,y}=chosen;
@@ -20397,7 +20504,13 @@ const coverage=(()=>{
         unitArt.drawTower(c,base.id,x,y,.88,0,0,level);
         const gain=gainAt(report.gaps,chosen,radius),extra=gainAt(others,chosen,radius);
         text=(pos?'选中':'推荐')+'第 '+(x+1)+' 列、第 '+(y+1)+' 行。'+base.name+' Lv.'+level+' 可补上 '+fmt(gain)+'，射程 '+fmt(radius)+'。';
+        if(boost)text=(fill.disabled?'已全线覆盖。':'')+(pos?'选中':'推荐')+'第 '+(x+1)+' 列、第 '+(y+1)+' 行。'+base.name+' Lv.'+level+' 可覆盖 '+fmt(gainAt(target,chosen,radius))+'，其中盲区 '+fmt(gain)+'。';
+        if(!boost&&report.total)text+='建成后覆盖率 '+percent({total:report.total,covered:report.covered+gain})+'。';
         if(extra>.005)text+='其他路线累计可补 '+fmt(extra)+'。';
+      }
+      if(placed){
+        c.strokeStyle='#82ffda';c.lineWidth=.065;
+        c.strokeRect(placed.x-.46,placed.y-.46,.92,.92);
       }
       if(!filter.hidden){
         const p=focus.ahead[0];
@@ -20417,16 +20530,22 @@ const coverage=(()=>{
         if(isMobileVersion)syncMobileChoice();
         if(before===g.towers.length)return;
         fieldOps.header();
-        saveSession();calculate();
+        const previous=percent(report);
+        saveSession();
+        placed=chosen;
+        calculate();
+        placed=null;
         // 推荐点会随建造即时改变。再次部署前需要重新点选，避免双击连扣。
         place.disabled=true;
-        $('cov-advice').textContent='已建造'+base.name+'。继续建造请重新点选地图或推荐位置。';
+        place.textContent='已建造 ✓';
+        $('cov-advice').textContent=base.name+' Lv.'+level+' 已建在第 '+(chosen.x+1)+' 列、第 '+(chosen.y+1)+' 行。覆盖率 '+previous+' → '+percent(report)+'。点选地图或推荐位置继续。';
       };
     }
-    lane.onchange=aheadOnly.onchange=selectRoute;type.onchange=()=>draw();$('cov-best').onclick=()=>draw();
+    scope.onchange=calculate;
+    lane.onchange=aheadOnly.onchange=selectRoute;type.onchange=()=>draw(manual);$('cov-best').onclick=()=>draw();
     canvas.onclick=e=>draw(fieldOps.cell(canvas,e));calculate();
   }
-  return {analyze,mount};
+  return {analyze,mount,finalStretch};
 })();
 
 </script>
@@ -21062,7 +21181,7 @@ const orders=(()=>{
 </script>
   <script>
 // 显示版本号
-console.log('终极塔防 V7.4.2');
+console.log('终极塔防 V7.5.0');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -21133,7 +21252,7 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V7.4.2';
+  versionElement.textContent = 'V7.5.0';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();

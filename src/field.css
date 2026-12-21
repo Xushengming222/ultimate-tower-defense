@@ -352,6 +352,14 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 .field-dialog .coverage-key em{color:#ffda84}
 #field-ops #cov-place{background:#79e2cf;color:#0b3037}
 #cov-place[hidden]{display:none}
+.cov-route-row{display:flex;align-items:center;gap:5px;min-width:0}
+#cov-weak{flex:none;font-size:12px;padding:6px}
+#cov-weak[hidden]{display:none}
+.cov-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#cov-options{font-size:13px;color:#bcd3e7}
+#cov-options summary{cursor:pointer;padding:9px 0;color:#93e7d8}
+#cov-picks{display:grid;gap:5px;margin-bottom:5px}
+#field-ops #cov-picks button{font-size:12px;text-align:left;white-space:normal}
 #cov-focus[hidden]{display:none}
 #cov-focus{min-height:38px;color:#ffdcac;font-size:13px}
 #cov-focus span::before{content:'◉ ';color:#ff917a}

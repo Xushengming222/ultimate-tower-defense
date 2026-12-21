@@ -24,10 +24,10 @@ const assert=require('node:assert/strict');
  if(groups.at(-1)!==g.currentWave)groups.push(g.currentWave);
  }
  earnGold=base;
- return [groups,settlements,bonus,g.currentGameKills,g.monstersSpawned,g.totalMonstersInWave,g.isWaveActive,g.pendingWaveGold];
+ return [groups,settlements,bonus,g.currentGameKills,g.monstersSpawned,g.totalMonstersInWave,g.isWaveActive,g.pendingWaveGold,fieldOps.log().ledger.map(r=>r.kills)];
  },speed);
  console.log(name,speed,JSON.stringify(result));
- assert.deepEqual(result,[[1,2,3],[result[2]],result[2],27,27,27,false,0]);
+ assert.deepEqual(result,[[1,2,3],[result[2]],result[2],27,27,27,false,0,[7,9,11]]);
  }
  await page.close()
  }

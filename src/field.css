@@ -333,6 +333,14 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 #field-ops #bp-vouchers{width:21px}
 #bp-tabs{margin-top:0}
 .review-tabs{margin-top:0}
+.wave-review{margin:12px 0;background:#102338;border:1px solid #314e67;border-radius:12px;padding:0 13px}
+.wave-review summary{padding:12px 0;color:#9ce8d7;cursor:pointer;font-weight:700}
+.wave-review button[aria-pressed=true]{background:#614332;color:#ffdeb0}
+.wave-list{max-height:42vh;overflow:auto;overscroll-behavior:contain;font-size:13px;margin-top:8px}
+.wave-list>div{display:grid;grid-template-columns:auto 1fr;text-align:right;gap:4px;padding:9px;border-top:1px solid #2b415b}
+.wave-list strong{text-align:left;color:#9ce8d7}
+.wave-list .wave-loss{background:#3b2c2c;color:#ffbc91}
+.wave-list small{grid-column:1/-1;font-size:12px;text-align:left}
 .coverage-grid .op-metrics{gap:5px;margin:3px 0}
 .coverage-grid .op-metrics>div{padding:10px 6px;text-align:center;font-size:12px}
 .coverage-grid .op-metrics b{font-size:15px;white-space:nowrap}

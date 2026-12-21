@@ -18,14 +18,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const row=fieldOps.log().impacts[0];
     if(g.coreHealth!==90||row.lane!==1||row.shield!==27||row.loss!==10)throw Error(JSON.stringify(row));
     g.monsters=[{...monster,type:'escort',isFlying:true}];resolveBreach(0,route.at(-1));
-    fieldOps.open();
+    startWaveEarly();
+    g.monsters=[{...monster,type:'normal',spawnWave:1}];resolveBreach(0,route.at(-1));
+    g.monsters=[{...monster,type:'escort',isFlying:true,spawnWave:2}];resolveBreach(0,route.at(-1));
+    const [a,b]=fieldOps.log().ledger;
+    if(a.lost!==3||a.shield!==27||a.life!==34||b.lost!==1||b.life!==12)throw Error('wave attribution');
+    startWaveEarly();fieldOps.open();
    });
    await press('.impact-jump');await press('.impact-body button');
    assert.equal(await page.inputValue('#cov-route'),'1');assert.equal(await page.inputValue('#cov-type'),'anti-air');
    await press('.review-tabs button:first-child');await page.selectOption('.op-impact select','1');
+   await press('.wave-review summary');await press('.wave-review button');
+   assert.equal(await page.locator('.wave-list>div').count(),2);
+   assert.match(await page.innerText('.wave-list'),/盾 −27.*生命 −34/);
    await page.evaluate(()=>{
     document.getElementById('field-ops').close();saveSession();resumeSession(1);
-    if(fieldOps.log().impacts.length!==2)throw Error('lost impacts');
+    if(fieldOps.log().impacts.length!==4||fieldOps.log().ledger[0].lost!==3)throw Error('lost impacts');
    });
    assert.deepEqual(errors,[]);await page.close();console.log(name,'OK');
   }

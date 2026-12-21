@@ -4127,6 +4127,14 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 #field-ops #bp-vouchers{width:21px}
 #bp-tabs{margin-top:0}
 .review-tabs{margin-top:0}
+.wave-review{margin:12px 0;background:#102338;border:1px solid #314e67;border-radius:12px;padding:0 13px}
+.wave-review summary{padding:12px 0;color:#9ce8d7;cursor:pointer;font-weight:700}
+.wave-review button[aria-pressed=true]{background:#614332;color:#ffdeb0}
+.wave-list{max-height:42vh;overflow:auto;overscroll-behavior:contain;font-size:13px;margin-top:8px}
+.wave-list>div{display:grid;grid-template-columns:auto 1fr;text-align:right;gap:4px;padding:9px;border-top:1px solid #2b415b}
+.wave-list strong{text-align:left;color:#9ce8d7}
+.wave-list .wave-loss{background:#3b2c2c;color:#ffbc91}
+.wave-list small{grid-column:1/-1;font-size:12px;text-align:left}
 .coverage-grid .op-metrics{gap:5px;margin:3px 0}
 .coverage-grid .op-metrics>div{padding:10px 6px;text-align:center;font-size:12px}
 .coverage-grid .op-metrics b{font-size:15px;white-space:nowrap}
@@ -11116,6 +11124,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
     gameData.waveStartTime = Date.now(); // 开始5秒倒计时
 
     // 更新成就最大波数
+    fieldOps.finishGroup();
     recordWaveClear();
 
     // 波次结束奖励
@@ -17926,13 +17935,18 @@ const fieldOps=(()=>{
     book.groupBreached=true;
     if(frontier.practice?.duel)book.firstBreachAt??=gameData.skillClock;
     const r=rows[m.type]??={count:0,last:0};
-    r.count++;r.last=gameData.currentWave;
+    const wave=m.spawnWave??gameData.currentWave;
+    r.count++;r.last=Math.max(r.last,wave);
     const g=gameData,map=mapConfigs[g.selectedMap],path=monsterRoute(m);
     let lane=map.routes.indexOf(path);
     if(lane<0)lane=map.routes.findIndex(a=>a.length===path.length&&a.every((p,i)=>p.x===path[i].x&&p.y===path[i].y));
     const damage=m.type==='boss'?BOSS_CORE_DAMAGE:m.coreDamage;
     const drain=m.type==='breaker'?Math.min(25,g.coreShield):0;
     const shield=drain+Math.min(g.coreShield-drain,damage);
+    const row=book.ledger.findLast(item=>item.wave===wave);
+    if(row?.lost!=null){
+      row.lost++;row.shield+=shield;row.life+=Math.min(g.coreHealth,damage+drain-shield);
+    }
     const history=book.impacts??=[];
     history.push({id:m.type,lane,air:!!m.isFlying,form:m.form,wave:m.spawnWave??g.currentWave,
       hp:Math.ceil(100*m.health/m.maxHealth),shield,loss:Math.min(g.coreHealth,damage+drain-shield)});
@@ -17942,7 +17956,7 @@ const fieldOps=(()=>{
     const b=log(),p=progress(),stats=gameData.gameStats;
     if(!gameData.isWaveActive)b.groupBreached=false;
     b.waveGroup=gameData.isWaveActive?(b.waveGroup||1)+1:1;
-    const row={wave:gameData.currentWave,income:p.income,spent:stats.moneySpent};
+    const row={wave:gameData.currentWave,income:p.income,spent:stats.moneySpent,lost:0,shield:0,life:0};
     if(b.ledger.at(-1)?.wave===row.wave)b.ledger.pop();
     b.ledger.push(row);
     if(b.ledger.length>61)b.ledger.shift();
@@ -18063,6 +18077,42 @@ const fieldOps=(()=>{
     select.onchange=inspect;inspect();
     body.querySelector('.review-tabs').after(card);
   }
+  function finishGroup(){
+    const p=progress();
+    for(const row of log().ledger){
+      if(row.wave>p.cleared&&row.lost!=null)row.kills=p.kills[row.wave]||0;
+    }
+  }
+  function waveReview(book){
+    const details=document.createElement('details');
+    details.className='wave-review';
+    details.innerHTML='<summary>逐波记录</summary><div class="op-line"><small></small><button aria-pressed="false">只看漏怪</button></div><div class="wave-list"></div><p>击杀和漏怪按出生波次统计，包含召唤物。金币收支按开波时间划分，连波奖励记在清场所在波。旧记录缺失的数据用 — 标记。</p>';
+    const button=details.querySelector('button'),list=details.querySelector('.wave-list');
+    const rows=book.ledger.slice(-60),p=progress();
+    function drawRows(){
+      const only=button.getAttribute('aria-pressed')==='true';
+      list.replaceChildren();
+      const first=rows.find(r=>r.lost>0);
+      details.querySelector('small').textContent='近 '+rows.length+' 波'+(first?' · 首次漏怪在第 '+first.wave+' 波':'');
+      for(let i=rows.length-1;i>=0;i--){
+        const r=rows[i],next=rows[i+1]||{income:p.income,spent:gameData.gameStats.moneySpent};
+        if(only&&!r.lost)continue;
+        const line=document.createElement('div');
+        const kills=r.kills??(r.lost==null?'—':p.kills[r.wave]||0);
+        const loss=n=>n==null?'—':num(n);
+        line.className=r.lost?'wave-loss':'';
+        const heading=document.createElement('strong'),count=document.createElement('span'),stats=document.createElement('small');
+        heading.textContent=trials.label(r.wave);
+        count.textContent='击杀 '+kills+' · 漏怪 '+loss(r.lost);
+        stats.textContent='盾 −'+loss(r.shield)+'　生命 −'+loss(r.life)+'　金币 +'+num(next.income-r.income)+' / −'+num(next.spent-r.spent);
+        line.append(heading,count,stats);list.append(line);
+      }
+      if(!list.childElementCount)list.textContent=only?'没有符合条件的漏怪记录':'暂无波次记录';
+    }
+    button.onclick=()=>{button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));drawRows()};
+    details.ontoggle=()=>{if(details.open)drawRows()};
+    body.querySelector('.review-tabs').after(details);
+  }
   function review(){
     const b=log(),g=gameData;
     body.innerHTML=`<div class="op-pair"><div><h3>伤害分布</h3><canvas class="op-board"></canvas><p>颜色越亮，累计有效伤害越高。点击格子查看数值。</p></div><div><h3>经济变化</h3><canvas class="op-chart" width="560" height="200"></canvas><p><em>● 收入</em>　<span style="color:#f6bd70">● 支出</span>　最近 60 波 · 按开波区间</p><h3>漏怪记录</h3><div class="op-leaks"></div></div></div>`;
@@ -18095,6 +18145,7 @@ const fieldOps=(()=>{
       const w=552/Math.max(6,rows.length);
       chart.fillStyle=['#64ddcb','#f6bd70'][k];chart.fillRect(4+w*(i+.45*k),162,w*.42,-132*n/peak);
     }));
+    waveReview(b);
     impacts(b.impacts);
     const leaks=body.querySelector('.op-leaks');
     leaks.textContent='尚无敌人抵达核心';
@@ -18461,7 +18512,7 @@ const fieldOps=(()=>{
       closeTowerInfo();open('group',t);selected=new Set(gameData.towers.filter(o=>o.type===t.type));draw();
     };
   }
-  return {init,open,autoWave,waveDelay,openCoverage,refreshCurrent,header,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,remember,undo,refreshUndo,isRearGuard};
+  return {init,open,finishGroup,autoWave,waveDelay,openCoverage,refreshCurrent,header,log,hit,breach,wave,record,retire,monitor,frame,alert,flush,cell,placed,remember,undo,refreshUndo,isRearGuard};
 })();
 
 // 仅在玩家选择文件后读入。文件跨设备通用，版本分区、目标槽位仍由本机控制。
@@ -20977,7 +21028,7 @@ const orders=(()=>{
 </script>
   <script>
 // 显示版本号
-console.log('终极塔防 V7.4.0');
+console.log('终极塔防 V7.4.1');
 
 // 初始化音量控制
 function initVolumeControls() {
@@ -21048,7 +21099,7 @@ document.addEventListener('DOMContentLoaded', () => {
   frontier.init();
 
   const versionElement = document.createElement('div');
-  versionElement.textContent = 'V7.4.0';
+  versionElement.textContent = 'V7.4.1';
   versionElement.className = 'fixed bottom-2 right-2 text-xs text-gray-400';
   document.body.appendChild(versionElement);
   document.getElementById('boot-message')?.remove();

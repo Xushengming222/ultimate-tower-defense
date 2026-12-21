@@ -228,6 +228,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
     gameData.waveStartTime = Date.now(); // 开始5秒倒计时
 
     // 更新成就最大波数
+    fieldOps.finishGroup();
     recordWaveClear();
 
     // 波次结束奖励

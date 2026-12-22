@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   try {
-    for (const file of ['launch']) {
+    for (const file of ['launch','index']) {
       const p=await browser.newPage({offline:true,viewport:{width:1366,height:768}});
       const errors=[];
       p.on('pageerror',e=>errors.push(e.message));
@@ -172,11 +172,18 @@ const assert=require('node:assert/strict');
         checkCoreAlert();
         return gameData.gameSpeed;
       },val);
-      p.once('dialog',d=>d.dismiss()); assert.equal(await speed(4),1);
-      p.once('dialog',d=>d.accept()); assert.equal(await speed(4),4);
+      assert.equal(await speed(4),1);
+      await p.click('#game-confirm-dialog[open] [data-confirm-cancel]',{timeout:3500});
+      assert.equal(await p.evaluate(()=>gameData.gameSpeed),1);
+      assert.equal(await p.getAttribute('#speed-slider','aria-valuetext'),'1 倍速');
+      assert.equal(await speed(4),1);
+      await p.click('#game-confirm-dialog[open] [data-confirm-accept]',{timeout:3500});
+      assert.equal(await p.evaluate(()=>gameData.gameSpeed),4);
       assert.equal(await speed(6),6);
+      assert.equal(await p.getAttribute('#speed-slider','aria-valuetext'),'6 倍速');
       await p.waitForTimeout(3050);
       assert.equal(await p.evaluate(()=>{checkCoreAlert();return gameData.gameSpeed}),1);
+      assert.equal(await p.getAttribute('#speed-slider','aria-valuetext'),'1 倍速');
       for(const side of ['skill','tower']) await p.click('#'+side+'-selection-toggle');
       await p.waitForTimeout(270);
       assert.deepEqual(await p.evaluate(()=>['skill','tower'].map(x=>document.getElementById(x+'-selection-container').offsetWidth)),[0,0]);

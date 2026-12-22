@@ -40,36 +40,66 @@ function renderGame() {
   ctx.restore();
 }
 
-// 绘制网格
+// 在格子坐标系中缓存地砖、定位点和边线，旋转屏幕或调整侧栏不需要重建。
+let boardLines;
 function renderGrid() {
   const {gridSize:{width,height},gridOffset:{x,y},cellSize:s}=gameData;
-  ctx.strokeStyle='rgba(255,255,255,.1)';
-  ctx.lineWidth=1;
-  ctx.beginPath();
-  for(let i=0;i<=width;i++){ctx.moveTo(x+i*s,y);ctx.lineTo(x+i*s,y+height*s)}
-  for(let j=0;j<=height;j++){ctx.moveTo(x,y+j*s);ctx.lineTo(x+width*s,y+j*s)}
-  ctx.stroke();
+  if(!(s>0))return;
+  if(!boardLines||boardLines.width!==width||boardLines.height!==height){
+    const lines=new Path2D(),tiles=new Path2D(),marks=new Path2D(),corners=new Path2D();
+    for(let i=0;i<=width;i++){lines.moveTo(i,0);lines.lineTo(i,height)}
+    for(let j=0;j<=height;j++){lines.moveTo(0,j);lines.lineTo(width,j)}
+    for(let i=0;i<width;i++)for(let j=0;j<height;j++){
+      if((i+j)%2===0)tiles.rect(i,j,1,1);
+      if(!i||!j||i%3||j%3)continue;
+      marks.moveTo(i-.09,j);marks.lineTo(i+.09,j);
+      marks.moveTo(i,j-.09);marks.lineTo(i,j+.09);
+    }
+    for(const a of [0,width])for(const b of [0,height]){
+      corners.moveTo(a+(a?-.46:.46),b);corners.lineTo(a,b);corners.lineTo(a,b+(b?-.46:.46));
+    }
+    boardLines={width,height,lines,tiles,marks,corners};
+  }
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  const detail=frontier.detail();
+  if(detail>0&&s>=18){
+    ctx.fillStyle='rgba(107,161,218,.041)';ctx.fill(boardLines.tiles);
+  }
+  ctx.lineWidth=1/s;ctx.strokeStyle='rgba(133,173,213,.18)';ctx.stroke(boardLines.lines);
+  if(detail>0&&s>=24){
+    ctx.strokeStyle='rgba(146,190,227,.36)';ctx.stroke(boardLines.marks);
+  }
+  ctx.strokeStyle='rgba(134,195,231,.48)';ctx.lineWidth=1.7/s;ctx.stroke(boardLines.corners);
+  ctx.restore();
 }
 
 // 只缓存矢量路径。离屏画布被浏览器回收或重置时，地图仍可逐帧重绘。
 const routeGeometry = new WeakMap();
 function getRouteGeometry(map) {
   if (routeGeometry.has(map)) return routeGeometry.get(map);
-  const road = new Path2D(), arrows = new Path2D(), entries = new Map();
+  const road = new Path2D(), arrows = new Path2D(), edges = new Path2D(), entries = new Map();
   for (const lane of map.routes) {
     entries.set(lane[0].x + ',' + lane[0].y, lane[0]);
     road.moveTo(lane[0].x + .5, lane[0].y + .5);
     for (let i = 1; i < lane.length; i++) {
       const x = lane[i].x + .5, y = lane[i].y + .5;
       road.lineTo(x,y);
-      if (i % 4 !== 2 || !lane[i+1]) continue;
+      if (!lane[i+1]) continue;
       const dx = lane[i+1].x - lane[i].x, dy = lane[i+1].y - lane[i].y;
+      // 只在直道画短边标，转角处留给方向和怪物。
+      if(lane[i].x-lane[i-1].x===dx&&lane[i].y-lane[i-1].y===dy){
+        for(const side of [-.385,.385]){
+          edges.moveTo(x-.18*dx+side*dy,y-.18*dy-side*dx);
+          edges.lineTo(x+.18*dx+side*dy,y+.18*dy-side*dx);
+        }
+      }
+      if (i % 4 !== 2) continue;
       arrows.moveTo(x-.09*dx+.13*dy,y-.09*dy-.13*dx);
       arrows.lineTo(x+.06*dx,y+.06*dy);
       arrows.lineTo(x-.09*dx-.13*dy,y-.09*dy+.13*dx);
     }
   }
-  const geometry = {road, arrows, entries};
+  const geometry = {road, arrows, edges, entries};
   routeGeometry.set(map,geometry);
   return geometry;
 }
@@ -207,18 +237,25 @@ function paintRoutes(c, map, cell, preview) {
   }
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  const {road, arrows, entries} = getRouteGeometry(map);
+  const {road, arrows, edges, entries} = getRouteGeometry(map);
   c.save();
   c.scale(cell,cell);
-  c.strokeStyle = map.color + (preview ? '26' : '34');
-  c.lineWidth = preview ? 0.94 : 0.98;
-  c.stroke(road);
-  c.lineWidth = preview ? 0.4 : 0.07;
-  c.strokeStyle = map.color + (preview ? 'ff' : '92');
-  c.stroke(road);
-  if (!preview) {
-    c.strokeStyle = map.color;
-    c.stroke(arrows);
+  if(preview){
+    c.strokeStyle=map.color+'38';c.lineWidth=.94;c.stroke(road);
+    c.strokeStyle=map.color;c.lineWidth=.36;c.stroke(road);
+  }else{
+    // 路沿与中心线共用一条路径。低画质和密集波次省去装饰描边。
+    const detail=frontier.detail()>0&&cell>=20;
+    if(detail){
+      c.strokeStyle=map.color+'6e';c.lineWidth=.96;c.stroke(road);
+      c.strokeStyle='#0f2036';c.lineWidth=.91;c.stroke(road);
+    }
+    c.lineWidth=detail ? .89 : .96;c.strokeStyle=map.color+'33';c.stroke(road);
+    if(detail&&cell>=28){
+      c.lineWidth=.025;c.strokeStyle=map.color+'88';c.stroke(edges);
+    }
+    c.lineWidth=Math.max(.042,1.2/cell);c.strokeStyle=map.color+'94';c.stroke(road);
+    c.lineWidth=Math.max(.065,1.5/cell);c.strokeStyle=map.color;c.stroke(arrows);
   }
   c.restore();
   const portalTime=preview?0:performance.now();

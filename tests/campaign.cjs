@@ -3,8 +3,8 @@ const url=name=>require('node:url').pathToFileURL('dist/'+name+'.html').href;
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  const transfers={};
- try{for(const name of ['launch','phone'].filter(n=>fs.existsSync(n+'.html'))){
-  const mobile=name.includes('phone'),edition='release';
+ try{for(const name of ['launch','phone','index','indexphone'].filter(n=>fs.existsSync(n+'.html'))){
+  const mobile=name.includes('phone'),edition=name.startsWith('index')?'test':'release';
   const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1366,height:800}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='warning')console.log(m.text())});
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0);page.setDefaultTimeout(4000);

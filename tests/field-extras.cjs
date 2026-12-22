@@ -5,7 +5,7 @@ const fs=require('node:fs');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   try{
-    for(const file of ['launch','phone']){
+    for(const file of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,
         viewport:mobile?{width:390,height:844}:{width:1440,height:900}});
@@ -45,6 +45,12 @@ const fs=require('node:fs');
         g.currentWave=16;assert(frontier.power(t)===1.15,'thunder');
         g.displaySettings.particleQuality='auto';g.fps=28;
         assert(frontier.detail()===0,'adaptive effects');
+        g.fps=60;g.frameBudgetEma=32;
+        assert(frontier.detail()===0,'frame budget emergency effects');
+        g.frameBudgetEma=20;
+        assert(frontier.detail()===1,'frame budget medium effects');
+        g.frameBudgetEma=8;
+        assert(frontier.detail()===2,'frame budget recovery');
         g.displaySettings.particleQuality='ultra';g.displaySettings.contrastHp=true;
         assert(frontier.detail()===3,'ultra');
         fieldOps.log().prefs={boss:true,danger:true};

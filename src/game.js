@@ -1,6 +1,6 @@
 // 获取DOM元素
-let menuScreen, mapScreen, difficultyScreen, encyclopediaScreen, achievementScreen, gameScreen, gameOverScreen, victoryScreen, towerInfoScreen, settingsScreen;
-let towersEncyclopedia, monstersEncyclopedia, towerSelection;
+let menuScreen, mapScreen, difficultyScreen, adminPasswordScreen, adminScreen, encyclopediaScreen, achievementScreen, gameScreen, gameOverScreen, victoryScreen, towerInfoScreen, settingsScreen;
+let adminPasswordInput, towersTableBody, monstersTableBody, towersEncyclopedia, monstersEncyclopedia, towerSelection;
 let difficultyDisplay, waveDisplay, moneyDisplay, coreHealthDisplay, waveNotification, bossHealthBar, fpsDisplay;
 let endlessKills, endlessMoney;
 let gameCanvas, ctx;
@@ -10,7 +10,14 @@ let towerInfoName, towerInfoLevel, towerInfoRange, towerInfoDamage, towerInfoFir
 function showGameConfirm({title='确认操作',message='',detail='',accept='确认',cancel='取消',accent='normal'}={}){
   return new Promise(resolve=>{
     let d=document.getElementById('game-confirm-dialog');
-    if(!d){d=document.createElement('dialog');d.id='game-confirm-dialog';d.setAttribute('aria-labelledby','game-confirm-title');d.innerHTML='<div class="game-confirm-mark"><i class="fa fa-crosshairs"></i></div><small class="game-confirm-kicker">TACTICAL CONFIRMATION</small><h2 id="game-confirm-title"></h2><p></p><section></section><footer><button type="button" data-confirm-cancel></button><button type="button" data-confirm-accept></button></footer>';document.body.append(d)}
+    if(!d){
+      d=document.createElement('dialog');d.id='game-confirm-dialog';
+      d.setAttribute('aria-labelledby','game-confirm-title');d.setAttribute('aria-describedby','game-confirm-body');
+      d.innerHTML='<header><div class="game-confirm-mark"><i aria-hidden="true"></i></div><h2 id="game-confirm-title"></h2></header><p id="game-confirm-body"></p><section></section><footer><button type="button" data-confirm-cancel></button><button type="button" data-confirm-accept></button></footer>';
+      document.body.append(d);
+    }
+    if(d.open){resolve(false);return}
+    d.querySelector('i').className='fa fa-'+(accent==='danger'?'exclamation-triangle':'crosshairs');
     const resume=gameData.gameState==='game'&&!gameData.isPaused;
     if(resume)gameData.isPaused=true;
     d.dataset.accent=accent;d.querySelector('h2').textContent=title;d.querySelector('p').textContent=message;
@@ -21,8 +28,8 @@ function showGameConfirm({title='确认操作',message='',detail='',accept='确�
     d.querySelector('[data-confirm-cancel]').onclick=()=>finish(false);
     d.querySelector('[data-confirm-accept]').onclick=()=>finish(true);
     d.oncancel=e=>{e.preventDefault();finish(false)};
-    d.onclose=()=>finish(false);
-    d.showModal();d.querySelector('[data-confirm-accept]').focus();
+    d.onclose=()=>{if(!d.open)finish(false)};
+    d.showModal();d.querySelector(accent==='danger'?'[data-confirm-cancel]':'[data-confirm-accept]').focus();
   });
 }
 
@@ -30,6 +37,8 @@ function initDOMElements() {
   menuScreen = document.getElementById('menu-screen');
   mapScreen = document.getElementById('map-screen');
   difficultyScreen = document.getElementById('difficulty-screen');
+  adminPasswordScreen = document.getElementById('admin-password-screen');
+  adminScreen = document.getElementById('admin-screen');
   encyclopediaScreen = document.getElementById('encyclopedia-screen');
   achievementScreen = document.getElementById('achievement-screen');
   statsScreen = document.getElementById('stats-screen');
@@ -44,6 +53,10 @@ function initDOMElements() {
   console.log('difficultyScreen:', difficultyScreen);
   console.log('start-game按钮:', document.getElementById('start-game'));
 
+  adminPasswordInput = document.getElementById('admin-password');
+  towersTableBody = document.getElementById('towers-table-body');
+  monstersTableBody = document.getElementById('monsters-table-body');
+  playerSkillsTableBody = document.getElementById('player-skills-table-body');
   towersEncyclopedia = document.getElementById('towers-encyclopedia');
   monstersEncyclopedia = document.getElementById('monsters-encyclopedia');
   towerSelection = document.getElementById('tower-selection');
@@ -200,8 +213,15 @@ function initEventListeners() {
   }
 
   const selectMapButton = document.getElementById('select-map');
+  let mapParent='menu';
+  document.getElementById('mission-map').onclick=()=>{
+    mapParent='difficulty';
+    changeGameState('map');
+    soundManager.playSound('buttonClickSound');
+  };
   if (selectMapButton) {
     selectMapButton.addEventListener('click', () => {
+      mapParent='menu';
       changeGameState('map');
       soundManager.playSound('buttonClickSound');
     });
@@ -227,6 +247,14 @@ function initEventListeners() {
   if (settingsButton) {
     settingsButton.addEventListener('click', () => {
       changeGameState('settings');
+      soundManager.playSound('buttonClickSound');
+    });
+  }
+
+  const adminModeButton = document.getElementById('admin-mode');
+  if (adminModeButton) {
+    adminModeButton.addEventListener('click', () => {
+      changeGameState('admin-password');
       soundManager.playSound('buttonClickSound');
     });
   }
@@ -284,6 +312,15 @@ function initEventListeners() {
     changeGameState('menu');
     soundManager.playSound('buttonClickSound');
   });
+  document.getElementById('back-from-password').addEventListener('click', () => {
+    changeGameState('menu');
+    soundManager.playSound('buttonClickSound');
+  });
+  document.getElementById('back-from-admin').addEventListener('click', () => {
+    changeGameState('menu');
+    soundManager.playSound('buttonClickSound');
+  });
+
   // 下一波按钮
   if (nextWaveBtn) {
     nextWaveBtn.addEventListener('click', () => {
@@ -323,12 +360,7 @@ function initEventListeners() {
   // 速度按钮 - 单击回到默认1倍速
   if (speedBtn) {
     speedBtn.addEventListener('click', () => {
-      gameData.gameSpeed = 1.0;
-      speedBtn.textContent = `${gameData.gameSpeed}×`;
-      const speedSlider = document.getElementById('speed-slider');
-      if (speedSlider) {
-        speedSlider.value = 1.0;
-      }
+      displaySpeed(1);
       showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, `游戏速度 ${gameData.gameSpeed}×`, '#10B981', 2);
       soundManager.playSound('buttonClickSound');
     });
@@ -416,12 +448,12 @@ function initEventListeners() {
 
   const resetAchievements = document.getElementById('reset-achievements');
   if (resetAchievements) {
-    resetAchievements.addEventListener('click', () => {
-      if (confirm('确定要重置所有成就吗？此操作不可撤销。')) {
+    resetAchievements.addEventListener('click', async () => {
+      if (await showGameConfirm({title:'重置全部成就？',message:'将清空成就进度与累计统计，并恢复默认皮肤。',detail:'已解锁的皮肤需要重新获得。此操作无法撤销。',accept:'确认重置',cancel:'保留进度',accent:'danger'})) {
         restoreAchievements();
         gameData.towerSkins.unlockedSkins = ['default'];
         gameData.towerSkins.currentSkin = 'default';
-          updateEncyclopedia();
+        updateEncyclopedia();
         saveAchievements();
         renderAchievements();
         renderSkinSelection();
@@ -479,10 +511,7 @@ function initEventListeners() {
   let candidate;
   let routeStyle='any';
   {
-    const row=document.createElement('div');
-    row.className='core-options route-style';
-    row.innerHTML='<span>路线偏好</span><button data-style="any" aria-pressed="true">随机</button><button data-style="cluster" aria-pressed="false">集中火力</button><button data-style="spread" aria-pressed="false">分散防守</button>';
-    summary.after(row);
+    const row=document.querySelector('#random-map-input-screen .route-style');
     for(const btn of row.querySelectorAll('button'))btn.onclick=()=>{
       routeStyle=btn.dataset.style;
       for(const b of row.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===btn));
@@ -493,6 +522,8 @@ function initEventListeners() {
     const length = lengthInput.valueAsNumber;
     const valid = Number.isInteger(length) && length >= 10 && length <= 114;
     confirm.disabled = !valid;
+    document.getElementById('reroll-map').disabled=!valid;
+    lengthInput.setAttribute('aria-invalid',String(!valid));
     preview.style.opacity = valid ? '1' : '0.35';
     if (!valid) {
       candidate = null;
@@ -520,16 +551,50 @@ function initEventListeners() {
   });
 
   document.getElementById('back-from-map').addEventListener('click', () => {
-    changeGameState('menu');
+    changeGameState(mapParent);
+    document.getElementById(mapParent==='menu'?'select-map':'mission-map').focus({preventScroll:true});
     soundManager.playSound('buttonClickSound');
   });
 
-  document.querySelectorAll('.encyclopedia-tab').forEach(tab => {
+  document.getElementById('check-password').addEventListener('click', () => {
+    checkAdminPassword();
+    soundManager.playSound('buttonClickSound');
+  });
+
+  document.getElementById('admin-filter').oninput=filterAdminRows;
+  adminPasswordInput.addEventListener('keydown',e=>{if(e.key==='Enter')checkAdminPassword()});
+  document.querySelectorAll('.admin-tab').forEach(tab => {
     tab.addEventListener('click', () => {
-      document.querySelectorAll('.encyclopedia-tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.encyclopedia-content').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.admin-content').forEach(c => c.classList.remove('active'));
 
       tab.classList.add('active');
+      document.getElementById(`${tab.dataset.tab}-content`).classList.add('active');
+      document.getElementById('admin-filter').value='';
+      filterAdminRows();
+    });
+  });
+
+  document.getElementById('save-admin-settings').addEventListener('click', saveAdminSettings);
+
+  // 成就管理按钮
+  const unlockAllAchievementsBtn = document.getElementById('unlock-all-achievements');
+  const lockAllAchievementsBtn = document.getElementById('lock-all-achievements');
+  if (unlockAllAchievementsBtn) {
+    unlockAllAchievementsBtn.addEventListener('click', unlockAllAchievements);
+  }
+  if (lockAllAchievementsBtn) {
+    lockAllAchievementsBtn.addEventListener('click', lockAllAchievements);
+  }
+
+  document.querySelectorAll('.encyclopedia-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.encyclopedia-tab').forEach(t=>{
+        t.classList.toggle('active',t===tab);
+        t.setAttribute('aria-pressed',String(t===tab));
+      });
+      document.querySelectorAll('.encyclopedia-content').forEach(c => c.classList.remove('active'));
+
       document.getElementById(`${tab.dataset.tab}-encyclopedia`).classList.add('active');
       encyclopediaScreen.querySelector('.encyclopedia-container').scrollTop=0;
     });
@@ -558,9 +623,9 @@ function initEventListeners() {
     gameData.buildHoverStartTime = 0;
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!towerInfoScreen.classList.contains('hidden')){
-      e.preventDefault();document.getElementById('close-tower-info').click();
-    }
+    if(e.key!=='Escape'||e.defaultPrevented||e.repeat||document.querySelector('dialog[open]'))return;
+    const back={difficulty:'difficulty',map:'map','random-map-input':'random-map',settings:'settings',encyclopedia:'encyclopedia',achievements:'achievements',stats:'stats'}[gameData.gameState];
+    if(back){e.preventDefault();document.getElementById('back-from-'+back).click()}
   });
 
 
@@ -622,12 +687,14 @@ document.addEventListener('keydown', (event) => {
       event.target.matches?.('input,textarea,select,[contenteditable=true]') || document.querySelector('dialog[open]')) return;
   const key = event.key.toLowerCase();
   if(key==='escape'){
+    event.preventDefault();
     if(!towerInfoScreen.classList.contains('hidden'))document.getElementById('close-tower-info').click();
+    else if(isMobileVersion && document.querySelector('.mobile-panel:not(.hidden)'))toggleMobilePanel();
+    else if(!isMobileVersion && !document.getElementById('player-skills').classList.contains('hidden'))document.getElementById('player-skills').classList.add('hidden');
     else if(selectingTarget() || gameData.selectedTower){
       handleCanvasRightClick(event);
       if(isMobileVersion)syncMobileChoice();
-    } else if(isMobileVersion)toggleMobilePanel();
-    else document.getElementById('player-skills').classList.add('hidden');
+    } else if(gameData.isPaused)foldPause(true);
     return;
   }
   if(key===' ' || key==='p'){
@@ -758,7 +825,7 @@ function setupMapPages() {
   });
   buttons[0].click();
   for(const card of cards)card.addEventListener('keydown',event=>{
-    if(event.key==='Enter'||event.key===' '){event.preventDefault();card.click()}
+    if(!event.repeat&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click()}
   });
 }
 
@@ -771,8 +838,10 @@ function refreshMissionStats() {
     const d=gameData.difficultySettings[btn.dataset.difficulty];
     const stats=[command.initial(Math.floor(d.initialMoney*rule.initial)),ratio(d.monsterHealthMultiplier*rule.health),ratio(d.monsterSpeedMultiplier*rule.speed)];
     btn.querySelectorAll('span').forEach((span,i)=>span.textContent=stats[i]);
+    btn.setAttribute('aria-label',getDifficultyName(btn.dataset.difficulty)+'，开局 '+stats[0]+' 金币，怪物血量 '+stats[1]+'，移速 '+stats[2]);
   }
-  const info=document.querySelector('.challenge-row + small');
+  const info=document.getElementById('challenge-note');
+  info.hidden=rule===challengeRules.standard;
   info.setAttribute('aria-live','polite');
   if(rule===challengeRules.climate){
     info.textContent='每 5 波换天气。晴天、降雪、沙暴、雷雨依次循环，暂停可查看双方增减益。';
@@ -797,6 +866,7 @@ function changeGameState(state) {
       if (state === 'victory' || state === 'game-over') clearSession();
       else saveSession();
       document.getElementById('pause-tools').hidden = true;
+      document.getElementById('pause-tools').dataset.pauseState='active';
       document.getElementById('battle-intel').open=false;
     }
     if(state==='menu')frontier.leave();
@@ -808,6 +878,8 @@ function changeGameState(state) {
     menuScreen.classList.add('hidden');
     mapScreen.classList.add('hidden');
     difficultyScreen.classList.add('hidden');
+    adminPasswordScreen.classList.add('hidden');
+    adminScreen.classList.add('hidden');
     encyclopediaScreen.classList.add('hidden');
     achievementScreen.classList.add('hidden');
     statsScreen.classList.add('hidden');
@@ -839,6 +911,8 @@ function changeGameState(state) {
         mapScreen.querySelectorAll('.map-card').forEach(card => {
           const id = card.dataset.map;
           const map = mapConfigs[id];
+          if(id===gameData.selectedMap)card.setAttribute('aria-current','true');
+          else card.removeAttribute('aria-current');
           card.style.setProperty('--route', map.color);
           const oldPreview=card.querySelector('canvas');
           if (oldPreview) {
@@ -853,6 +927,7 @@ function changeGameState(state) {
         break;
       case 'difficulty':
         difficultyScreen.classList.remove('hidden');
+        difficultyScreen.scrollTop=0;
         document.getElementById('endless-mode-toggle').setAttribute('aria-pressed',String(gameData.waveSettings.endlessMode));
         const challengeModeSelect=document.getElementById('challenge-mode');
         if(challengeModeSelect)challengeModeSelect.value=gameData.challengeMode||'standard';
@@ -862,6 +937,14 @@ function changeGameState(state) {
         document.getElementById('mission-name').textContent = mission.name;
         document.getElementById('mission-cores').textContent = mission.cores.length + ' 个核心'+(mission.rotation?' · 每 '+mission.rotation+' 波换线':'');
         refreshMissionStats();
+        break;
+      case 'admin-password':
+        adminPasswordScreen.classList.remove('hidden');
+        adminPasswordInput.value = '';
+        break;
+      case 'admin':
+        adminScreen.classList.remove('hidden');
+        updateAdminTables();
         break;
       case 'encyclopedia':
         encyclopediaScreen.classList.remove('hidden');
@@ -916,12 +999,233 @@ function changeGameState(state) {
         // 播放胜利音效
         soundManager.playSound('victorySound');
 
-
+        // 检查是否是无伤通关地狱模式
+        if (gameData.difficulty === 'hell' && gameData.coreHealth === gameData.maxCoreHealth) {
+          // 管理员模式已禁用
+        }
         break;
     }
   } catch (error) {
     console.error('改变游戏状态错误:', error);
   }
+}
+
+// 简单的哈希函数
+function simpleHash(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return hash;
+}
+
+function checkAdminPassword() {
+  const valid=isTestVersion&&verifyAdmin(adminPasswordInput.value.trim());
+  adminPasswordInput.value='';
+  if(!valid)return alert('密码错误！');
+  gameData.isAdminMode=true;
+  changeGameState('admin');
+}
+
+// 更新管理员表格
+function filterAdminRows(){
+  const query=document.getElementById('admin-filter').value.trim().toLowerCase();
+  const rows=adminScreen.querySelectorAll('.admin-content.active tbody tr');
+  let count=0;
+  for(const row of rows){
+    const text=row.textContent+' '+(row.querySelector('input[type=text]')?.value||'');
+    row.hidden=!text.toLowerCase().includes(query);
+    if(!row.hidden)count++;
+  }
+  document.getElementById('admin-count').textContent=count?count+' / '+rows.length+' 项':'未找到匹配项';
+}
+
+function updateAdminTables() {
+  // 清空表格
+  towersTableBody.innerHTML = '';
+  monstersTableBody.innerHTML = '';
+  playerSkillsTableBody.innerHTML = '';
+  const skillsTableBody = document.getElementById('skills-table-body');
+  if (skillsTableBody) skillsTableBody.innerHTML = '';
+  const achievementsTableBody = document.getElementById('achievements-table-body');
+  if (achievementsTableBody) achievementsTableBody.innerHTML = '';
+
+  // 更新炮塔表格
+  gameData.towerTypes.forEach(tower => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${tower.name}</td>
+      <td><input type="number" value="${tower.range}" data-property="range" data-id="${tower.id}"></td>
+      <td><input type="number" value="${tower.damage}" data-property="damage" data-id="${tower.id}"></td>
+      <td><input type="number" step="0.1" value="${tower.fireRate}" data-property="fireRate" data-id="${tower.id}"></td>
+      <td><input type="number" value="${tower.price}" data-property="price" data-id="${tower.id}"></td>
+    `;
+    towersTableBody.appendChild(row);
+  });
+
+  // 更新技能表格
+  if (skillsTableBody) {
+    gameData.skills.forEach(skill => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${skill.name}</td>
+        <td><input type="text" value="${skill.description}" data-property="description" data-id="${skill.id}"></td>
+        <td><input type="number" value="${skill.cooldown}" data-property="cooldown" data-id="${skill.id}"></td>
+      `;
+      skillsTableBody.appendChild(row);
+    });
+  }
+
+  // 更新玩家技能表格
+  if (playerSkillsTableBody) {
+    gameData.playerSkills.forEach(skill => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${skill.name}</td>
+        <td><input type="text" value="${skill.description}" data-property="description" data-id="${skill.id}"></td>
+        <td><input type="number" min="1" max="100" ${skill.id==="ultimate"?"disabled":""} value="${skill.cost}" data-property="cost" data-id="${skill.id}"></td>
+        <td><input type="number" value="${skill.upgradeCostBase}" data-property="upgradeCostBase" data-id="${skill.id}"></td>
+      `;
+      playerSkillsTableBody.appendChild(row);
+    });
+  }
+
+  // 更新怪物表格
+  gameData.monsterTypes.forEach(monster => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${monster.name}</td>
+      <td><input type="number" value="${monster.health}" data-property="health" data-id="${monster.id}"></td>
+      <td><input type="number" step="0.1" value="${monster.speed}" data-property="speed" data-id="${monster.id}"></td>
+      <td><input type="number" value="${monster.coreDamage}" data-property="coreDamage" data-id="${monster.id}"></td>
+    `;
+    monstersTableBody.appendChild(row);
+  });
+
+  // 更新成就表格
+  if (achievementsTableBody) {
+    for (const achievementId in achievementDefinitions) {
+      const achievement = achievementDefinitions[achievementId];
+      const isUnlocked = gameData.achievements.unlockedAchievements.includes(achievementId);
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${achievement.icon}</td>
+        <td>${achievement.name}</td>
+        <td>${achievement.description}</td>
+        <td><span class="${isUnlocked ? 'text-green-500' : 'text-red-500'}">${isUnlocked ? '已解锁' : '未解锁'}</span></td>
+        <td>
+          <button class="achievement-btn ${isUnlocked ? 'lock-btn' : 'unlock-btn'}" data-id="${achievementId}">
+            ${isUnlocked ? '锁定' : '解锁'}
+          </button>
+        </td>
+      `;
+      achievementsTableBody.appendChild(row);
+    }
+
+    // 添加成就按钮事件监听
+    document.querySelectorAll('.achievement-btn').forEach(btn => {
+      btn.addEventListener('click', toggleAchievement);
+    });
+  }
+
+  // 添加输入事件监听
+  document.querySelectorAll('#towers-table-body input, #monsters-table-body input, #skills-table-body input, #player-skills-table-body input').forEach(input => {
+    const cell=input.closest('td');
+    const heading=cell.closest('table').tHead.rows[0].cells[cell.cellIndex].textContent;
+    input.setAttribute('aria-label',cell.parentNode.cells[0].textContent+' '+heading);
+    if(input.type==='number'){
+      input.step='any';
+      input.min=['fireRate','speed'].includes(input.dataset.property)?'.01':input.dataset.property==='health'||input.dataset.property==='cost'?'1':'0';
+    }
+    input.addEventListener('change', updateAdminValue);
+  });
+  filterAdminRows();
+}
+
+// 更新管理员设置值
+function updateAdminValue(event) {
+  const input = event.target;
+  const id = input.dataset.id;
+  const property = input.dataset.property;
+  const value = input.type === 'text' ? input.value : parseFloat(input.value);
+
+  if(input.type==='number' && (!Number.isFinite(value)||!input.validity.valid)){
+    input.value=input.defaultValue;
+    sessionNotice('请填写有效数值，最小值 '+input.min);
+    return;
+  }
+  input.defaultValue=input.value;
+  if (input.closest('#towers-table-body')) {
+    const tower = gameData.towerTypes.find(t => t.id === id);
+    if (tower) {
+      tower[property] = value;
+    }
+  } else if (input.closest('#monsters-table-body')) {
+    const monster = gameData.monsterTypes.find(m => m.id === id);
+    if (monster) {
+      monster[property] = value;
+    }
+  } else if (input.closest('#skills-table-body')) {
+    const skill = gameData.skills.find(s => s.id === id);
+    if (skill) {
+      skill[property] = value;
+    }
+  } else if (input.closest('#player-skills-table-body')) {
+    const playerSkill = gameData.playerSkills.find(s => s.id === id);
+    if (playerSkill) {
+      if (property==='cost') {
+        playerSkill.cost = id==='ultimate' ? 100 : Math.max(1,Math.min(100,Math.round(value)||1));
+        input.value=playerSkill.cost;
+      } else playerSkill[property] = value;
+    }
+  }
+}
+
+// 保存管理员设置
+function saveAdminSettings() {
+  // 更新图鉴
+  updateEncyclopedia();
+
+  sessionNotice('参数已应用 · 刷新页面后恢复默认');
+}
+
+// 切换成就状态
+function toggleAchievement(event) {
+  const achievementId = event.target.dataset.id;
+  const index = gameData.achievements.unlockedAchievements.indexOf(achievementId);
+
+  if (index > -1) {
+    // 锁定成就
+    gameData.achievements.unlockedAchievements.splice(index, 1);
+  } else {
+    // 解锁成就
+    gameData.achievements.unlockedAchievements.push(achievementId);
+  }
+
+  saveAchievements();
+  updateAdminTables();
+}
+
+// 解锁所有成就
+function unlockAllAchievements() {
+  for (const achievementId in achievementDefinitions) {
+    if (!gameData.achievements.unlockedAchievements.includes(achievementId)) {
+      gameData.achievements.unlockedAchievements.push(achievementId);
+    }
+  }
+  saveAchievements();
+  updateAdminTables();
+  alert('所有成就已解锁！');
+}
+
+// 锁定所有成就
+function lockAllAchievements() {
+  gameData.achievements.unlockedAchievements = [];
+  saveAchievements();
+  updateAdminTables();
+  alert('所有成就已锁定！');
 }
 
 // 更新图鉴
@@ -967,8 +1271,13 @@ function updateEncyclopedia() {
       const button=document.createElement('button');button.className='boss-view';button.textContent='查看 '+Object.keys(atlas.forms).length+' 种首领';
       button.onclick=()=>atlas.foePreview('boss','铁壁');item.append(button);
     }else{
-      const icon=item.querySelector('canvas');icon.tabIndex=0;icon.setAttribute('role','button');icon.removeAttribute('aria-hidden');icon.setAttribute('aria-label','演示'+monster.name);
-      icon.onclick=()=>atlas.foePreview(monster.id);icon.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();icon.click()}};
+      const preview=document.createElement('button');
+      preview.className='foe-preview-link';
+      preview.setAttribute('aria-label','演示'+monster.name);
+      preview.innerHTML='<i class="fa fa-play-circle-o" aria-hidden="true"></i> 查看演示';
+      preview.onclick=()=>atlas.foePreview(monster.id);
+      item.append(preview);
+      item.querySelector('canvas').onclick=()=>preview.click();
     }
     monstersEncyclopedia.appendChild(item);
   });
@@ -985,6 +1294,7 @@ function updateEncyclopedia() {
         <p><strong>描述:</strong> ${skill.description}</p>
         <p><strong>冷却时间:</strong> ${skill.cooldown} 秒</p>
       `;
+      item.prepend(unitArt.icon('tower',skill.id));
       skillsEncyclopedia.appendChild(item);
     });
   }
@@ -1025,6 +1335,7 @@ function renderAchievements() {
 
   if (unlockedCount) {
     unlockedCount.textContent = `${unlockedAchievements.length}/${totalAchievements}`;
+    unlockedCount.closest('.achievement-stats').style.setProperty('--earned',100*unlockedAchievements.length/totalAchievements+'%');
   }
 
   if (totalKills) {
@@ -1042,6 +1353,7 @@ function renderAchievements() {
 
     const achievementItem = document.createElement('div');
     achievementItem.className = `achievement-item ${isUnlocked ? 'unlocked' : ''}`;
+    achievementItem.setAttribute('aria-label',achievement.name+'，'+(isUnlocked?'已解锁':'未解锁')+'，'+achievement.description);
     achievementItem.innerHTML = `
       <div class="achievement-icon">${achievement.icon}</div>
       <div class="achievement-info">
@@ -1500,8 +1812,6 @@ const contracts=[
 ];
 function contractRank(id) { return gameData.rogue?.ranks[id] || 0 }
 function setupRogue() {
-  const row=document.querySelector('.brief-map');
-  row.insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>肉鸽模式</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div><small>每 5 波三选一，第 10 波起有委托，首领掉落遗物。无尽 100 波后额外提升敌人生命。</small>');
   const toggle=document.getElementById('rogue-toggle');
   toggle.onclick=()=>{
     const enabled=toggle.getAttribute('aria-pressed')!=='true';
@@ -1564,10 +1874,32 @@ function offerContracts() {
     }
   }else if(g.currentWave%15===10)run.offer=[safe.id,'escort','trial'];
   run.wasPaused=g.isPaused;
+  if(operations.autoBattle())return autoChooseContract();
   if(!g.isPaused){g.isPaused=true;syncPauseTools()}
   saveSession();
   showContracts();
   return true;
+}
+function commitContract(id,run,offer){
+  const g=gameData,card=expeditionCards[id]||contracts.find(c=>c.id===id);
+  if(!run||run.offer!==offer||g.rogue!==run||!card)return false;
+  const dialog=document.getElementById('rogue-draft'),cash=Math.min(5000,300+g.currentWave*25);
+  run.offer=null;run.last=g.currentWave;resolveExpedition(id);soundManager.playSound('towerUpgradeSound');
+  if(card.max)run.ranks[id]=contractRank(id)+1;
+  if(id==='credit')earnGold(cash);
+  if(id==='loan'){earnGold(2*cash);g.coreHealth=Math.max(1,g.coreHealth-20)}
+  if(id==='salvage'){earnGold(450);g.coreHealth=Math.min(100,g.coreHealth+8)}
+  if(id==='supply'){g.coreHealth=Math.min(100,g.coreHealth+20);addCoreShield(40)}
+  if(id==='charge'){g.skillPoints=skillCapacity;addCoreShield(20)}
+  if(dialog?.open)dialog.close();g.isPaused=run.wasPaused;
+  if(!g.isPaused)syncPauseTools();pauseBtn.textContent=g.isPaused?'继续':'暂停';g.lastTime=0;startWave();saveSession();
+  if(operations.autoBattle())sessionNotice('自动肉鸽选择 · '+card.name);
+  return true;
+}
+function autoChooseContract(){
+  const run=gameData.rogue;if(!run?.offer)return false;
+  const offer=run.offer,id=offer[Math.floor(Math.random()*offer.length)];
+  return commitContract(id,run,offer);
 }
 function showContracts() {
   const g=gameData,run=g.rogue;
@@ -1603,24 +1935,7 @@ function showContracts() {
       button.querySelector('small').textContent=card.hint || (card.tower?'免费建造 · Lv.'+giftLevel(g.currentWave):'立即领取')+' →';
     }
     button.onclick=()=>{
-      if(run.offer!==offer || g.rogue!==run)return;
-      run.offer=null;
-      run.last=g.currentWave;
-      resolveExpedition(id);
-      soundManager.playSound('towerUpgradeSound');
-      if(card.max)run.ranks[id]=contractRank(id)+1;
-      if(id==='credit')earnGold(cash);
-      if(id==='loan'){earnGold(2*cash);g.coreHealth=Math.max(1,g.coreHealth-20)}
-      if(id==='salvage'){earnGold(450);g.coreHealth=Math.min(100,g.coreHealth+8)}
-      if(id==='supply'){g.coreHealth=Math.min(100,g.coreHealth+20);addCoreShield(40)}
-      if(id==='charge'){g.skillPoints=skillCapacity;addCoreShield(20)}
-      dialog.close();
-      g.isPaused=run.wasPaused;
-      if(!g.isPaused)syncPauseTools();
-      pauseBtn.textContent=g.isPaused?'继续':'暂停';
-      g.lastTime=0;
-      startWave();
-      saveSession();
+      commitContract(id,run,offer);
     };
     dialog.querySelector('.draft-cards').append(button);
   }
@@ -1669,7 +1984,6 @@ function startGame(difficulty) {
   hideAbilityTip();
   operations.leave();resetGame();
 
-  // 设置难度
   gameData.rogue=document.getElementById('rogue-toggle')?.getAttribute('aria-pressed')==='true'
     ? {last:0,ranks:{},offer:null} : null;
   gameData.difficulty = difficulty;
@@ -1700,7 +2014,7 @@ function startGame(difficulty) {
   normalSpeed();
   startWave();
   if(operations.mode()==='rescue'){if(!gameData.isPaused)pauseBtn.click();sessionNotice('残局大师 · 检查受损防线后继续')}
-  if(gameData.draft){pauseBtn.click();recruitment.show()}
+  if(gameData.draft){if(operations.autoBattle())recruitment.autoChoose();else{pauseBtn.click();recruitment.show()}}
   if(frontier.practice){
     if(!gameData.isPaused)pauseBtn.click();
     sessionNotice(frontier.practice.duel?"开战前拆塔全额返还 · 对照不存档":race.active()?"竞速防线 · 解除暂停开始计时，可提前开波":frontier.practice.gauntlet?"首领远征 · 暂停查看首领与护卫，清场后手动开波":trials.active()?"试炼开始 · 暂停时查看目标与敌情":"沙盒演练 · 不保存进度");
@@ -1713,6 +2027,9 @@ function resetGame() {
   resetWaveQueues();
   comboDirty=true;
   pauseStarted = 0;
+  document.getElementById('pause-tools').dataset.pauseState='active';
+  document.getElementById('pause-tools').hidden=true;
+  pauseBtn.setAttribute('aria-pressed','false');
   gameData.pendingActions = [];
   gameData.shieldMonsters = [];
   gameData.playerSkillCooldowns = {};
@@ -1804,8 +2121,11 @@ function resetGame() {
   gameData.blockedCells.clear();
   generatePath();
 
-  gameData.towerTypes = JSON.parse(JSON.stringify(initialTowerTypes));
-  gameData.monsterTypes = JSON.parse(JSON.stringify(initialMonsterTypes));
+  // 如果不是管理员模式，重置参数
+  if (!gameData.isAdminMode) {
+    gameData.towerTypes = JSON.parse(JSON.stringify(initialTowerTypes));
+    gameData.monsterTypes = JSON.parse(JSON.stringify(initialMonsterTypes));
+  }
 
   // 更新图鉴
   updateEncyclopedia();
@@ -2087,9 +2407,11 @@ function renderSkinSelection() {
 
     console.log(`渲染皮肤 ${renderedCount}: ${skin.name} (${skin.id}), 已解锁: ${isUnlocked}, 可解锁: ${canUnlock}, 选中: ${isSelected}`);
 
-    const skinOption = document.createElement('div');
-    skinOption.className = `skin-option ${isSelected ? 'selected' : ''} ${!canUnlock ? 'locked' : ''}`;
+    const skinOption = document.createElement('button');
+    skinOption.className = `skin-option ${isSelected ? 'selected' : ''} ${!isUnlocked&&!canUnlock ? 'locked' : ''}`;
     skinOption.dataset.skinId = skin.id;
+    skinOption.disabled=!isUnlocked&&!canUnlock;
+    skinOption.setAttribute('aria-pressed',String(isSelected));
 
     let statusText = '';
     if (isSelected) {
@@ -2101,9 +2423,9 @@ function renderSkinSelection() {
     }
 
     skinOption.innerHTML = `
-      <div class="skin-name">${skin.name}</div>
-      <div class="skin-description">${skin.description}</div>
-      <div class="skin-price">${statusText}</div>
+      <span class="skin-name">${skin.name}</span>
+      <span class="skin-description">${skin.description}</span>
+      <span class="skin-price">${statusText}</span>
     `;
 
     if (isUnlocked || canUnlock) {
@@ -2116,6 +2438,7 @@ function renderSkinSelection() {
           }
           saveAchievements();
           renderSkinSelection();
+          skinSelection.querySelector('.selected')?.focus({preventScroll:true});
         }
       });
     }
@@ -2285,7 +2608,8 @@ function buildFilters(panel,skills=false){
   panel.prepend(bar);
   const empty=document.createElement('p');
   empty.className='filter-empty';
-  empty.textContent='建造后，对应技能会显示在这里';
+  empty.textContent=skills?'建造后，对应技能会显示在这里':'当前阵容中没有这类建筑，可切换到“全部”查看。';
+  empty.setAttribute('role','status');
   empty.hidden=true;
   panel.append(empty);
   refreshFilters(panel);
@@ -2344,9 +2668,13 @@ function generateTowerSelection() {
     const towerOption = document.createElement('div');
     towerOption.className = 'tower-option';
     towerOption.dataset.id = tower.id;
+    towerOption.dataset.roleType=supportTowers.has(tower.id)?'support':controlTowers.has(tower.id)?'control':airTowers.has(tower.id)?'air':'ground';
+    towerOption.dataset.price=tower.price;
+    const chosen=gameData.selectedTower===tower.id;
+    towerOption.classList.toggle('selected',chosen);
+    towerOption.setAttribute('aria-pressed',String(chosen));
     towerOption.setAttribute('role','button');
     towerOption.tabIndex=0;
-    towerOption.setAttribute('aria-label',tower.name+'，'+towerRoles[tower.id]+'，'+tower.price+' 金币');
     towerOption.innerHTML = `
       <h3>${tower.name}</h3>
       <p>${tower.price} 金币</p>
@@ -2369,15 +2697,12 @@ function generateTowerSelection() {
     if(rank)role.textContent+=' · 射程 +'+(.4*rank).toFixed(1);
     towerOption.prepend(unitArt.icon('tower',tower.id));
     towerOption.addEventListener('click', () => {
-      // 取消之前的选择
-      document.querySelectorAll('.tower-option').forEach(option => {
-        option.classList.remove('selected');
-      });
-
-      // 选择当前炮塔
+      clearBuildChoice();
       towerOption.classList.add('selected');
+      towerOption.setAttribute('aria-pressed','true');
       gameData.selectedTower = tower.id;
       gameData.buildHoverStartTime = 0;
+      if(gameData.isPaused && !selectingTarget())foldPause(true);
     });
 
     towerOption.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();towerOption.click()}});
@@ -2387,6 +2712,7 @@ function generateTowerSelection() {
   command.shop(towerSelection);
   if(gameData.vouchers?.length)updateVoucherLabels();
   if(isMobileVersion)refreshQuickBuild(true);
+  command.refreshPrices(true);
 }
 
 // 生成技能选择界面
@@ -2889,6 +3215,7 @@ function updateVoucherLabels(){
     if(list.length)text.title='优先使用最高等级 · '+list.map(v=>'Lv.'+v.level).join('、');
     else text.removeAttribute('title');
   }
+  command.refreshPrices(true);
 }
 function collectGift(box) {
   const g=gameData,index=g.gifts.indexOf(box);
@@ -3488,8 +3815,6 @@ function generateBoss() {
   gameData.totalMonstersInWave++;
   gameData.monstersSpawned++;
 
-  // 显示BOSS血条
-  bossHealthBar.classList.remove('hidden');
   updateBossHealthBar();
 }
 
@@ -3497,16 +3822,24 @@ function generateBoss() {
 function refreshBossAfterRemoval(monster) {
   if(monster.type===gameData.waveSettings.bossMonster)updateBossHealthBar();
 }
+// 血条仅在首次入场和全部退场时改变地图留白，血量变化不触发布局测量。
+function bossBandHeight(){
+  return bossHealthBar&&!bossHealthBar.classList.contains('hidden')?64:0;
+}
 function updateBossHealthBar() {
   const g=gameData,bosses=g.monsters.filter(m=>m.type===g.waveSettings.bossMonster && m.health>0);
   if(!bosses.includes(g.currentBoss))g.currentBoss=bosses.at(-1)||null;
-  bossHealthBar.classList.toggle('hidden',!bosses.length);
-  if(!bosses.length){bossHealthBar.replaceChildren();return}
+  const visible=bosses.length>0;
+  if(visible===bossHealthBar.classList.contains('hidden')){
+    bossHealthBar.classList.toggle('hidden',!visible);
+    resizeCanvas();
+  }
+  if(!visible){bossHealthBar.replaceChildren();return}
   const host=isMobileVersion?gameCanvas.closest('.game-content'):gameCanvas.parentNode;
   if(bossHealthBar.parentNode!==host)host.append(bossHealthBar);
   const columns=Math.min(bosses.length,isMobileVersion?2:3);
   bossHealthBar.style.setProperty('--columns',columns);
-  bossHealthBar.classList.toggle('crowded',bosses.length>columns*2);
+  bossHealthBar.classList.toggle('crowded',bosses.length>columns);
   while(bossHealthBar.children.length>bosses.length)bossHealthBar.lastElementChild.remove();
   const waves=new Set(),repeats=new Set();
   for(const boss of bosses){
@@ -3538,10 +3871,11 @@ function updateBossHealthBar() {
     row.children[1].textContent=title+' · '+(trials.active()?trials.label(boss.spawnWave):(boss.spawnWave??g.currentWave)+'波')+(repeated?' #'+(i+1):'');
     row.children[2].textContent=hp.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
     const pathText=Number.isFinite(left)?(cores.length>1&&core?core+' 号核心 · ':'距核心 ')+left+' 格':'';
-    row.lastChild.textContent=[hint!==title?hint:'',pathText].filter(Boolean).join('　');
+    row.lastChild.textContent=[pathText,hint!==title?hint:''].filter(Boolean).join(' · ');
+    row.title=[row.children[1].textContent,row.children[2].textContent,row.lastChild.textContent,boss.parts?'点击指定部位':''].filter(Boolean).join('\n');
     const warn=left<=5&&!row.classList.contains('imminent');
     row.classList.toggle('imminent',left<=5);
-    if(warn&&isMobileVersion&&bosses.length>2)bossHealthBar.scrollLeft=0;
+    if(warn&&bosses.length>1)bossHealthBar.scrollLeft=0;
   });
 }
 
@@ -4046,7 +4380,8 @@ function handleCanvasRightClick(event) {
 // 切换到选点模式只取消建造预览，不消耗免费额度。
 function clearBuildChoice(){
   gameData.selectedTower=null;
-  document.querySelectorAll('.tower-option.selected').forEach(option=>option.classList.remove('selected'));
+  const card=towerSelection?.querySelector('.tower-option.selected');
+  if(card){card.classList.remove('selected');card.setAttribute('aria-pressed','false')}
 }
 
 // 放置炮塔
@@ -4120,8 +4455,7 @@ function placeTower(x, y, batch=false) {
     upgradeBy(tower,voucher.level-1);
     gameData.vouchers.splice(gameData.vouchers.indexOf(voucher),1);
     if(!batch)updateVoucherLabels();
-    gameData.selectedTower=null;
-    towerSelection.querySelector('.selected')?.classList.remove('selected');
+    clearBuildChoice();
   }
   gameData.money -= paid;
   if(!batch)updateGameInfo();
@@ -4226,7 +4560,7 @@ function showTowerInfo(tower) {
   if (gameData.selectedTowerForInfo !== tower) {
     document.getElementById('aim-status').textContent = '选择后立即生效';
 
-    document.querySelector('.tower-info').scrollTop=0;
+    document.querySelector('.tower-info-body').scrollTop=0;
   }
   gameData.selectedTowerForInfo = tower;
   syncAimPanel(tower);
@@ -4259,6 +4593,7 @@ function showTowerInfo(tower) {
   if(tower.silenceUntil>gameData.skillClock)towerInfoSpecial.textContent+=tower.movingUntil>gameData.skillClock?' · 搬迁中':' · 技能受干扰';
   if(tower.jamUntil>gameData.skillClock)towerInfoSpecial.textContent+=' · 干扰减速 '+Math.ceil((tower.jamUntil-gameData.skillClock)/1000)+' 秒';
   if(tower.supportDamageReduction>0)towerInfoSpecial.textContent+=' · 穹顶减伤 '+Math.round(100*tower.supportDamageReduction)+'%';
+  if(tower.squadMask)towerInfoSpecial.textContent+=' · 编队 '+squadLetters(tower.squadMask).join(' / ');
 
   const synergy=links.hints(tower);
   if(synergy)towerInfoSpecial.textContent+=' · 可协同 '+synergy;
@@ -4300,14 +4635,16 @@ function showTowerInfo(tower) {
   for (const id of ['upgrade-tower','upgrade10-tower']) {
     const btn = document.getElementById(id);
     btn.classList.toggle('level-limit', left <= 0);
-    btn.firstChild.textContent = left <= 0 ? '已满级' :
-      (id === 'upgrade-tower' ? '升级' : '升' + Math.min(10,left) + '级') + ' (花费: ';
-    btn.lastChild.textContent = left <= 0 ? '' : ')';
+    btn.disabled=left<=0;
+    const label=left<=0?'已满级':id==='upgrade-tower'?'升级':'升 '+Math.min(10,left)+' 级';
+    btn.querySelector('b').textContent=label;
+    btn.setAttribute('aria-label',left<=0?label:label+'，花费 '+btn.querySelector('span').textContent+' 金币');
     btn.querySelector('span').hidden = left <= 0;
   }
   // 计算出售金额
   const sellAmountValue = towerRefund(tower);
   sellAmount.textContent = sellAmountValue;
+  document.getElementById('sell-tower').setAttribute('aria-label','出售，获得 '+sellAmountValue+' 金币');
 
   // 显示炮塔信息界面
   towerInfoScreen.classList.remove('hidden');
@@ -4319,7 +4656,7 @@ function showTowerInfo(tower) {
   if (tower.type === 'howitzer') {
     // 如果按钮不存在，创建新按钮
     if (!fireButton) {
-      fireButton = document.createElement('div');
+      fireButton = document.createElement('button');
       fireButton.id = 'fire-howitzer';
       fireButton.className = 'tower-info-button fire-button';
       towerInfoButtons.appendChild(fireButton);
@@ -4504,6 +4841,7 @@ function updateGameInfo() {
   hudText(waveDisplay,trials.active()?trials.number()+'/'+trials.active().waves.length:waveDisplayText);
 
   hudText(moneyDisplay,String(gameData.money));
+  command.refreshPrices();
   const gold=operations.mode()==='gold';
   const moneyLabel=moneyDisplay.parentNode;
   moneyLabel.dataset.standardLabel??=moneyLabel.dataset.label||'金币';
@@ -4545,6 +4883,7 @@ function updateFPSDisplay() {
 function updateMoneyDisplay() {
   if(gameData.isPaused&&trials.active())trials.brief();
   hudText(moneyDisplay,String(gameData.money));
+  command.refreshPrices();
 }
 
 // 执行玩家技能效果

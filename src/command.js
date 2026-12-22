@@ -14,24 +14,54 @@ const command=(()=>{
   const name=k=>Object.hasOwn(modes,k)?modes[k][0]:modes.classic[0];
   const pref=k=>{try{return localStorage.getItem('td.ui.'+k)}catch{return null}};
   function store(k,v){try{localStorage.setItem('td.ui.'+k,v)}catch{}}
+  function autoBattle(){return $('gold-auto-toggle')?.getAttribute('aria-pressed')==='true'}
+  let expandOnPause=pref('pause-expanded')!=='false';
+  function pauseDefaultExpanded(){return expandOnPause}
+  // 金币只要没有跨过下一档建造价格，就不用反复查询商店和快捷栏。
+  let minBudget=0,nextPrice=0;
+  function refreshPrices(force=false){
+    const money=g.money;
+    if(!force && money>=minBudget && money<nextPrice)return;
+    minBudget=-Infinity;nextPrice=Infinity;
+    for(const card of document.querySelectorAll('#tower-selection .tower-option,#quick-build button')){
+      const type=card.dataset.id||card.dataset.type;
+      const cost=bestVoucher(type)?0:Number(card.dataset.price);
+      const short=money<cost;
+      if(short)nextPrice=Math.min(nextPrice,cost);
+      else minBudget=Math.max(minBudget,cost);
+      if(!force&&short===card.classList.contains('over-budget'))continue;
+      card.classList.toggle('over-budget',short);
+      if(!card.dataset.id)continue;
+      const lines=Array.from(card.querySelectorAll('h3,p:not([hidden])'),el=>el.matches('h3')?
+        el.firstChild.textContent+' · '+el.querySelector('.tower-role').textContent:el.textContent);
+      card.title=lines.join('\n')+(short?'\n金币不足，仍可预览射程':'');
+      card.setAttribute('aria-label',[lines[0],layerLabel(type),lines[1],short?'金币不足，可预览':''].filter(Boolean).join('，'));
+    }
+  }
   function shop(panel){
     const nav=panel.querySelector('nav');if(!nav)return;
     const btn=document.createElement('button');btn.className='shop-switch';
-    const set=compact=>{panel.classList.toggle('compact-shop',compact);btn.innerHTML='<i class="fa fa-'+(compact?'list':'th-large')+'"></i>';btn.title=compact?'显示详细属性':'使用双列图标';btn.setAttribute('aria-label',btn.title)};
-    set(pref('shop')!=='list');btn.onclick=()=>{const compact=!panel.classList.contains('compact-shop');set(compact);store('shop',compact?'grid':'list')};nav.append(btn);
-    for(const card of panel.querySelectorAll('.tower-option'))card.title=Array.from(card.children).map(n=>n.innerText).filter(Boolean).join('\n');
+    const set=compact=>{panel.classList.toggle('compact-shop',compact);btn.innerHTML='<i class="fa fa-'+(compact?'list':'th-large')+'" aria-hidden="true"></i>';btn.title=compact?'查看详细属性':'切换精简视图';btn.setAttribute('aria-label',btn.title)};
+    set(pref('shop')!=='list');
+    btn.onclick=()=>{
+      const host=panel.closest('.mobile-panel')||panel;
+      const top=nav.getBoundingClientRect().bottom;
+      const first=[...panel.querySelectorAll('.tower-option:not([hidden])')].find(el=>el.getBoundingClientRect().bottom>top);
+      const compact=!panel.classList.contains('compact-shop');
+      set(compact);store('shop',compact?'grid':'list');
+      if(first&&host.scrollTop>0)host.scrollTop+=first.getBoundingClientRect().top-nav.getBoundingClientRect().bottom;
+    };
+    nav.append(btn);
   }
   function brief(){
     if(!$('scenario'))return;
-    const key=$('scenario').value,m=mapConfigs[g.selectedMap];
+    const key=selected(),m=mapConfigs[g.selectedMap];
     $('scenario-note').textContent=modes[key][1]+(fixed(key)?' 使用固定波次，关闭无尽、肉鸽和征召。':'');
-    for(const id of ['endless-mode-toggle','rogue-toggle','recruit-toggle']){
-      const el=$(id);if(!el)continue;
-      el.disabled=fixed(key);el.closest('.mode-row').hidden=fixed(key);
-      const note=el.closest('.mode-row').nextElementSibling;
-      if(note?.matches('small'))note.hidden=fixed(key);
-    }
-    $('lane-summary').textContent=`${m.routes.length} 条路线  ·  最短 ${Math.min(...m.routes.map(r=>r.length-1))} 格  ·  ${m.cores.length} 个核心`;
+    for(const id of ['endless-mode-toggle','rogue-toggle','recruit-toggle'])$(id).disabled=fixed(key);
+    document.querySelector('.mission-modifiers').hidden=$('modifier-help').hidden=fixed(key);
+    const auto=$('gold-auto-toggle'),row=$('gold-auto-row'),autoNote=$('gold-auto-note');
+    if(auto&&row){const visible=key==='gold';row.hidden=!visible;if(autoNote)autoNote.hidden=!visible;auto.disabled=!visible;}
+    $('lane-summary').textContent=`${m.routes.length} 条路线 · ${m.routes.length>1?'最短 ':''}${Math.min(...m.routes.map(r=>r.length-1))} 格 · `;
   }
   function screen(state){
     if(state!=='game'){document.body.classList.remove('focus-play');const f=$('layout-prefs')?.querySelector('button');if(f)f.textContent='沉浸模式'+(isMobileVersion?'':'  ·  `')}
@@ -39,21 +69,62 @@ const command=(()=>{
   }
   function init(){
     $('start-game').insertAdjacentHTML('afterend','<button id="choose-mode" class="menu-button"><i class="fa fa-compass"></i>选择玩法</button>');
-    $('mission-levels').insertAdjacentHTML('afterbegin',`<section class="mission-order"><label for="scenario">本局玩法</label><select id="scenario"></select><p id="scenario-note"></p><small id="lane-summary"></small><label class="site-option"><input type="checkbox" id="site-toggle"> 启用战场设施和地形</label></section>`);
     for(const [key,[name]] of Object.entries(modes))$('scenario').add(new Option(name,key));
     $('scenario').onchange=refreshMissionStats;operations.init();brief();
-    $('choose-mode').onclick=()=>{changeGameState('difficulty');$('scenario').focus();$('scenario').scrollIntoView({block:'nearest'})};
+    const auto=$('gold-auto-toggle');
+    if(auto){const enabled=pref('gold-auto')==='true';auto.setAttribute('aria-pressed',String(enabled));auto.textContent=enabled?'已启用':'已禁用';auto.onclick=()=>{const on=auto.getAttribute('aria-pressed')!=='true';auto.setAttribute('aria-pressed',String(on));auto.textContent=on?'已启用':'已禁用';store('gold-auto',String(on));brief()}}
+    brief();
+    $('choose-mode').onclick=()=>{changeGameState('difficulty');$('scenario').focus({preventScroll:true});$('scenario').scrollIntoView({block:'nearest'})};
     $('pause-tools').insertAdjacentHTML('beforeend','<details name="pause-sections" id="layout-prefs"><summary>操作布局</summary><section></section></details>');
     function control(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$('layout-prefs').querySelector('section').append(b);return b}
     const focus=()=>{document.body.classList.toggle('focus-play');sync();resizeCanvas()};
     const f=control('沉浸模式',focus);function sync(){f.textContent=document.body.classList.contains('focus-play')?'恢复完整界面':'沉浸模式'+(isMobileVersion?'':'  ·  `')}
     sync();
+    const pauseSetting=$('setting-pause-expanded');
+    function setPausePreference(on){
+      expandOnPause=on;store('pause-expanded',String(on));pauseExpandedLabel();
+    }
+    pauseSetting.onchange=()=>setPausePreference(pauseSetting.checked);
+    const pauseExpanded=control('',()=>setPausePreference(!expandOnPause));
+    pauseExpanded.id='pause-default';
+    function pauseExpandedLabel(){
+      pauseSetting.checked=expandOnPause;
+      pauseExpanded.textContent='暂停时默认展开：'+(expandOnPause?'是':'否');
+      pauseExpanded.setAttribute('aria-pressed',String(expandOnPause));
+      pauseExpanded.title='从下次暂停开始生效。收起后仍可在顶部点“展开”。';
+    }
+    pauseExpandedLabel();
+    const links=[...$('settings-links').querySelectorAll('button')];
+    const settings=$('settings-screen').querySelector('.settings-container');
+    function currentGroup(){
+      if(!settings.clientHeight)return;
+      const top=settings.getBoundingClientRect().top+Math.min(70,settings.clientHeight*.2);
+      const bottom=settings.scrollHeight-settings.clientHeight-settings.scrollTop<2;
+      const active=bottom&&settings.scrollTop>0?links.at(-1):
+        links.filter(link=>$(link.getAttribute('aria-controls')).getBoundingClientRect().top<=top).at(-1)||links[0];
+      for(const link of links){
+        if(link===active)link.setAttribute('aria-current','location');
+        else link.removeAttribute('aria-current');
+      }
+    }
+    links[0].setAttribute('aria-current','location');
+    settings.addEventListener('scroll',currentGroup,{passive:true});
+    if(window.ResizeObserver)new ResizeObserver(currentGroup).observe(settings);
+    for(const link of links){
+      link.onclick=()=>{
+        const section=$(link.getAttribute('aria-controls'));
+        section.scrollIntoView({block:'start'});
+        section.tabIndex=-1;
+        section.focus({preventScroll:true});
+        currentGroup();
+      };
+    }
     if(isMobileVersion){
       const hand=control('切换操作侧',()=>{document.body.classList.toggle('left-play');store('left',String(document.body.classList.contains('left-play')));handLabel()});
       function handLabel(){hand.textContent='常用操作放在'+(document.body.classList.contains('left-play')?'右侧':'左侧')}
       document.body.classList.toggle('left-play',pref('left')==='true');handLabel();
     }else document.addEventListener('keydown',e=>{if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&g.gameState==='game'&&!document.querySelector('dialog[open]')&&!e.target.matches('input,textarea,select,[contenteditable]'))focus()});
   }
-  return {init,shop,brief,screen,modes,selected,fixed,initial,name};
+  return {init,shop,refreshPrices,brief,screen,modes,selected,fixed,initial,name,autoBattle,pauseDefaultExpanded};
 })();
 

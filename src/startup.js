@@ -5,7 +5,7 @@ console.log('终极塔防 V9.0.0');
 function initVolumeControls() {
   const audio=soundManager,controls=[];
   document.getElementById('pause-tools').insertAdjacentHTML('beforeend',
-    '<details name="pause-sections"><summary>声音设置</summary><div class="mixer"></div></details>');
+    '<details id="pause-audio" name="pause-sections"><summary>声音设置</summary><div class="mixer"></div></details>');
   for(const panel of document.querySelectorAll('.mixer')){
     for(const [key,name] of Object.entries({masterVolume:'总音量',musicVolume:'音乐',sfxVolume:'音效',muted:'全部静音',importantOnly:'只听重要提示'})){
       const label=document.createElement('label'),input=document.createElement('input');
@@ -32,8 +32,11 @@ function initVolumeControls() {
     slider.setAttribute('aria-label',name+'音量');slider.step=.01;
     icon.onclick=()=>audio.set(id+'Enabled',!audio[id+'Enabled']);
     icon.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();icon.click()}};
-    slider.oninput=()=>audio.set(id+'Volume',slider.valueAsNumber);
-    return {id,icon,slider};
+    slider.oninput=()=>{
+      audio.set(id+'Volume',slider.valueAsNumber);
+      if(slider.valueAsNumber>0 && !audio[id+'Enabled'])audio.set(id+'Enabled',true);
+    };
+    return {id,icon,slider,name};
   });
   audio.syncControls=()=>{
     for(const input of controls){
@@ -45,12 +48,18 @@ function initVolumeControls() {
         input.nextSibling.textContent=off?'已关':Math.round(audio[key]*100)+'%';
       }
     }
-    for(const {id,icon,slider} of channels){
+    for(const {id,icon,slider,name} of channels){
       const enabled=audio[id+'Enabled'];
       icon.setAttribute('aria-pressed',String(enabled));
       icon.classList.toggle('muted',!enabled || audio.muted);
       if(id==='sfx'){icon.classList.toggle('fa-volume-up',enabled);icon.classList.toggle('fa-volume-off',!enabled)}
       slider.value=audio[id+'Volume'];
+      const volume=Math.round(slider.valueAsNumber*100)+'%';
+      const suffix=audio.muted?'（全部静音）':!enabled?'（已关闭）':'';
+      icon.title=(enabled?'关闭':'开启')+name+suffix;
+      slider.title=name+'音量 '+volume+suffix;
+      slider.setAttribute('aria-valuetext',volume+suffix);
+      slider.style.setProperty('--volume',volume);
     }
   };
   audio.syncControls();

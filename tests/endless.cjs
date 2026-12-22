@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
     if(process.env.EVOLVE==='1')await page.addInitScript(()=>window.evolveLineup=true);
     await page.goto(pathToFileURL('dist/launch.html').href);
-    const result = await page.evaluate(({goal,seed,lineup,difficulty}) => {
+    const result = await page.evaluate(({goal,seed,lineup,difficulty,guardWave}) => {
       // 跳过画面和等待时间，保留出怪、伤害、事件、经济与冷却的实际计算。
       let now = 10000000, id = 0;
       const tasks = new Map();
@@ -47,8 +47,9 @@ const assert = require('node:assert/strict');
       function evolve(){
         if(!window.evolveLineup)return;
         for(const t of g.towers){
-          if(t.level>=20&&!t.branch)t.branch=t.type==='rocket'?'swarm':t.type==='repair'?'service':t.type==='flame'?'reach':t.type==='titan'?'siege':'cadence';
-          if(t.level>=40&&!t.mastery)t.mastery=t.type==='flame'?'relay':t.type==='repair'?'medic':'opening';
+          if(t.level>=20&&!t.branch)t.branch=t.type==='titan'?'siege':frontier.paths(t)[0];
+          if(t.level>=40&&!t.mastery)t.mastery=frontier.paths(t).includes('opening')?'opening':frontier.paths(t)[0];
+          if(!frontier.validBuild(t))throw Error('invalid evolution '+t.type);
         }
       }
       function buy() {
@@ -91,6 +92,7 @@ const assert = require('node:assert/strict');
         }
         if (tick%10===0) {
           buy();evolve();
+          if(guardWave>0&&g.currentWave>=guardWave)for(const t of g.towers)if(fieldOps.isRearGuard(t))t.targetMode='core';
           if(tactics && g.monsters.length) {
             const near=g.monsters.some(m=>m.health>0 && remainingDistance(m)<11);
             if(g.coreHealth<55 && availablePoints()>=40)usePlayerSkill('water');
@@ -117,7 +119,7 @@ const assert = require('node:assert/strict');
         }
       }
       throw Error('Wave stalled: '+g.currentWave);
-    }, {goal,seed,lineup,difficulty});
+    }, {goal,seed,lineup,difficulty,guardWave:Number(process.env.GUARD_WAVE||0)});
     console.log(difficulty,lineup,seed,JSON.stringify(result.at(-1)));
     if(!process.env.SUMMARY) console.table(result);
     assert.ok(result.at(-1).wave>=goal || result.at(-1).health===0);

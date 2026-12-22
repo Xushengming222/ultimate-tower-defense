@@ -148,7 +148,7 @@ const trials=(()=>{
     if(!panel){
       panel=document.createElement('details');panel.id='trial-brief';panel.setAttribute('name','pause-sections');
       panel.innerHTML='<summary></summary><section></section><div class="op-launch"><button id="trial-retry">重试本关</button><button id="trial-back">试炼列表</button></div>';
-      $('pause-tools').querySelector('strong').after(panel);
+      $('pause-heading').after(panel);
       panel.ontoggle=()=>{if(panel.open)brief()};
       $('trial-retry').onclick=()=>{
         if(active()&&confirm('放弃本次进度，重新挑战本关？'))startGame('normal');

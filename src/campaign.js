@@ -12,7 +12,6 @@ const recruitment=(()=>{
   }
   function toggle(on){$('recruit-toggle').setAttribute('aria-pressed',String(on));$('recruit-toggle').textContent=on?'已启用':'已禁用'}
   function init(){
-    document.querySelector('.brief-map').insertAdjacentHTML('beforeend','<div class="mode-row rogue-row"><strong>征召模式</strong><button id="recruit-toggle" aria-pressed="false">已禁用</button></div><small>九选五开局，每 5 波扩充或强化，每 10 波开放商店。可叠加肉鸽。</small>');
     $('recruit-toggle').onclick=()=>toggle($('recruit-toggle').getAttribute('aria-pressed')!=='true');
     document.body.insertAdjacentHTML('beforeend','<dialog id="recruit-dialog" aria-labelledby="recruit-title"></dialog>');
     $('recruit-dialog').oncancel=e=>e.preventDefault();$('recruit-dialog').onkeydown=e=>e.stopPropagation();
@@ -25,10 +24,31 @@ const recruitment=(()=>{
   function beforeWave(){
     const d=g.draft;
     if(!d||!g.currentWave)return false;
-    if(d.offer)return true;
+    if(d.offer){if(operations.autoBattle()){autoChoose();return false}return true}
     if(g.currentWave%5||d.last===g.currentWave)return false;
     d.paused=g.isPaused;d.bought=false;d.rolls=0;roll(d);
+    if(operations.autoBattle()){autoChoose();return false}
     if(!g.isPaused)pauseBtn.click();show();saveSession();return true;
+  }
+  function autoChoose(){
+    const d=g.draft;if(!d?.offer)return false;
+    const first=!d.ids.length;
+    if(first){
+      const affordable=d.offer.filter(id=>base(id)?.price<=g.money),chosen=[];
+      const ground=affordable.find(id=>attack(id)&&id!=='anti-air');
+      const air=affordable.find(id=>attack(id)&&airTowers.has(id));
+      for(const id of ['energy','anti-air',ground,air,...affordable,...d.offer])if(id&&!chosen.includes(id)&&chosen.length<5)chosen.push(id);
+      if(chosen.length<5)return false;
+      d.ids=chosen;
+    }else{
+      const id=d.offer[Math.floor(Math.random()*d.offer.length)];
+      if(!allowed(id))d.ids.push(id);else d.ranks[id]=(d.ranks[id]||0)+1;
+    }
+    d.offer=null;d.last=first?0:g.currentWave;clearBuildChoice();
+    generateTowerSelection();generateSkillSelection();updateSkillSelection();updateGameInfo();
+    if(!first){if(!d.paused&&g.isPaused)pauseBtn.click();startWave()}
+    else sessionNotice('自动征召已完成 · 已选择 '+d.ids.length+' 座建筑');
+    if(first)campaign.capture();saveSession();return true;
   }
   function show(){
     const d=g.draft;if(!d?.offer)return;
@@ -78,7 +98,7 @@ const recruitment=(()=>{
     }
     refresh();if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
   }
-  return {init,reset,allowed,beforeWave,show,toggle};
+  return {init,reset,allowed,beforeWave,show,autoChoose,toggle};
 })();
 
 // 暂停预演使用独立快照。回溯只保留本局最近一次关键波的队列，不占用存档位。
@@ -112,7 +132,7 @@ const campaign=(()=>{
     const p=plan;plan=null;
     if(!keep){
       g.achievements=p.achievements;resumeSession(activeSlot,p.save);
-      g.gameSpeed=p.speed;$('speed-slider').value=p.speed;speedBtn.textContent=p.speed+'×';
+      displaySpeed(p.speed);
     }else{checkAchievements();saveSession()}
     refresh();sessionNotice(keep?'布防方案已采用':'已撤销整套预演');
   }

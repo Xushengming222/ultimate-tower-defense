@@ -5,7 +5,8 @@ function resizeCanvas() {
   if(!w || !h)return;
   if(w!==mobileView.w||h!==mobileView.h){mobileView.w=w;mobileView.h=h;resetMobileView()}
   const {width,height}=gameData.gridSize;
-  const size=Math.min(w/width,h/height);
+  const band=Math.min(bossBandHeight(),h*.35);
+  const size=Math.min(w/width,(h-band)/height);
   const ratio=window.devicePixelRatio||1;
   // 同尺寸写入也会清空画布。首次布局和方向变化可能连续触发两次观察回调。
   const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
@@ -13,7 +14,7 @@ function resizeCanvas() {
   if(gameCanvas.height!==ph)gameCanvas.height=ph;
   gameCanvas.style.width=w+'px';
   gameCanvas.style.height=h+'px';
-  gameData.gridOffset={x:(w-size*width)/2,y:(h-size*height)/2};
+  gameData.gridOffset={x:(w-size*width)/2,y:Math.max(band,(h-size*height)/2)};
   gameData.cellSize=gameData.effectiveCellSize=size;
 }
 
@@ -24,6 +25,7 @@ function toggleMobilePanel(id) {
     panel.classList.toggle('hidden',!open);
     document.getElementById(panel.id.replace('-panel','-btn')).setAttribute('aria-expanded',String(open));
   }
+  syncIntelButton();
 }
 
 function syncMobileChoice(){
@@ -32,6 +34,7 @@ function syncMobileChoice(){
   cancel.hidden=!tower && !selectingTarget();
   for(const btn of document.querySelectorAll('#quick-build button'))btn.setAttribute('aria-pressed',String(btn.dataset.type===tower?.id));
   cancel.textContent=selectingTarget()?'取消选点':'取消建造'+(tower?' · '+tower.name:'');
+  syncIntelButton();
 }
 
 // 缩放仅作用于显示层。getGridPoint 通过变换后的边界框反推原画布坐标。
@@ -85,9 +88,11 @@ function refreshQuickBuild(reset=false){
     if(!t||!recruitment.allowed(type))continue;
     const btn=document.createElement('button');
     btn.dataset.type=type;
+    btn.dataset.price=t.price;
     btn.setAttribute('aria-pressed',String(type===id));
     const label=document.createElement('span'),cost=document.createElement('small');
     const voucher=bestVoucher(type);
+    btn.classList.toggle('over-budget',!voucher&&gameData.money<t.price);
     label.textContent=t.name;
     cost.textContent=voucher?'免费 Lv.'+voucher.level:t.price+' 金币';
     btn.append(unitArt.icon('tower',type,voucher?.level||1),label,cost);
@@ -115,7 +120,11 @@ function bindMobilePanels() {
     if(btn.id==='mobile-intel-btn'){
       btn.setAttribute('aria-controls','battle-intel');
       btn.setAttribute('aria-expanded','false');
-      btn.onclick=()=>{openBattleIntel();btn.setAttribute('aria-expanded',String(document.getElementById('battle-intel').open));soundManager.playSound('buttonClickSound')};
+      btn.onclick=()=>{
+        if(btn.getAttribute('aria-expanded')==='true')foldPause(true);
+        else openBattleIntel();
+        soundManager.playSound('buttonClickSound');
+      };
       continue;
     }
     btn.setAttribute('aria-controls',id);

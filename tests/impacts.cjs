@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const name of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+  for(const name of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=name.includes('phone'),errors=[];
    const page=await browser.newPage({offline:true,hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:375,height:740}:{width:1366,height:800}});
    page.on('pageerror',e=>errors.push(e.message));
@@ -42,6 +42,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await page.inputValue('#cov-type'),'anti-air');
    await press('.review-tabs button:first-child');
    await page.waitForSelector('.wave-review[open] .wave-routes button');
+   if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+name+'-impacts.png'});
    await page.evaluate(()=>{
     document.getElementById('field-ops').close();saveSession();resumeSession(1);
     if(fieldOps.log().impacts.length!==4||fieldOps.log().ledger[0].lost!==3)throw Error('lost impacts');

@@ -690,7 +690,7 @@ const fieldOps=(()=>{
         e.preventDefault();
       }
     });
-    $('aim-panel').insertAdjacentHTML('beforebegin','<div id="evo-panel"></div><button id="op-same">选择同类建筑 · 批量操作</button>');
+    $('tower-growth').innerHTML='<div id="evo-panel"></div><button id="op-same">选择同类建筑 · 批量操作</button>';
     $('op-same').onclick=()=>{
       const t=gameData.selectedTowerForInfo;
       closeTowerInfo();open('group',t);selected=new Set(gameData.towers.filter(o=>o.type===t.type));draw();
@@ -720,6 +720,7 @@ function fieldPick(maxBytes,receive,error){
 }
 const fieldEdition=document.documentElement.dataset.edition;
 function fieldExport(slot){
+  if(!isTestVersion)return;
   const data=localStorage.getItem(slotKey(slot));
   if(!data)return;
   fieldDownload('终极塔防-'+slot+'号位-第'+slots.get(slot).wave+'波.json',{format:'td-save-1',edition:fieldEdition,data});
@@ -788,6 +789,7 @@ function validSquads(mask){
   return mask===undefined||Number.isInteger(mask)&&mask>=0&&mask<=7;
 }
 function fieldImport(slot,dialog,note){
+  if(!isTestVersion){note.textContent='正式版不支持存档导入。';return}
   fieldPick(24*1024*1024,file=>{
     if(!dialog.open||gameData.gameState==='game')return;
     const summary=fieldValidate(file);

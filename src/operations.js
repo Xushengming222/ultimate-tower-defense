@@ -4,7 +4,7 @@ const operations=(()=>{
   const mode=()=>op()?.mode||'classic',map=()=>mapConfigs[g.selectedMap];
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const last=()=>mode()==='convoy'?12:mode()==='rescue'?18:0;
-  const isolated=()=>mode()!=='classic'||!!op()?.sites;
+  const isolated=()=>mode()!=='classic'||!!op()?.sites||!!(isTestVersion&&op()?.testing);
   let backup=null,wardrobe={},brokenAt=-Infinity;
   function leave(){
     if(backup){Object.assign(g,backup);backup=null}
@@ -25,7 +25,7 @@ const operations=(()=>{
   }
   function start(){
     const key=frontier.practice?'classic':command.selected();
-    g.operation={mode:key,previousEndless:g.waveSettings.endlessMode,risks:0};
+    g.operation={mode:key,previousEndless:g.waveSettings.endlessMode,risks:0,autoBattle:key==='gold'&&command.autoBattle()};
     if(frontier.practice){wardrobe=costume();return}
     if($('site-toggle').checked)op().sites=sites();
     bind();
@@ -256,8 +256,8 @@ const operations=(()=>{
   function valid(s,m){
     const o=s.operation;if(o==null)return true;
     const index=(n,k)=>Number.isInteger(n)&&n>=0&&n<k;
-    if(!Object.hasOwn(command.modes,o.mode)||o.choice!=null&&!index(o.choice,hunts.length)||o.offer&&o.mode!=='hunt'||o.grid!=null&&!index(o.grid,5)||o.lane!=null&&o.lane!==-1&&!index(o.lane,m.routes.length))return false;
-    if(o.testing||o.reinforcements||o.testRelics)return false;
+    if(!Object.hasOwn(command.modes,o.mode)||o.autoBattle!=null&&typeof o.autoBattle!=='boolean'||o.choice!=null&&!index(o.choice,hunts.length)||o.offer&&o.mode!=='hunt'||o.grid!=null&&!index(o.grid,5)||o.lane!=null&&o.lane!==-1&&!index(o.lane,m.routes.length))return false;
+    if((o.testing||o.reinforcements||o.testRelics)&&(!isTestVersion||!battleLab.valid(o,m)))return false;
     if(o.goldKills!=null&&(!Number.isSafeInteger(o.goldKills)||o.goldKills<0))return false;
     if(o.chestGold!=null&&(!Number.isSafeInteger(o.chestGold)||o.chestGold<0))return false;
     if(o.route&&(!Array.isArray(o.route)||o.mode!=='convoy'||o.route.length<2||o.route.some((p,i)=>p.x!==m.path[i]?.x||p.y!==m.path[i]?.y)))return false;
@@ -269,6 +269,7 @@ const operations=(()=>{
   function read(key){try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}}
   function write(key,obj){try{localStorage.setItem(key,JSON.stringify(obj))}catch{sessionNotice('本机空间不足，未保存')}}
   function archive(won){
+    if(isTestVersion&&op().testing)return;
     const rows=read(recordKey),key=mode()+(op().sites?'+':'')+g.difficulty;
     const row=rows[key]??={wave:0,kills:0};row.wave=Math.max(row.wave,g.currentWave);row.kills=Math.max(row.kills,g.currentGameKills);row.won=won||!!row.won;write(recordKey,rows);
   }
@@ -357,5 +358,5 @@ const operations=(()=>{
     const d=$('field-choice');d.oncancel=e=>{if(op()?.offer)e.preventDefault()};d.onkeydown=e=>e.stopPropagation();
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="field-tools" name="pause-sections" hidden><summary>区域供电与战场设施</summary><section class="op9"></section></details>');
   }
-  return {init,start,bind,leave,mode,isolated,openings,before,choose,showOffer,wave,last,milestone,roster,formation,enter,tag,payout,prepare,target,impact,bossRow,partText,finalBoss,defense,route,reserve,tap,controls,tools,rate,range,power,halted,ready,valid,archive,closet,core,skin,floor,action,enemy,broken:()=>brokenAt=g.skillClock,title:()=>wardrobe.title};
+  return {init,start,bind,leave,mode,autoBattle:()=>mode()==='gold'&&!!op()?.autoBattle,isolated,openings,before,choose,showOffer,wave,last,milestone,roster,formation,enter,tag,payout,prepare,target,impact,bossRow,partText,finalBoss,defense,route,reserve,tap,controls,tools,rate,range,power,halted,ready,valid,archive,closet,core,skin,floor,action,enemy,broken:()=>brokenAt=g.skillClock,title:()=>wardrobe.title};
 })();

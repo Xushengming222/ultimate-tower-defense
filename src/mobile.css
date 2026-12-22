@@ -22,6 +22,31 @@ canvas {
 }
 .floating-text { font-size: 1rem; }
 
+/* 仅手机测试版使用紧凑的管理表格。 */
+:where([data-edition="test"]) .admin-table { font-size: 12px; }
+:where([data-edition="test"]) .admin-table :is(th, td) {
+  padding: 0.5rem;
+  font-size: 11px;
+}
+:where([data-edition="test"]) .admin-table th { font-size: 10px; }
+:where([data-edition="test"]) .admin-table input {
+  width: 60px;
+  padding: 0.3rem;
+  font-size: 11px;
+}
+:where([data-edition="test"]) .admin-tabs {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+:where([data-edition="test"]) .admin-tab {
+  padding: 0.4rem 0.6rem;
+  margin-right: 0;
+  font-size: 11px;
+  flex: 1;
+  min-width: 60px;
+  text-align: center;
+}
+
 /* 移动端底部按钮 */
 .mobile-bottom-buttons {
   display: none;

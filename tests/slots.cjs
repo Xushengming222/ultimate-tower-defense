@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   try {
-    for(const file of ['launch','phone']) {
+    for(const file of ['launch','phone','index','indexphone']) {
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,
         deviceScaleFactor:mobile?2:1,viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
@@ -73,8 +73,10 @@ const assert=require('node:assert/strict');
       await press('#back-to-menu-btn');
       await press('#start-game');
       await press('[data-difficulty="easy"]');
-      page.once('dialog',d=>d.dismiss());
       await choose(1,'write');
+      assert.match(await page.innerText('#game-confirm-title'),/覆盖 1 号位/);
+      assert.equal(await page.evaluate(()=>document.activeElement.hasAttribute('data-confirm-cancel')),true);
+      await press('[data-confirm-cancel]');
       await choose(3,'write');
       await press('#pause-btn');
       await page.evaluate(()=>{gameData.money=333;gameData.currentWave=33});
@@ -110,8 +112,8 @@ const assert=require('node:assert/strict');
       expected[1][1]=444;
       assert.deepEqual(await values(),expected);
       await press('#save-as');
-      page.once('dialog',d=>d.accept());
       await choose(3,'write');
+      await press('[data-confirm-accept]');
       expected[2]=[...expected[1]];
       assert.deepEqual(await values(),expected);
       await page.evaluate(()=>changeGameState('game-over'));
@@ -119,11 +121,14 @@ const assert=require('node:assert/strict');
       assert.deepEqual(await values(),expected);
       await page.reload();
       await press('#resume-game');
-      page.once('dialog',d=>d.dismiss());
       await choose(1,'delete');
+      assert.match(await page.innerText('#game-confirm-body'),/第 11 波/);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#game-confirm-dialog',{state:'hidden'});
+      assert.equal(await page.isVisible('#slot-dialog'),true);
       assert.deepEqual(await values(),expected);
-      page.once('dialog',d=>d.accept());
       await choose(1,'delete');
+      await press('[data-confirm-accept]');
       expected[0]=null;
       assert.deepEqual(await values(),expected);
       await page.evaluate(()=>localStorage.setItem(sessionKey,'corrupt'));

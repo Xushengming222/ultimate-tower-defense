@@ -7,7 +7,7 @@ function resizeCanvas() {
   const left=document.getElementById('skill-selection-container').offsetWidth===0;
   const right=document.getElementById('tower-selection-container').offsetWidth===0;
   const dock=document.getElementById('player-skills-container');
-  const inset=Math.min(27,w*.1),top=Math.min(40,h*.08);
+  const inset=Math.min(27,w*.1),top=Math.max(Math.min(40,h*.08),bossBandHeight());
   const spare=(w-(h-top-12)*width/height)/2;
   const room=(left||right)&&spare>=92;
   dock.classList.toggle('side-dock',room);

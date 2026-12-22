@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const name of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+  for(const name of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=name.includes('phone'),errors=[];
    const page=await browser.newPage({offline:true,hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:375,height:740}:{width:1366,height:800}});
    page.on('pageerror',e=>errors.push(e.message));
@@ -12,6 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const press=s=>mobile?page.tap(s):page.click(s);
    await press('#home-workshop');await press('[data-tab=voyage]');
    await press('.journey-mode button:last-child');
+   if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+name+'-siege.png'});
    await page.evaluate(()=>{
     const g=gameData,q=s=>document.querySelector(s),key=sessionKey+'.voyage.1';
     const ok=(v,k)=>{if(!v)throw Error(k)};

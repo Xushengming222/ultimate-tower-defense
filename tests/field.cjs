@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   let exported;
   try{
-    for(const file of ['launch','phone']){
+    for(const file of ['launch','phone',...['index','indexphone'].filter(f=>fs.existsSync(f+'.html'))]){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
       const errors=[];
@@ -83,14 +83,17 @@ const assert=require('node:assert/strict');
         document.getElementById('field-ops').close();changeGameState('menu');
       });
       await press('#resume-game');
-      const download=page.waitForEvent('download');
-      await press('[data-slot="1"] [data-action=export]');
-      const data=fs.readFileSync(await (await download).path());
-      if(!mobile)exported=data;
-      const upload=page.waitForEvent('filechooser');
-      await press('[data-slot="2"] [data-action=import]');
-      await (await upload).setFiles({name:'save.json',mimeType:'application/json',buffer:exported});
-      await press('[data-slot="2"] [data-action=load]');
+      if(file.startsWith('index')){
+        const [download]=await Promise.all([page.waitForEvent('download'),press('[data-slot="1"] [data-action=export]')]);
+        const data=fs.readFileSync(await download.path());
+        if(!mobile)exported=data;
+        const [upload]=await Promise.all([page.waitForEvent('filechooser'),press('[data-slot="2"] [data-action=import]')]);
+        await upload.setFiles({name:'save.json',mimeType:'application/json',buffer:exported||data});
+        await press('[data-slot="2"] [data-action=load]');
+      }else{
+        assert.equal(await page.locator('#slot-dialog [data-action=export],#slot-dialog [data-action=import]').count(),0);
+        await press('[data-slot="1"] [data-action=load]');
+      }
       await page.evaluate(()=>{
         const g=gameData;
         if(g.path.at(-1).x!==16||g.path.at(-1).y!==9||!g.blockedCells.has('16,9'))throw Error('interior core after import');
@@ -143,7 +146,7 @@ const assert=require('node:assert/strict');
         }
       });
       assert.deepEqual(errors,[]);await page.close();
-      console.log(file,'editor, evolution, stats, budget, transfer, bosses, relics, sandbox, daily OK');
+      console.log(file,'editor, evolution, stats, budget, '+(file.startsWith('index')?'transfer':'local saves only')+', bosses, relics, sandbox, daily OK');
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

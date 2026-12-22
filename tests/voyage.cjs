@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const name of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+  for(const name of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=name.includes('phone'),errors=[];
    const page=await browser.newPage({offline:true,hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:375,height:740}:{width:1366,height:800}});
    page.on('pageerror',e=>errors.push(e.message));
@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await page.goto(require('node:url').pathToFileURL('dist/'+name+'.html').href);
    const press=s=>mobile?page.tap(s):page.click(s);
    await press('#home-workshop');await press('[data-tab=voyage]');
-
+   if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+name+'-voyage.png'});
    await page.evaluate(()=>{
     const g=gameData,q=s=>document.querySelector(s),slot=localStorage.getItem(sessionKey);
     for(let i=0;i<40;i++){

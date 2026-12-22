@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const name of ['launch','phone']){
+  for(const name of ['launch','phone','index','indexphone']){
    const mobile=name.includes('phone'),errors=[];
    const page=await browser.newPage({offline:true,hasTouch:mobile,isMobile:mobile,
      viewport:mobile?{width:375,height:740}:{width:1366,height:800}});

@@ -124,7 +124,7 @@ canvas {
   height: 100%;
 }
 
-.menu-screen, .difficulty-screen, .encyclopedia-screen, .achievement-screen, .game-screen, .game-over-screen, .victory-screen, .tower-info-screen, .settings-screen, .stats-screen {
+.menu-screen, .difficulty-screen, .admin-password-screen, .admin-screen, .encyclopedia-screen, .achievement-screen, .game-screen, .game-over-screen, .victory-screen, .tower-info-screen, .settings-screen, .stats-screen {
   position: absolute;
   top: 0;
   left: 0;
@@ -401,6 +401,23 @@ canvas {
   height: 100%!important;
   overflow: auto;
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.admin-input {
+  width: 300px;
+  height: 50px;
+  font-size: 1.2rem;
+  padding: 0 1rem;
+  border-radius: 8px;
+  border: none;
+  margin-bottom: 1rem;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: white;
+  backdrop-filter: blur(5px);
+}
+
+.admin-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .opacity-50 {
@@ -860,6 +877,84 @@ body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px
   pointer-events: none;
 }
 
+.admin-table-container {
+  width: 95%;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 2rem 0;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.admin-table tbody tr {
+  transition: all 0.3s ease;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+}
+
+.admin-table tbody tr:hover {
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05));
+  transform: scale(1.01);
+  box-shadow: 0 5px 15px rgba(59, 130, 246, 0.2);
+}
+
+.admin-table th, .admin-table td {
+  padding: 1rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.admin-table th {
+  background-color: rgba(59, 130, 246, 0.2);
+  font-weight: bold;
+}
+
+.admin-table input {
+  width: 100px;
+  padding: 0.5rem;
+  border-radius: 5px;
+  border: none;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.admin-table input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-tabs {
+  display: flex;
+  margin-bottom: 1rem;
+}
+
+.admin-tab {
+  padding: 0.5rem 1rem;
+  margin-right: 0.5rem;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.admin-tab.active {
+  background-color: rgba(59, 130, 246, 0.2);
+  border: 1px solid #3B82F6;
+}
+
+.admin-content {
+  display: none;
+}
+
+.admin-content.active {
+  display: block;
+}
+
 .achievement-btn {
   padding: 0.5rem 1rem;
   border-radius: 8px;
@@ -907,6 +1002,11 @@ body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px
   color: #EF4444;
   font-weight: 600;
   text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+}
+
+.admin-actions {
+  display: flex;
+  gap: 1rem;
 }
 
 .encyclopedia-container {
@@ -1079,9 +1179,6 @@ body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
-.achievement-screen * {
-  color: white !important;
-}
 
 .achievement-container {
   width: 85%;
@@ -1355,9 +1452,6 @@ body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px
 @media(max-height:560px),(max-width:760px){
   .challenge-row {margin-top:5px!important;padding-top:5px!important}
   #challenge-mode {min-width:108px!important;padding:5px 9px!important;font-size:13px!important}
-}
-.settings-screen * {
-  color: white !important;
 }
 
 .settings-container {
@@ -1931,7 +2025,6 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #game-screen .info-item:has(#wave-status) {cursor:pointer}
 #wave-status::after {content:' ⓘ';font-size:11px;color:#91b7d2}
 #pause-tools {overscroll-behavior:contain;scrollbar-width:thin}
-#pause-tools:has(#battle-intel[open]) {width:min(360px,95vw);max-height:65dvh}
 #pause-tools details+details {border-top:1px solid #304861;margin-top:6px}
 #pause-tools summary {padding:3px 0}
 #battle-intel section {font-size:13px;font-variant-numeric:tabular-nums}
@@ -1950,7 +2043,6 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 #battle-intel .intel-warning,#battle-intel .intel-danger {color:#ffbd87;font-weight:600}
 #battle-intel .intel-buffs {color:#d1c2ff}
 #battle-intel section span:only-child {grid-column:1/-1}
-@media(max-height:500px){#pause-tools:has(#battle-intel[open]){max-height:82dvh;bottom:6dvh}}
 #pause-tools,#session-notice {
   position:fixed;left:50%;transform:translateX(-50%);z-index:200000;
   color:#eff7ff;background:#13253b;border:1px solid #426689;
@@ -1966,9 +2058,7 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 .alert-row input[type=number] {margin-left:auto;min-width:0;width:66px;background:#0a172b;border:1px solid #49617a;border-radius:6px;color:white;padding:4px 7px}
 .alert-row input[type=checkbox] {margin-left:auto;accent-color:#62ddcf;width:18px;height:18px}
 .alert-row[hidden],#pause-tools[hidden],#session-notice[hidden]{display:none !important}
-#resume-game {min-width:195px;white-space:nowrap;background:#167d76;color:white}
-.menu-buttons-container:has(#resume-game:not(.hidden)) {gap:6px}
-.menu-buttons-container:has(#resume-game:not(.hidden)) .menu-button {margin:3px;height:clamp(34px,6vh,56px);font-size:17px}
+#resume-game {min-width:0;white-space:nowrap;background:#167d76;color:white}
 /* 指挥界面 */
 #menu-screen,#difficulty-screen {
   background: radial-gradient(ellipse at 72% 45%,#163967 0,transparent 58%),
@@ -1988,6 +2078,7 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 .home-console h1 {font:1000 clamp(48px,6.5vw,87px)/1.25 "Microsoft YaHei",system-ui;letter-spacing:.025em;margin:12px 0 34px;color:#edf8ff;text-shadow:0 5px #25437b}
 .home-console em {font-style:normal;color:#68f3df;text-shadow:0 5px #126581}
 #menu-screen .menu-buttons-container {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#menu-screen .menu-buttons-container,#menu-screen .menu-button {box-sizing:border-box;min-width:0}
 #menu-screen .menu-button,#back-from-difficulty {
   margin:0;width:100%;height:54px;display:flex;align-items:center;justify-content:center;
   border-radius:12px;color:#dbeaff;background:#182d49;border:1px solid #345070;
@@ -2282,10 +2373,10 @@ html[data-device="desktop"] #game-canvas {flex:none}
 #slot-dialog::backdrop {background:#020815c9;backdrop-filter:blur(4px)}
 #slot-dialog h2 {font-size:22px;font-weight:800;line-height:40px}
 #slot-dialog p {font-size:13px;color:#b4cbe4; margin:6px 0 16px}
-#slot-dialog section {display:flex;align-items:center;gap:12px;padding:12px;border-radius:13px;background:#10233b;border:1px solid #304d6c}
+#slot-dialog section {display:flex;align-items:center;gap:12px;padding:12px;border-radius:13px;background:#10233b;border:1px solid #304d6c;min-width:0}
 #slot-dialog section+section {margin-top:10px}
 #slot-dialog b {color:#72daca;font:700 20px monospace}
-#slot-dialog strong {font-size:15px;display:block}
+#slot-dialog strong {font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #slot-dialog small {display:block;font-size:12px;color:#b7cde6;line-height:1.6}
 #slot-dialog aside {margin-left:auto;display:flex;gap:6px;color:#82ddcf;align-items:center;flex-shrink:0}
 #slot-dialog button {padding:0 12px;min-height:40px;border-radius:9px;background:#72dfce;color:#092d32;font-weight:bold;font-size:14px}

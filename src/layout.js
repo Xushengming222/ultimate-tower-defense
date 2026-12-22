@@ -8,7 +8,7 @@ const gameControls = isMobileVersion ? String.raw`
             <button id="speed-btn" class="bg-green-600 hover:bg-green-500 text-white px-2 py-1 rounded-lg btn-3d transition-all text-sm" style="z-index: 152; position: relative; min-width: 60px;">
               1.0x
             </button>
-            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 60px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer; z-index: 152; position: relative;">
+          <input type="range" id="speed-slider" class="speed-slider" aria-label="游戏速度" aria-valuetext="1 倍速" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 60px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer; z-index: 152; position: relative;">
           </div>
           <button id="next-wave-btn" class="bg-accent hover:bg-amber-500 text-white px-3 py-1 rounded-lg btn-3d transition-all text-sm" style="z-index: 151; position: relative; min-width: 60px;">
             下一波
@@ -86,7 +86,7 @@ const gameControls = isMobileVersion ? String.raw`
             <button id="speed-btn" class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
               速度: 1.0x
             </button>
-            <input type="range" id="speed-slider" class="speed-slider" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 100px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer;">
+            <input type="range" id="speed-slider" class="speed-slider" aria-label="游戏速度" aria-valuetext="1 倍速" min="0.1" max="${maxGameSpeed}" step="0.1" value="1" style="width: 150px; height: 6px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.2); border-radius: 3px; cursor: pointer;">
           </div>
           <button id="next-wave-btn" class="bg-accent hover:bg-amber-500 text-white px-4 py-2 rounded-lg btn-3d transition-all">
             下一波
@@ -142,33 +142,58 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
           <linearGradient id="armor" x2="0.4" y2="1"><stop stop-color="#ccfaff"/><stop offset=".42" stop-color="#64b8ff"/><stop offset="1" stop-color="#2657b5"/></linearGradient>
           <linearGradient id="alloy" x2=".15" y2="1"><stop stop-color="#5580bc"/><stop offset=".52" stop-color="#223d78"/><stop offset="1" stop-color="#101b40"/></linearGradient>
           <linearGradient id="spark"><stop stop-color="#66ffef"/><stop offset="1" stop-color="#48dfff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="rail" x2="0" y2="1"><stop stop-color="#87ceff"/><stop offset=".18" stop-color="#3778be"/><stop offset=".57" stop-color="#173664"/><stop offset="1" stop-color="#142447"/></linearGradient>
+          <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#90fff6"/><stop offset=".5" stop-color="#39cbe3"/><stop offset="1" stop-color="#2166bc"/></linearGradient>
           <pattern id="floor" width="90" height="46" patternUnits="userSpaceOnUse"><path d="M0 23 45 0 90 23 45 46Z" fill="none" stroke="#4da6fc" opacity=".22"/></pattern>
+          <g id="clamp">
+            <path fill="#0a1a35" stroke="#3765a1" d="M-19 0h38v22l-5 5h-28l-5-5Z"/>
+            <path fill="url(#rail)" d="M-15 1h30v19l-4 4h-22l-4-4Z"/>
+            <path d="M-9 9H9M-9 15H9" stroke="#8cd8fc" stroke-width="2"/>
+          </g>
+          <g id="coil">
+            <path fill="url(#rail)" stroke="#5c9bdf" stroke-width="1.5" d="M-6-29H6L9-21V32L6 37H-6L-9 32V-21Z"/>
+            <path fill="#0c2143" d="M-3-14H3V26H-3Z"/>
+            <path stroke="#5de8ec" stroke-width="2" d="M0-12V8"/>
+          </g>
           <g id="plinth" stroke="#5299d9" stroke-linejoin="round">
             <path fill="#101f43" d="M-214 0v32l113 65h202l113-65V0Z"/>
             <path fill="url(#alloy)" d="M-214 0 -101 -65H101L214 0 101 65H-101Z"/>
             <path fill="#0b1e3c" stroke="#55e6ff" d="M-184 0 -88 -53H88L184 0 88 53H-88Z"/>
             <path d="M-196 23 -105 75H105L196 23" stroke="#4af9ef" stroke-width="4" fill="none"/>
+            <path d="M-202 9 -104 66H104L202 9M-198 34 -104 88H104L198 34" stroke="#3d76ae" fill="none" opacity=".8"/>
+            <use href="#clamp" transform="translate(-75 67)"/><use href="#clamp" transform="translate(75 67)"/>
+            <path d="M-32 85H32" stroke="#77b5ec" stroke-width="3" stroke-dasharray="4 4"/>
           </g>
           <g id="wing"><path fill="#152958" stroke="#749bee" stroke-width="2" d="M0 0 51-38 82-38 108-7 94 93 32 111 0 74Z"/>
             <path fill="url(#armor)" d="M0 0 51-38 82-38 52 7 38 82 32 111 0 74Z"/>
             <path fill="#264878" d="M52 7 108-7 94 93 32 111Z"/>
             <path d="M64 20 88 14 80 66 54 74Z" fill="#091e3a"/><path d="M73 26 67 61" stroke="#69fffb" stroke-width="7"/>
+            <path fill="none" stroke="#79b6ec" d="M48 88 85 78 94 19M52 6 104-7"/>
+            <path stroke="#102446" stroke-width="4" d="M40 92 68 84M42 99 70 91"/>
+            <circle cx="85" cy="86" r="4" fill="#11284b" stroke="#73a6e1"/>
           </g>
         </defs>
         <circle cx="350" cy="300" r="310" fill="url(#aura)"/>
         <g fill="none" stroke="#57adf9" opacity=".4">
-          <circle cx="350" cy="293" r="235" stroke-dasharray="2 10" stroke-width="5"/>
+          <circle class="radar-scale" cx="350" cy="293" r="235" stroke-dasharray="2 10" stroke-width="5"/>
           <circle cx="350" cy="293" r="221"/>
           <path d="M111 293h44m390 0h44M350 48v33"/>
           <circle cx="350" cy="293" r="210" stroke-dasharray="110 220" stroke-width="2"/>
         </g>
         <path fill="url(#floor)" d="M0 450 350 285 700 450 350 620Z"/>
+        <g fill="none" stroke="#508cca" opacity=".65" stroke-linecap="round">
+          <path d="M52 375V263l45-45h36m412 84h58l28 28v49M194 127l-16-16h-66m331 390 70 39h79"/>
+          <path stroke="#7bdfde" stroke-width="3" d="M52 362v13m70-157h11m498 149v12M111 111h13m456 429h12"/>
+          <path d="M99 310h-8m8 13h-8m8 13h-8M594 327h-8m8 13h-8m8 13h-8" stroke-width="2"/>
+          <circle cx="52" cy="380" r="4"/><circle cx="631" cy="384" r="4"/>
+        </g>
         <g transform="translate(350 454)">
           <ellipse rx="280" ry="111" fill="#08172d" opacity=".65" stroke="#3976c1"/>
           <ellipse rx="264" ry="102" fill="none" stroke="#54decf" stroke-dasharray="75 12 4 8" opacity=".7"/>
           <use href="#plinth"/><use href="#plinth" transform="translate(0 -34) scale(.8)"/>
           <path fill="url(#alloy)" stroke="#6e9fe5" d="M-107-139H107L122-40 60-4H-60L-122-40Z"/>
           <path fill="#0e2242" d="M-50-125H50V-32L0-12 -50-32Z"/>
+          <path d="M-43-83V-38L0-21 43-38V-83M-34-83V-43L0-29 34-43V-83" fill="none" stroke="#316097" stroke-width="2"/>
           <path fill="#3df3ed" d="M-27-94 0-105 27-94 0-44Z"/>
           <path fill="white" d="M0-105 27-94 0-44Z"/>
           <use href="#wing" transform="translate(54 -162)"/>
@@ -181,16 +206,26 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
           <path fill="url(#armor)" d="M90-40H194L180-24H90Z"/>
           <path fill="url(#alloy)" stroke="#86bdf2" d="M178-44H239L255-29V28L239 43H178L167 22V-24Z"/>
           <path fill="#86eaff" d="M178-44H239L255-29H167Z"/>
-          <path d="M193-27V37M226-29V37" stroke="#112749" stroke-width="12"/>
+          <use href="#coil" x="192"/><use href="#coil" x="224"/>
+          <path d="M241-33 248-24V21L240 33M123-1H152L167 13" fill="none" stroke="#599de2" stroke-width="3"/>
+          <path d="M127 8H149M122 16H144" stroke="#4579b5" stroke-width="3"/>
           <path d="M255-22V22" stroke="#74fff6" stroke-width="7"/>
           <path class="muzzle-ray" fill="url(#spark)" d="M260-10 403-4V4L260 10Z"/>
           <path fill="url(#armor)" stroke="#a6e6ff" stroke-width="2" d="M-114-33 -63-92H66L118-46V26L69 72H-79L-114 33Z"/>
           <path fill="url(#alloy)" d="M-114-33 -46-58H52L82-28V28L45 72H-79L-114 33Z"/>
           <path fill="#193873" d="M90-27 118-46V26L69 72 90 26Z"/>
           <path d="M-70-71H54L77-50" stroke="white" stroke-width="5" opacity=".8" fill="none"/>
+          <g fill="none" stroke-linejoin="round">
+            <path d="M-94-43 -63-82H-34M58-81 104-42V23L76 50" stroke="#2774c4" stroke-width="2"/>
+            <path d="M-105-22V28L-81 55H-65M24-45H46L70-21V22L44 53H31" stroke="#6ba0dc" stroke-width="2"/>
+            <path d="M49-19H65M51-9H67M53 1H68M52 11H66M50 21H64" stroke="#0b1c39" stroke-width="5"/>
+            <path d="M-101-13H-89M-101-3H-89M-101 7H-89" stroke="#85d9ff" stroke-width="3"/>
+          </g>
           <circle cx="-21" cy="9" r="59" fill="#0b1834" stroke="#689bdf" stroke-width="4"/>
+          <circle cx="-21" cy="9" r="54" fill="none" stroke="#67a7d9" stroke-width="3" stroke-dasharray="1 6"/>
           <circle cx="-21" cy="9" r="45" fill="#183c76" stroke="#56eee7" stroke-width="6" stroke-dasharray="59 12"/>
-          <path d="M-21-19 4-5V23L-21 37 -46 23V-5Z" fill="#67faf4"/><path fill="#edffff" d="M-21-19 4-5 -21 37Z"/>
+          <path d="M-21-19 4-5V23L-21 37 -46 23V-5Z" fill="url(#glass)" stroke="#7afffa" stroke-width="2"/>
+          <path fill="#edffff" d="M-21-19 4-5 -21 37Z"/><path fill="#52f8ed" d="M-21-19 -21 37 -46-5Z"/>
         </g>
         <g fill="#86fff5"><path d="M138 116h32m-16-16v32M536 381h26m-13-13v26" stroke="#83f8ff" stroke-width="2"/>
         <circle cx="104" cy="345" r="4"/><circle cx="229" cy="107" r="3"/><circle cx="610" cy="286" r="4"/></g>
@@ -213,22 +248,29 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
       <div class="volume-controls" style="position: absolute; bottom: 20px; right: 20px; display: flex; gap: 15px; align-items: center;">
         <!-- 音乐控制 -->
         <div class="volume-control">
-          <i class="fa fa-music audio-toggle" id="music-toggle" style="font-size: 20px;"></i>
-          <input type="range" min="0" max="1" step="0.05" value="0.5" class="volume-slider" id="music-volume">
+          <i class="fa fa-music audio-toggle" id="music-toggle" role="button" tabindex="0" aria-label="音乐开关" style="font-size: 20px;"></i>
+          <input type="range" min="0" max="1" step="0.05" value="0.5" class="volume-slider" id="music-volume" aria-label="音乐音量">
         </div>
 
         <!-- 音效控制 -->
         <div class="volume-control">
-          <i class="fa fa-volume-up audio-toggle" id="sfx-toggle" style="font-size: 20px;"></i>
-          <input type="range" min="0" max="1" step="0.05" value="0.7" class="volume-slider" id="sfx-volume">
+          <i class="fa fa-volume-up audio-toggle" id="sfx-toggle" role="button" tabindex="0" aria-label="音效开关" style="font-size: 20px;"></i>
+          <input type="range" min="0" max="1" step="0.05" value="0.7" class="volume-slider" id="sfx-volume" aria-label="音效音量">
         </div>
 
+        <!-- 管理员模式按钮 -->
+        <button type="button" class="admin-toggle${isTestVersion ? "" : " hidden"}" id="admin-mode" aria-label="测试版管理" title="测试版管理">
+          <i class="fa fa-wrench" style="font-size: 20px; color: #F59E0B;"></i>
+        </button>
       </div>
     </div>
 
     <!-- 地图选择界面 -->
     <div class="menu-screen hidden" id="map-screen">
-      <h1 class="menu-title">选择地图</h1>
+      <header class="subhead">
+        <button type="button" id="back-from-map"><i class="fa fa-angle-left" aria-hidden="true"></i> 返回</button>
+        <h1>选择地图</h1>
+      </header>
       <div class="map-selection-container">
         <div class="map-card bg-primary btn-3d" data-map="classic">
           <i class="fa fa-road" style="font-size: 1.5rem; margin-bottom: 10px; color: #60A5FA;"></i>
@@ -271,16 +313,28 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
           <p>自定长度，预览后再出战</p>
         </div>
       </div>
-      <div class="menu-button bg-gray-700 btn-3d" id="back-from-map">返回</div>
     </div>
 
     <!-- 随机地图输入界面 -->
     <div class="menu-screen hidden" id="random-map-input-screen">
-      <h2>随机地图</h2>
-      <p>每条路线 10–114 格，包含入口和核心</p>
-      <canvas id="random-preview" aria-label="随机路线预览"></canvas>
-      <div id="route-summary" role="status"></div>
-      <label>路径长度 <input type="number" id="random-map-length" min="10" max="114" step="1" value="50"> 格</label>
+      <header class="subhead">
+        <button type="button" id="back-from-random-map"><i class="fa fa-angle-left" aria-hidden="true"></i> 返回</button>
+        <h2>随机地图</h2>
+      </header>
+      <div class="route-editor">
+        <figure>
+          <canvas id="random-preview" aria-label="随机路线预览" aria-describedby="route-summary"></canvas>
+          <figcaption id="route-summary" role="status"></figcaption>
+        </figure>
+        <section aria-label="路线设置">
+          <div class="core-options route-style" role="group" aria-label="路线偏好">
+            <span>路线偏好</span>
+            <button data-style="any" aria-pressed="true">随机</button>
+            <button data-style="cluster" aria-pressed="false">集中火力</button>
+            <button data-style="spread" aria-pressed="false">分散防守</button>
+          </div>
+          <label class="route-length">路径长度 <input type="number" id="random-map-length" min="10" max="114" step="1" value="50" inputmode="numeric" aria-describedby="route-range"> 格</label>
+          <small id="route-range">每条路线 10–114 格，包含入口和核心</small>
       <div class="core-options" role="group" aria-label="出生点数">
         <span>出生点数</span>
         <button type="button" data-entries="1" aria-pressed="true">1</button>
@@ -297,57 +351,200 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
         <button type="button" data-cores="4" aria-pressed="false">4</button>
         <button type="button" data-cores="5" aria-pressed="false">5</button>
       </div>
-      <small>出生点和核心可分别设置，外围核心共享生命与护盾</small>
+          <small>多核心共享生命和护盾，核心均在地图外围。</small>
+        </section>
+      </div>
       <div class="route-actions">
-        <button id="back-from-random-map">返回</button>
-        <button id="reroll-map">换一张</button>
-        <button id="generate-random-map">选择难度</button>
+        <button id="reroll-map"><i class="fa fa-random" aria-hidden="true"></i> 换一张</button>
+        <button id="generate-random-map">选择难度 <i class="fa fa-angle-right" aria-hidden="true"></i></button>
       </div>
     </div>
 
     <!-- 难度选择界面 -->
     <div class="difficulty-screen hidden" id="difficulty-screen">
       <section class="briefing">
-        <div class="brief-head"><button id="back-from-difficulty"><i class="fa fa-angle-left"></i> 返回</button><h2>选择难度</h2></div>
+        <div class="brief-head"><button id="back-from-difficulty"><i class="fa fa-angle-left" aria-hidden="true"></i> 返回</button><h2>选择难度</h2></div>
         <div class="brief-content">
           <div class="brief-map">
-            <div class="brief-name"><strong id="mission-name"></strong><span id="mission-cores"></span></div>
-            <canvas id="mission-preview" width="360" height="240"></canvas>
-            <div class="mode-row"><strong>无尽模式</strong>
-              <button id="endless-mode-toggle" class="endless-mode-toggle" aria-label="无尽模式">已启用</button></div>
-            <small>关闭时守住 50 波即可通关，之后可继续无尽。</small>
+            <div class="brief-route">
+              <canvas id="mission-preview" width="360" height="240"></canvas>
+              <div class="brief-name">
+                <strong id="mission-name"></strong>
+                <button id="mission-map"><i class="fa fa-exchange" aria-hidden="true"></i> 换地图</button>
+                <small><span id="lane-summary"></span><span id="mission-cores"></span></small>
+              </div>
+            </div>
+            <section class="mission-order">
+              <label for="scenario">本局玩法</label><select id="scenario" aria-describedby="scenario-note"></select>
+              <p id="scenario-note"></p>
+              <label class="site-option"><input type="checkbox" id="site-toggle"> 启用战场设施和地形</label>
+              <div class="mode-row gold-auto-row" id="gold-auto-row" hidden><strong>自动战斗</strong><button id="gold-auto-toggle" aria-label="淘金自动战斗" aria-pressed="false">已禁用</button></div>
+              <small id="gold-auto-note" hidden>自动开波，随机选择肉鸽与征召选项。</small>
+            </section>
+          </div>
+          <div id="mission-levels">
             <div class="mode-row challenge-row"><strong>挑战规则</strong>
-              <select id="challenge-mode" aria-label="挑战规则">
+              <select id="challenge-mode" aria-label="挑战规则" aria-describedby="challenge-note">
                 <option value="standard">标准规则</option>
                 <option value="austerity">紧缩补给</option>
                 <option value="onslaught">高速入侵</option>
                 <option value="attrition">消耗战</option>
                 <option value="climate">气象战线</option>
               </select></div>
-            <small>挑战规则只影响本局，标准规则保持原有平衡。</small>
-          </div>
-          <div id="mission-levels">
-            <div class="level-labels"><span>难度</span><span>开局金币</span><span>初始血量</span><span>初始移速</span></div>
+            <small id="challenge-note"></small>
+            <div class="mission-modifiers">
+              <div class="mode-row"><strong>无尽</strong><button id="endless-mode-toggle" class="endless-mode-toggle" aria-label="无尽模式">已启用</button></div>
+              <div class="mode-row"><strong>肉鸽</strong><button id="rogue-toggle" aria-label="肉鸽模式" aria-pressed="false">已禁用</button></div>
+              <div class="mode-row"><strong>征召</strong><button id="recruit-toggle" aria-label="征召模式" aria-pressed="false">已禁用</button></div>
+            </div>
+            <details id="modifier-help">
+              <summary>模式说明</summary>
+              <p><b>无尽</b> 关闭后守住 50 波即可通关，之后可继续无尽。</p>
+              <p><b>肉鸽</b> 每 5 波三选一，第 10 波起有委托，首领掉落遗物。无尽 100 波后额外提升敌人生命。</p>
+              <p><b>征召</b> 开局九选五，每 5 波扩充或强化，每 10 波开放商店。</p>
+            </details>
+            <div class="level-labels"><span>选择难度</span><span>开局金币</span><span>怪物血量</span><span>怪物移速</span></div>
             <button class="difficulty-button" data-difficulty="easy" style="--tone:#62e0bf"><strong>简单</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
             <button class="difficulty-button" data-difficulty="normal" style="--tone:#85bbff"><strong>普通</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
             <button class="difficulty-button" data-difficulty="hard" style="--tone:#ffca73"><strong>困难</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
             <button class="difficulty-button" data-difficulty="hell" style="--tone:#ff8387"><strong>地狱</strong><span></span><span></span><span></span><i class="fa fa-angle-right"></i></button>
-            <small>血量和移速以普通难度怪物为基准。点击难度开战。</small>
+            <small class="level-note">点击难度开战。怪物属性以普通难度为基准。</small>
             <small id="save-warning" hidden>战局自动保存</small>
           </div>
         </div>
       </section>
     </div>
 
+    <!-- 管理员密码界面 -->
+    <div class="admin-password-screen hidden" id="admin-password-screen">
+      <h2 class="text-2xl mb-4">管理员模式</h2>
+      <input type="password" class="admin-input" placeholder="请输入密码" id="admin-password">
+      <div class="menu-button bg-accent btn-3d" id="check-password">确认</div>
+      <div class="back-button mt-4" id="back-from-password">返回</div>
+    </div>
+
+    <!-- 管理员界面 -->
+    <div class="admin-screen hidden" id="admin-screen">
+      <h2 class="text-2xl mb-4">战场参数 <small>测试版</small></h2>
+      <div class="admin-tools"><input type="search" id="admin-filter" placeholder="搜索名称或描述" aria-label="搜索当前分类"><output id="admin-count"></output></div>
+      <div class="admin-tabs">
+        <button class="admin-tab active" data-tab="towers">建筑</button>
+        <button class="admin-tab" data-tab="skills">建筑技能</button>
+        <button class="admin-tab" data-tab="player-skills">玩家技能</button>
+        <button class="admin-tab" data-tab="monsters">怪物</button>
+        <button class="admin-tab" data-tab="achievements">成就</button>
+      </div>
+
+      <div class="admin-content active" id="towers-content">
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>炮塔名称</th>
+                <th>射程(格)</th>
+                <th>伤害</th>
+                <th>攻击间隔(秒)</th>
+                <th>价格</th>
+              </tr>
+            </thead>
+            <tbody id="towers-table-body">
+              <!-- 炮塔参数将通过JavaScript动态生成 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-content" id="skills-content">
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>技能名称</th>
+                <th>描述</th>
+                <th>冷却时间(秒)</th>
+              </tr>
+            </thead>
+            <tbody id="skills-table-body">
+              <!-- 技能参数将通过JavaScript动态生成 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-content" id="player-skills-content">
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>玩家技能名称</th>
+                <th>描述</th>
+                <th>技能点</th>
+                <th>基础升级费用</th>
+              </tr>
+            </thead>
+            <tbody id="player-skills-table-body">
+              <!-- 玩家技能参数将通过JavaScript动态生成 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-content" id="monsters-content">
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>怪物名称</th>
+                <th>血量</th>
+                <th>移动速度(秒/格)</th>
+                <th>核心伤害</th>
+              </tr>
+            </thead>
+            <tbody id="monsters-table-body">
+              <!-- 怪物参数将通过JavaScript动态生成 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-content" id="achievements-content">
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>成就图标</th>
+                <th>成就名称</th>
+                <th>成就描述</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="achievements-table-body">
+              <!-- 成就列表将通过JavaScript动态生成 -->
+            </tbody>
+          </table>
+        </div>
+        <div class="admin-actions mt-4">
+          <button class="menu-button bg-green-600 btn-3d" id="unlock-all-achievements">解锁所有成就</button>
+          <button class="menu-button bg-red-600 btn-3d" id="lock-all-achievements">锁定所有成就</button>
+        </div>
+      </div>
+
+      <footer><button id="back-from-admin">返回</button><span>参数仅本次生效</span><button id="save-admin-settings">应用设置</button></footer>
+    </div>
+
     <!-- 图鉴界面 -->
     <div class="encyclopedia-screen hidden" id="encyclopedia-screen">
-      <h2 class="text-2xl mb-4">图鉴</h2>
-      <div class="encyclopedia-tabs">
-        <div class="encyclopedia-tab active" data-tab="towers">炮塔图鉴</div>
-        <div class="encyclopedia-tab" data-tab="skills">技能图鉴</div>
-        <div class="encyclopedia-tab" data-tab="player-skills">玩家技能</div>
-        <div class="encyclopedia-tab" data-tab="monsters">怪物图鉴</div>
-      </div>
+      <header class="subhead">
+        <button id="back-from-encyclopedia"><i class="fa fa-angle-left" aria-hidden="true"></i> 返回</button>
+        <h2>图鉴</h2>
+      </header>
+      <nav class="encyclopedia-tabs" aria-label="图鉴分类">
+        <button class="encyclopedia-tab active" data-tab="towers" aria-pressed="true">炮塔图鉴</button>
+        <button class="encyclopedia-tab" data-tab="skills" aria-pressed="false">建筑技能</button>
+        <button class="encyclopedia-tab" data-tab="player-skills" aria-pressed="false">玩家技能</button>
+        <button class="encyclopedia-tab" data-tab="monsters" aria-pressed="false">怪物图鉴</button>
+      </nav>
 
       <div class="encyclopedia-container">
         <div class="encyclopedia-content active" id="towers-encyclopedia">
@@ -367,16 +564,18 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
         </div>
       </div>
 
-      <div class="back-button" id="back-from-encyclopedia">返回</div>
     </div>
 
     <!-- 成就界面 -->
     <div class="achievement-screen hidden" id="achievement-screen">
-      <h2 class="text-2xl mb-4">成就</h2>
+      <header class="subhead">
+        <button id="back-from-achievements"><i class="fa fa-angle-left" aria-hidden="true"></i> 返回</button>
+        <h2>成就</h2>
+      </header>
       <div class="achievement-container">
         <div class="achievement-stats">
           <div class="achievement-stat">
-            <span class="stat-label">已解锁成就</span>
+            <span class="stat-label">已解锁</span>
             <span class="stat-value" id="unlocked-count">0/13</span>
           </div>
           <div class="achievement-stat">
@@ -391,9 +590,8 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
         <div class="achievement-grid" id="achievement-grid">
           <!-- 成就将通过JavaScript动态生成 -->
         </div>
+        <footer><button id="reset-achievements"><i class="fa fa-trash-o" aria-hidden="true"></i> 重置成就</button></footer>
       </div>
-      <div class="back-button" id="back-from-achievements">返回</div>
-      <div class="reset-achievement-button" id="reset-achievements">重置成就</div>
     </div>
 
     <!-- 游戏统计界面 -->
@@ -453,23 +651,32 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
 
     <!-- 设置界面 -->
     <div class="settings-screen hidden" id="settings-screen">
-      <h2 class="text-2xl mb-4">游戏设置</h2>
+      <header class="subhead">
+        <button id="back-from-settings"><i class="fa fa-angle-left" aria-hidden="true"></i> 返回</button>
+        <h2>游戏设置</h2>
+        <nav id="settings-links" aria-label="跳转至设置分组">
+          <button aria-controls="sound-settings">常用</button>
+          <button aria-controls="skin-settings">皮肤</button>
+          <button aria-controls="display-settings">画面</button>
+        </nav>
+      </header>
       <div class="settings-container">
         <div class="settings-section" id="sound-settings">
-          <h3 class="settings-section-title">声音</h3>
+          <h3 class="settings-section-title"><i class="fa fa-volume-up" aria-hidden="true"></i>声音</h3>
           <div class="mixer"></div>
         </div>
         <div class="settings-section" id="alert-section">
-          <h3 class="settings-section-title">核心预警 · 自动降至 1 倍速</h3>
+          <h3 class="settings-section-title"><i class="fa fa-shield" aria-hidden="true"></i>预警与暂停</h3>
           <div id="alert-settings"></div>
+          <label class="alert-row pause-preference">暂停时展开菜单<input type="checkbox" id="setting-pause-expanded"></label>
         </div>
-        <div class="settings-section">
-          <h3 class="settings-section-title">塔的皮肤</h3>
+        <div class="settings-section" id="skin-settings">
+          <h3 class="settings-section-title"><i class="fa fa-diamond" aria-hidden="true"></i>建筑皮肤</h3>
           <div id="skin-selection" class="skin-grid">
           </div>
         </div>
-        <div class="settings-section">
-          <h3 class="settings-section-title">显示选项</h3>
+        <div class="settings-section" id="display-settings">
+          <h3 class="settings-section-title"><i class="fa fa-desktop" aria-hidden="true"></i>显示选项</h3>
           <div class="settings-item">
             <label class="settings-label">
               <input type="checkbox" id="setting-damage-numbers" checked>
@@ -482,14 +689,14 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
               显示浮动文字
             </label>
           </div>
-        </div>
-        <div class="settings-section">
-          <h3 class="settings-section-title">粒子效果</h3>
-          <div class="settings-item quality-extra"><label class="settings-label"><input type="radio" name="particle-quality" value="auto"> 自动 · 根据帧率和怪物数量调节</label></div>
-          <div class="settings-item quality-extra"><label class="settings-label"><input type="radio" name="particle-quality" value="ultra"> 极致 · 更多碎片和环境细节</label></div>
           <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="reduce-flash"> 减少闪光</label></div>
           <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="contrast-hp"> 高对比血条 · 蓝黄配色与分段</label></div>
           <div class="settings-item quality-extra"><label class="settings-label"><input type="checkbox" id="compact-crowd"> 千怪合并显示 · 分组血条与数量</label></div>
+        </div>
+        <div class="settings-section" id="particle-settings">
+          <h3 class="settings-section-title"><i class="fa fa-snowflake-o" aria-hidden="true"></i>粒子效果</h3>
+          <div class="settings-item quality-extra"><label class="settings-label"><input type="radio" name="particle-quality" value="auto"> 自动 · 根据帧率和怪物数量调节</label></div>
+          <div class="settings-item quality-extra"><label class="settings-label"><input type="radio" name="particle-quality" value="ultra"> 极致 · 更多碎片和环境细节</label></div>
           <div class="settings-item">
             <label class="settings-label">
               <input type="radio" name="particle-quality" value="high" checked>
@@ -509,8 +716,8 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
             </label>
           </div>
         </div>
-        <div class="settings-section">
-          <h3 class="settings-section-title">怪物死亡特效</h3>
+        <div class="settings-section" id="defeat-settings">
+          <h3 class="settings-section-title"><i class="fa fa-magic" aria-hidden="true"></i>怪物死亡特效</h3>
           <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="shards" checked> 能量碎片 <small>晶体碎裂与环形余波</small></label></div>
           <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="soul"> 灵魂流光 <small>灵体上升与柔和光带</small></label></div>
           <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="tech"> 机械解构 <small>扫描框与模块脱离</small></label></div>
@@ -518,7 +725,6 @@ document.body.insertAdjacentHTML("beforeend", String.raw`
           <div class="settings-item"><label class="settings-label"><input type="radio" name="monster-effect-theme" value="classic"> 经典爆裂 <small>保留旧版爆发效果</small></label></div>
         </div>
       </div>
-      <div class="back-button" id="back-from-settings">返回</div>
     </div>
 
     <!-- 游戏界面 -->
@@ -559,18 +765,24 @@ ${gameControls}
 
     <!-- 炮塔信息界面 -->
     <div class="tower-info-screen hidden" id="tower-info-screen">
-      <div class="tower-info">
+      <div class="tower-info" role="dialog" aria-modal="true" aria-labelledby="tower-info-name">
         <div class="tower-info-header">
-          <h2 id="tower-info-name">能量炮</h2>
-          <button class="close-button" id="close-tower-info">✕</button>
+          <div><h2 id="tower-info-name">能量炮</h2>
+          <div class="tower-level-line">等级 <span id="tower-info-level">1</span></div></div>
+          <button class="close-button" id="close-tower-info" aria-label="关闭建筑详情">✕</button>
         </div>
-        <p><strong>等级:</strong> <span id="tower-info-level">1</span></p>
-        <p><strong>射程:</strong> <span id="tower-info-range">6</span> 格</p>
-        <p><strong>伤害:</strong> <span id="tower-info-damage">10</span></p>
-        <p><strong>攻击间隔:</strong> <span id="tower-info-fire-rate">1.0</span> 秒</p>
-        <p><strong>特殊效果:</strong> <span id="tower-info-special">最基础的炮台，也是最便宜的</span></p>
-        <p id="tower-skill-level-container" style="display: none;"><strong>建筑技能等级:</strong> <span id="tower-skill-level">1</span></p>
-        <p id="tower-skill-description-container" style="display: none; margin-top: 10px; padding: 8px; background-color: rgba(59, 130, 246, 0.1); border-radius: 5px;"><strong>建筑技能:</strong> <span id="tower-skill-description"></span> <span id="tower-skill-upgrade-cost" style="color: #FBBF24; font-size: 0.9em;"></span></p>
+        <div class="tower-info-body">
+        <section class="tower-profile" aria-label="建筑属性">
+          <div class="tower-numbers">
+            <p><strong>射程</strong><span id="tower-info-range">6</span> 格</p>
+            <p><strong>伤害</strong><span id="tower-info-damage">10</span></p>
+            <p><strong>攻击间隔</strong><span id="tower-info-fire-rate">1.0</span> 秒</p>
+          </div>
+          <p id="tower-info-special"></p>
+          <p id="tower-skill-level-container"><strong>建筑技能</strong> Lv.<span id="tower-skill-level">1</span></p>
+          <p id="tower-skill-description-container"><span id="tower-skill-description"></span> <span id="tower-skill-upgrade-cost"></span></p>
+        </section>
+        <section id="tower-growth" aria-label="建筑进化"></section>
         <section id="aim-panel" aria-label="索敌设置">
           <div class="aim-caption"><strong>索敌优先级</strong><span id="aim-status" role="status"></span></div>
           <div class="aim-options">
@@ -588,10 +800,11 @@ ${gameControls}
             <button data-apply="all">应用到全部</button>
           </div>
         </section>
+        </div>
         <div class="tower-info-buttons">
-          <div class="tower-info-button upgrade-button" id="upgrade-tower">升级 (花费: <span id="upgrade-cost">25</span>)</div>
-          <div class="tower-info-button upgrade10-button" id="upgrade10-tower" onclick="handleUpgrade10Click()">升十级 (花费: <span id="upgrade10-cost">225</span>)</div>
-          <div class="tower-info-button sell-button" id="sell-tower">出售 (获得: <span id="sell-amount">50</span>)</div>
+          <button class="tower-info-button upgrade-button" id="upgrade-tower"><b>升级</b><span id="upgrade-cost">25</span></button>
+          <button class="tower-info-button upgrade10-button" id="upgrade10-tower" onclick="handleUpgrade10Click()"><b>升 10 级</b><span id="upgrade10-cost">225</span></button>
+          <button class="tower-info-button sell-button" id="sell-tower"><b>出售</b><span id="sell-amount">50</span></button>
         </div>
       </div>
     </div>

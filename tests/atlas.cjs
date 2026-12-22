@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
   // 本测试对 PNG 逐字节比较，固定光栅化后端，避免读回时切换 GPU/CPU 引起抗锯齿差异。
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--disable-accelerated-2d-canvas','--disable-gpu']});
   try{
-    for(const file of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+    for(const file of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,
         viewport:mobile?{width:390,height:844}:{width:1440,height:900}});

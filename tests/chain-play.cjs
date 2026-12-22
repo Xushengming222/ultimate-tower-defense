@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
- for(const name of ['launch','phone']){
+ for(const name of ['launch','phone','index','indexphone']){
  const page=await browser.newPage({offline:true,isMobile:name.includes('phone'),hasTouch:name.includes('phone')});
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0;Math.random=()=>.19});
  await page.goto(require('node:url').pathToFileURL('dist/'+name+'.html').href);

@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 const {pathToFileURL}=require('node:url');
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH});
- try{for(const file of ['phone'].filter(f=>fs.existsSync(f+'.html'))){
+ try{for(const file of ['phone','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
   const page=await b.newPage({offline:true,isMobile:true,hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:2});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(3500);
   await page.goto(pathToFileURL('dist/'+file+'.html').href);

@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const name of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+  for(const name of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=name.includes('phone'),errors=[];
    const page=await browser.newPage({offline:true,hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:375,height:740}:{width:1366,height:800}});
    page.on('pageerror',e=>errors.push(e.message));
@@ -29,7 +29,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     fieldOps.open('orders');
     for(const o of document.querySelector('#ord-map').options){o.selected=true;o.parentNode.onchange()}
    });
-
+   await page.screenshot({path:'../.tmp/'+name+'-orders.png'});
    await press('#field-ops nav button:nth-child(3)');await press('#op-all');await press('.ord-queue summary');await press('#ord-go');
    assert.equal(await page.evaluate(()=>gameData.towers.every(t=>t.autoLevel===20)),true);
    assert.deepEqual(errors,[]);await page.close();console.log(name,'OK');

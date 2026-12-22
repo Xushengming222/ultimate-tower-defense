@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const name of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+  for(const name of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=name.includes('phone'),errors=[];
    const page=await browser.newPage({offline:true,hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:375,height:740}:{width:1366,height:800}});
    page.on('pageerror',e=>errors.push(e.message));
@@ -36,6 +36,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    },speed);
    const a=await run(1);await press('.sim-reuse');await press('#victory-restart');const b=await run(8);
    assert.deepEqual(a,b);assert.equal(await page.locator('#victory-screen .sim-results .changed').count(),0);
+   if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+name+'-compare.png'});
    await press('.sim-replace');await press('#victory-restart');
    await page.evaluate(()=>{
      const g=gameData;g.isPaused=false;g.gameSpeed=8;
@@ -50,6 +51,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await page.fill('#sim-roster input >> nth=0','1000');assert.equal(await page.isDisabled('#sim-play'),true);
    await press('#sim-roster button:nth-child(3)');await page.selectOption('#sim-form','静默');
    await press('#sim-compare');await page.fill('#sim-seed','819');
+   if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+name+'-custom.png'});
    await press('#sim-play');
    const mixed=async speed=>page.evaluate(speed=>{
      const g=gameData;

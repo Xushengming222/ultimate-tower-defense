@@ -73,7 +73,10 @@ utilityStyle.textContent = `
   opacity: 0.5;
 }
 
-
+.admin-toggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
+}
 
 @layer utilities {
   .text-shadow {

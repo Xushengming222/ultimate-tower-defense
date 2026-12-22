@@ -5,8 +5,8 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try {
-  for(const file of ['launch','phone']){
-   const phone=file==='phone';
+  for(const file of ['launch','phone','index','indexphone']){
+   const phone=file.includes('phone');
    const page=await browser.newPage({offline:true,hasTouch:phone,isMobile:phone,viewport:phone?{width:390,height:844}:{width:1440,height:900}});
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
@@ -93,6 +93,7 @@ const assert=require('node:assert/strict');
    await press('#wave-status');
    assert.ok(await page.evaluate(()=>gameData.isPaused));
    assert.match(await page.innerText('#battle-intel'),/待入场 2/);
+   assert.match(await page.innerText('#battle-intel'),/约 .*秒/);
    assert.match(await page.innerText('#battle-intel'),/最先到达/);
    await page.selectOption('#battle-intel .intel-filter','drone');
    assert.equal(await page.locator('#battle-intel .intel-enemy').count(),1);
@@ -129,11 +130,13 @@ const assert=require('node:assert/strict');
    const mapImage=()=>page.locator('.intel-map').evaluate(c=>c.toDataURL());
    const overview=await mapImage();
    await press('.intel-route[role=button]');
-   assert.notEqual(await mapImage(),overview);
+   assert.ok((await mapImage())!==overview,'selected route should be highlighted');
    assert.equal(await rows.first().getAttribute('aria-pressed'),'true');
    if(process.env.PREVIEW)await page.screenshot({path:'../.build-tools/routes-'+file+'.png'});
    await press('.intel-route[aria-pressed=true]');
-   assert.equal(await mapImage(),overview);
+   assert.equal(await page.locator('.intel-route[aria-pressed=true]').count(),0);
+   assert.equal(await page.locator('.intel-map').getAttribute('aria-label'),'全部核心路线');
+   assert.ok((await mapImage())===overview,'overview should be restored without redrawing');
    await press('#pause-btn');
    if(!phone){
     await page.keyboard.press('p');

@@ -67,3 +67,5 @@ html[data-device=desktop] #game-screen .compact-dock #player-skills-toggle .poin
 #difficulty-screen .mode-row[hidden],#difficulty-screen small[hidden],#field-tools[hidden]{display:none!important}
 .mission-order .site-option{grid-column:1/-1;display:flex;align-items:center;gap:9px;cursor:pointer}.site-option input{width:18px;height:18px;accent-color:#46c9ae}
 #field-tools section{display:flex;flex-wrap:wrap;gap:3px}#field-tools section :is(h3,p){width:100%}#field-tools section button{height:auto;white-space:normal}
+
+#gold-auto-row{grid-column:1/-1;margin-top:3px;padding-top:9px;border-top:1px solid #31516d}#gold-auto-toggle{border-radius:20px;background:#213651;color:#c5d4ea;border:1px solid #476182;font-size:14px;padding:7px 20px}#gold-auto-toggle[aria-pressed=true]{background:#143d42;color:#80f8d9;border-color:#3cac9c}

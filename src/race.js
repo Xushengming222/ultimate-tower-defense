@@ -134,8 +134,7 @@ const race=(()=>{
       row.append(b);
     }
     section.append(row);
-    const panel=$('pause-tools');
-    panel.scrollTop+=section.parentElement.getBoundingClientRect().top-panel.getBoundingClientRect().top-8;
+    section.parentElement.scrollIntoView({block:'start'});
   }
   function report(screen,won){
     const s=active(),ms=score(),old=read(s);

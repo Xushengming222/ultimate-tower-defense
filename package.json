@@ -1,6 +1,5 @@
 {
   "name": "tower-defense-game",
-  "license": "MIT",
   "private": true,
   "scripts": { "build": "node build.cjs" },
   "devDependencies": {

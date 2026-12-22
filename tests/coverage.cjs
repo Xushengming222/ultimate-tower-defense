@@ -1,10 +1,11 @@
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
+const fs=require('node:fs');
 const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const file of ['launch','phone']){
+  for(const file of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=file.includes('phone');
    const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));

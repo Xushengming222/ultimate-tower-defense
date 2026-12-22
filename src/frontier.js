@@ -109,7 +109,9 @@ const frontier=(()=>{
     for(const id of paths(t).filter(id=>id!==t.branch)){
       const btn=document.createElement('button');
       btn.dataset.evolve=id;
-      const [branchName,branchDesc]=branchInfo(t.type,id);btn.innerHTML='<b>'+branchName+'</b>'+branchDesc;
+      const [branchName,branchDesc]=branchInfo(t.type,id);
+      const name=document.createElement('b'),desc=document.createElement('span');
+      name.textContent=branchName;desc.textContent=branchDesc;btn.append(name,desc);
       btn.prepend(unitArt.icon('tower',t.type,t.level,undefined,lv===20?{branch:id}:{branch:t.branch,mastery:id}));
       btn.onclick=()=>{
         const tower=gameData.selectedTowerForInfo;
@@ -219,7 +221,7 @@ const frontier=(()=>{
     charge:['余能回收','每次开波恢复 3 技能点'],
     aegis:['屏障电池','每次开波补充 4 点护盾，最多 100 点']
   };
-  function inventory(){return gameData.rogue?.relics}
+  function inventory(){return gameData.rogue?.relics||(isTestVersion&&gameData.operation?.testRelics)}
   function relic(m){
     const run=gameData.rogue;
     if(!run||m.relicClaimed||!m.form)return;
@@ -230,8 +232,8 @@ const frontier=(()=>{
     const key=pool[Math.floor(Math.random()*pool.length)];
     bag[key]=true;sessionNotice('获得遗物 · '+relics[key].join('  '));
   }
-  function boss(m){
-    const special=operations.milestone(m.spawnWave);
+  function boss(m,forcedForm){
+    const special=forcedForm||operations.milestone(m.spawnWave);
     if(!special&&!gameData.rogue&&!practice?.form&&!practice?.gauntlet)return;
     const wave=m.spawnWave,forms=Object.keys(atlas.forms).filter(id=>id!=='终焉之眼');
     m.form=special||practice?.form||(practice?.gauntlet?forms[(wave-1)%6]:forms[wave===50?2:Math.max(0,Math.floor(wave/20)-1)%forms.length]);

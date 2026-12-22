@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
   try {
-    for (const file of ['launch', 'phone']) {
+    for (const file of ['launch','phone','index','indexphone']) {
       const mobile = file.includes('phone');
       const page = await browser.newPage({offline:true,hasTouch:mobile,viewport:mobile ?
         {width:375,height:667} : {width:1366,height:768}});
@@ -119,17 +119,22 @@ const assert = require('node:assert/strict');
         check(repair.health===repair.maxHealth,'repair immunity');
         check(waveBonus(50)===300 && waveBonus(150)===(600) && waveBonus(300)===(1050),'normal income');
         gameData.difficulty='hard';
-        check(waveBonus(300)===(675),'other income');
+        // 困难无尽从第 50 波起每波额外补给 2.6，达到 750 后封顶。
+        check(waveBonus(50)===300 && waveBonus(150)===560 && waveBonus(300)===950 && waveBonus(500)===1050,'hard income');
         gameData.difficulty='normal';
         gameData.towers=[aa];
         gameData.projectiles=[];
         const drone={type:'drone',position:{x:5,y:2},health:200};
-        const near={...drone,position:{x:6,y:2}};
+        const near={...drone,position:{x:5.6,y:2}};
+        const outside={...drone,position:{x:6,y:2}};
         const ground={...drone,type:'normal'};
-        gameData.monsters=[drone,near,ground];
+        gameData.monsters=[drone,near,outside,ground];
+        gameData.effectiveDeltaTime=1/60;
         createAAProjectile(aa,drone);
         updateProjectiles();
-        check(drone.health===120 && near.health===(200) && ground.health===200,'air splash');
+        check(drone.health===200&&gameData.projectiles.length===1,'air shot in flight');
+        for(let tick=0;tick<5&&gameData.projectiles.length;tick++)updateProjectiles();
+        check(drone.health===120 && near.health===172 && outside.health===200 && ground.health===200,'air splash');
         const rocket={isBossRocket:true,type:'rocket',position:{x:5,y:1},target:{x:5,y:3},damage:200,speed:3};
         gameData.projectiles=[rocket];
         updateProjectiles();

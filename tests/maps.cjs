@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
   try {
-    for (const file of ['launch', 'phone']) {
+    for (const file of ['launch','index','phone','indexphone']) {
       const mobile = file.includes('phone');
       const page = await browser.newPage({offline:true, viewport:mobile ?
         {width:390,height:844} : {width:1366,height:768}});
@@ -99,7 +99,7 @@ const assert = require('node:assert/strict');
         check(slider.getBoundingClientRect().width>=190,'slider width');
         slider.value='16';
         slider.dispatchEvent(new Event('input'));
-        const limit=8;
+        const limit=document.documentElement.dataset.edition==='test' ? 16 : 8;
         check(+slider.max===limit && gameData.gameSpeed===limit && speedBtn.textContent===limit+'×','speed');
         speedBtn.click();
         check(gameData.gameSpeed===1 && slider.value==='1','reset speed');

@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME_PATH});try{
- for(const file of ['launch','phone']){
+ for(const file of ['launch','phone','index','indexphone']){
   const mobile=file.includes('phone'),p=await b.newPage({offline:true,isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>window.requestAnimationFrame=()=>0);await p.goto(pathToFileURL('dist/'+file+'.html').href);
   const r=await p.evaluate(()=>{

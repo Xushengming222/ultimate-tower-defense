@@ -27,11 +27,17 @@ function arrivalSeconds(m,distance=remainingDistance(m)) {
   return distance/(speed*.15)+wait+(m.isFrozen?m.frozenDuration||0:0)+(m.isStunned?m.stunDuration||0:0);
 }
 
+function displaySpeed(value,requested=value) {
+  gameData.gameSpeed=value;
+  speedBtn.textContent=value+'×';
+  const slider=document.getElementById('speed-slider');
+  slider.value=requested;
+  slider.style.setProperty('--fill',((requested-Number(slider.min))/(Number(slider.max)-Number(slider.min))*100)+'%');
+  slider.setAttribute('aria-valuetext',requested===value?value+' 倍速':'核心预警中，当前 1 倍速，松开确认 '+requested+' 倍速');
+}
 function normalSpeed() {
   forcedSpeedUntil=0;
-  gameData.gameSpeed = 1;
-  speedBtn.textContent = '1×';
-  document.getElementById('speed-slider').value = 1;
+  displaySpeed(1);
 }
 
 let forcedSpeedUntil=0;
@@ -70,20 +76,14 @@ function checkCoreAlert() {
 }
 
 function bindSpeedSlider(slider) {
-  const setSpeed=value=>{
-    gameData.gameSpeed=value;
-    slider.value=value;
-    speedBtn.textContent=value+'×';
-  };
   let pending=0;
   slider.addEventListener('input',()=>{
     const speed=Math.min(maxGameSpeed,slider.valueAsNumber);
     pending=0;
     if (speed>1 && performance.now()>=forcedSpeedUntil && coreThreat()) {
       pending=speed;
-      gameData.gameSpeed=1;
-      speedBtn.textContent='1×';
-    } else setSpeed(speed);
+      displaySpeed(1,speed);
+    } else displaySpeed(speed);
   });
   // 松手再询问，拖动经过多个刻度只弹一次。
   slider.addEventListener('change',()=>{
@@ -92,12 +92,12 @@ function bindSpeedSlider(slider) {
     pending=0;
     normalSpeed();
     const threat=coreThreat(true);
-    if(!threat)return setSpeed(requested);
+    if(!threat)return displaySpeed(requested);
     showGameConfirm({title:'核心预警加速',message:threatLabel(threat)+'。',detail:'是否强制加速至 '+requested+' 倍？确认后 3 秒内可自由调速。危险未解除时，游戏会恢复 1 倍速。',accept:'强制加速',cancel:'保持 1 倍速',accent:'danger'}).then(confirmed=>{
       gameData.lastTime=0;
       if (!confirmed) return;
       forcedSpeedUntil=performance.now()+3000;
-      setSpeed(requested);
+      displaySpeed(requested);
       sessionNotice('强制加速 · 3 秒后重新检查预警');
     });
   });
@@ -254,8 +254,8 @@ let activeSlot=1,storageAvailable=true;
 function slotSummary({state,map,savedAt,now}) {
   if(!state.currentWave || !map.routes?.length || !state.waveSettings) throw Error('存档不完整');
   const mode=[{easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty],
-    state.operation?.mode&&state.operation.mode!=='classic'?command.name(state.operation.mode):'',state.operation?.sites?'设施':'',challengeRules[state.challengeMode]?.name,
-    state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':'',state.draft?'征召':''].filter(Boolean).join(' · ');
+    state.operation?.testing?'调试局':'',state.operation?.mode&&state.operation.mode!=='classic'?command.name(state.operation.mode):'',state.operation?.sites?'设施':'',challengeRules[state.challengeMode]?.name,
+    state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':'',state.draft?'征召':'',state.operation?.autoBattle?'自动战斗':''].filter(Boolean).join(' · ');
   return {wave:state.currentWave,map,mode,hp:state.coreHealth,gold:Math.floor(state.money),time:savedAt||now};
 }
 function scanSlots() {
@@ -279,6 +279,7 @@ function refreshSlots() {
   document.getElementById('save-game').textContent='保存到 '+activeSlot+' 号位';
   const warning=document.getElementById('save-warning');
   warning.hidden=false;
+  warning.toggleAttribute('data-unavailable',!storageAvailable);
   warning.textContent=!storageAvailable?'浏览器不允许本地存储，本局无法保存。':slots.size?'选择难度后指定存档位，覆盖前会询问。':'首次开局自动保存到 1 号位，暂停时可另存。';
 }
 function startInSlot(difficulty) {
@@ -289,8 +290,9 @@ function openSlots(mode,difficulty) {
   const dialog=document.getElementById('slot-dialog');
   const list=dialog.querySelector('.slot-list');
   const note=dialog.querySelector('p');
-  dialog.querySelector('h2').textContent={load:'继续游戏',new:'选择新游戏存档位',save:'另存战局'}[mode];
-  note.textContent={load:'读取后将暂停在 1 倍速。进度保存在当前浏览器。',new:'每个位置保留一场战局，优先选择空位。',save:'另存后自动保存到新位置，原位置保留当前进度。'}[mode];
+  dialog.querySelector('h2').textContent={load:slots.size?'继续游戏':'存档管理',new:'选择新游戏存档位',save:'另存战局'}[mode];
+  dialog.scrollTop=0;
+  note.textContent={load:slots.size?'读取后将暂停在 1 倍速。进度保存在当前浏览器。':'暂无存档。第一次开局会自动保存到 1 号位。',new:'每个位置保留一场战局，优先选择空位。',save:'另存后自动保存到新位置，原位置保留当前进度。'}[mode];
   list.replaceChildren();
   for(const n of slotNumbers) {
     const s=slots.get(n);
@@ -303,6 +305,10 @@ function openSlots(mode,difficulty) {
     const [info,time]=item.querySelectorAll('small');
     info.textContent=!s?(mode==='load'?'从主菜单开始新游戏':'可保存新战局'):s.broken?'可删除或选择覆盖':s.mode+' · 生命 '+s.hp+' · '+s.gold+' 金币';
     if(s?.time)time.textContent=new Date(s.time).toLocaleString('zh-CN',{hour12:false});
+    const confirmSlot=verb=>showGameConfirm({
+      title:verb+' '+n+' 号位的存档？',message:item.querySelector('strong').textContent,
+      detail:info.textContent+'。'+verb+'后无法恢复原进度。',accept:'确认'+verb,cancel:'保留存档',accent:'danger'
+    });
     function action(type,label,click) {
       const btn=document.createElement('button');
       btn.dataset.action=type;
@@ -312,17 +318,17 @@ function openSlots(mode,difficulty) {
     }
     if(mode==='load') {
       if(s && !s.broken) action('load','继续',()=>{dialog.close();resumeSession(n)});
-      if(s && !s.broken)action('export','导出',()=>fieldExport(n));
-      action('import','导入',()=>fieldImport(n,dialog,note));
-      if(s)action('delete','删除',()=>{
-        if(!confirm('确定删除 '+n+' 号位的存档？删除后无法恢复。'))return;
+      if(isTestVersion&&s && !s.broken)action('export','导出',()=>fieldExport(n));
+      if(isTestVersion)action('import','导入',()=>fieldImport(n,dialog,note));
+      if(s)action('delete','删除',async()=>{
+        if(!await confirmSlot('删除')||!dialog.open||slots.get(n)!==s)return;
         try {localStorage.removeItem(slotKey(n));slots.delete(n);refreshSlots();openSlots(mode)}
         catch {note.textContent='删除失败，请检查浏览器存储权限。'}
       });
     } else if(current) {
       item.querySelector('aside').textContent='当前';
-    } else action('write',s?'覆盖':mode==='save'?'另存':'开局',()=>{
-      if(s && !confirm('确定覆盖 '+n+' 号位的存档？原进度将无法恢复。'))return;
+    } else action('write',s?'覆盖':mode==='save'?'另存':'开局',async()=>{
+      if(s && (!await confirmSlot('覆盖')||!dialog.open||slots.get(n)!==s))return;
       if(mode==='save' && !saveSession(true,n)) {
         note.textContent='保存失败，请检查浏览器剩余空间。当前存档位未切换。';
         return;
@@ -560,12 +566,15 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     const challenge=document.getElementById('challenge-mode');
     if(challenge)challenge.value=gameData.challengeMode||'standard';
     pauseBtn.textContent = '继续';
+    pauseStarted=0;
     syncPauseTools();
     const toggle=document.getElementById('rogue-toggle');
     toggle.setAttribute('aria-pressed',String(!!gameData.rogue));
     toggle.textContent=gameData.rogue?'已启用':'已禁用';
     if(!snapshot)campaign.capture(true);
-    recruitment.toggle(!!gameData.draft);recruitment.show();showContracts();operations.showOffer();
+    recruitment.toggle(!!gameData.draft);
+    if(gameData.operation?.autoBattle){if(gameData.draft?.offer)recruitment.autoChoose();if(gameData.rogue?.offer)autoChooseContract()}
+    else {recruitment.show();showContracts();operations.showOffer()}
     lastSaved = performance.now();
   } catch (err) {
     console.warn('存档读取失败',err);
@@ -579,27 +588,40 @@ function selectingTarget() {
 }
 function updatePauseVisibility() {
   document.getElementById('pause-tools').hidden = !gameData.isPaused || selectingTarget();
+  syncIntelButton();
+}
+function syncIntelButton(){
+  if(!isMobileVersion)return;
+  const panel=document.getElementById('pause-tools'),button=document.getElementById('mobile-intel-btn');
+  const expanded=!panel.hidden&&!panel.classList.contains('folded')&&document.getElementById('battle-intel').open
+    && !document.querySelector('.mobile-panel:not(.hidden),#mobile-cancel:not([hidden]),#tower-info-screen:not(.hidden)');
+  button.setAttribute('aria-expanded',String(expanded));
 }
 function foldPause(folded){
   const panel=document.getElementById('pause-tools'),btn=document.getElementById('pause-fold');
   panel.classList.toggle('folded',folded);
   // 暂停时借用帧率显示的位置，避免浮动按钮遮挡地图边角或建筑列表。
   if(folded)fpsStats.append(btn);
-  else if(btn.parentElement!==panel)panel.prepend(btn);
+  else document.getElementById('pause-heading').append(btn);
   btn.textContent=folded?'展开':'收起';
   btn.title=folded?'展开暂停菜单':'收起暂停菜单';
   btn.setAttribute('aria-label',btn.title);
   btn.setAttribute('aria-controls','pause-tools');
   btn.setAttribute('aria-expanded',String(!folded));
   panel.scrollTop=0;
+  syncIntelButton();
 }
 function syncPauseTools() {
+  const panel=document.getElementById('pause-tools');
+  const wasPaused=panel.dataset.pauseState==='paused';
   operations.tools();
-  foldPause(false);
+  if(gameData.isPaused&&!wasPaused)foldPause(!command.pauseDefaultExpanded()||!!gameData.selectedTower);
+  panel.dataset.pauseState=gameData.isPaused?'paused':'active';
+  pauseBtn.setAttribute('aria-pressed',String(gameData.isPaused));
   for(const id of ['save-game','save-as'])document.getElementById(id).hidden=!!frontier.practice;
   campaign.refresh();
   const gauntlet=frontier.practice?.gauntlet;
-  document.querySelector('#pause-tools strong').textContent=frontier.practice?.rewind?'回溯练习 · 不存档':frontier.practice?.duel?'对照演练 · 方案 '+(frontier.practice.duel.baseline?'B':'A'):voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':'战斗暂停';
+  document.querySelector('#pause-tools strong').textContent=frontier.practice?.rewind?'回溯练习 · 不存档':frontier.practice?.duel?'对照演练 · 方案 '+(frontier.practice.duel.baseline?'B':'A'):voyage.active()?'远征战役 · 节点间保存':race.active()?race.active().name+' · 暂停计时':gauntlet?'首领远征 · 不存档':frontier.practice?'沙盒演练 · 不存档':operations.autoBattle()?'战斗暂停 · 淘金自动战斗':'战斗暂停';
   const relics=document.getElementById('relic-list');
   relics.querySelector('summary').textContent=voyage.active()?'远征敌情与备用能量':race.active()?'竞速成绩与敌情':gauntlet?'首领与护卫':'首领与遗物';
   if(!gameData.isPaused)relics.open=false;
@@ -608,7 +630,7 @@ function syncPauseTools() {
   frontier.weatherNote();
   fieldOps.refreshUndo();
   if(!gameData.isPaused)document.getElementById('battle-intel').open=false;
-  if (gameData.isPaused) pauseStarted = Date.now();
+  if (gameData.isPaused) pauseStarted ||= Date.now();
   else if (pauseStarted) {
     gameData.waveStartTime += Date.now()-pauseStarted;
     gameData.gameStats.startTime += Date.now()-pauseStarted;
@@ -777,6 +799,9 @@ function showBattleIntel(){
   const eta=d=>Number.isFinite(d)?'约 '+Math.max(1,Math.ceil(d))+' 秒':'—';
   const laneEtas=lanes.map(l=>Math.min(l.groundEta,l.airEta));
   const firstEta=Math.min(...laneEtas);
+  // 暂停期间总览内容不变。分支地图在另一张画布上绘制，切回时直接复用总览。
+  const overview=miniMap;
+  let detailMap;
   lanes.forEach((lane,i)=>{
     const urgent=Number.isFinite(firstEta)&&Math.abs(laneEtas[i]-firstEta)<.001;
     const row=line('intel-route','核心 '+(i+1)+' · '+lane.count+' 只'+(urgent?' · 最先到达':''),
@@ -791,7 +816,13 @@ function showBattleIntel(){
       row.setAttribute('role','button');
       row.onclick=()=>{
         focus=focus===i?-1:i;
-        drawIntelMap(miniMap,lanes,routeRows,focus);
+        if(focus>=0){
+          detailMap??=overview.cloneNode(false);
+          drawIntelMap(detailMap,lanes,focus);
+        }
+        const next=focus<0?overview:detailMap;
+        if(next!==miniMap){miniMap.replaceWith(next);miniMap=next}
+        routeRows.forEach((item,index)=>item.setAttribute('aria-pressed',String(index===focus)));
         const panel=details.parentElement;
         if(miniMap.getBoundingClientRect().top<panel.getBoundingClientRect().top)
           miniMap.scrollIntoView({block:'nearest'});
@@ -801,7 +832,10 @@ function showBattleIntel(){
       };
     }
   });
-  if(miniMap)drawIntelMap(miniMap,lanes,routeRows,focus);
+  if(miniMap){
+    routeRows.forEach(row=>row.setAttribute('aria-pressed','false'));
+    drawIntelMap(miniMap,lanes,focus);
+  }
   if(counts.size){
     line('intel-head','点按看对策','在场','待入场');
     const sorted=[...counts.values()].sort((a,b)=>b.alive+b.waiting-a.alive-a.waiting);
@@ -819,7 +853,7 @@ function showBattleIntel(){
 }
 
 // 只在暂停查看时绘制。按实际终点匹配全部支路，保留共享道路。
-function drawIntelMap(canvas,lanes,rows,focus){
+function drawIntelMap(canvas,lanes,focus){
   const map=mapConfigs[gameData.selectedMap],cores=map.cores;
   drawPreview(canvas,map);
   const c=canvas.getContext('2d');
@@ -852,7 +886,6 @@ function drawIntelMap(canvas,lanes,rows,focus){
     }
   });
   cores.forEach(({x,y},i)=>{
-    rows[i].setAttribute('aria-pressed',String(i===focus));
     const cx=x*20+10,cy=y*20+10;
     c.fillStyle=focus<0 || i===focus?'#aaf8e7':'#778da5';
     c.beginPath();c.arc(cx,cy,10,0,Math.PI*2);c.fill();
@@ -870,8 +903,9 @@ function openBattleIntel(showRace=false){
   const intel=document.getElementById(timing?'relic-list':'battle-intel');
   foldPause(false);
   intel.open=true;
-  if(timing)intel.scrollIntoView({block:'nearest'});
-  else {showBattleIntel();intel.parentElement.scrollTop=0}
+  if(!timing)showBattleIntel();
+  intel.scrollIntoView({block:'start'});
+  syncIntelButton();
 }
 
 function pauseInBackground(){
@@ -890,19 +924,40 @@ function initSession() {
   const labels = ['难度','波数','金币','场上怪物','核心生命','击杀','FPS'];
   document.querySelectorAll('.game-info .info-item').forEach((el,i)=>el.dataset.label=labels[i]);
   fpsDisplay.textContent = '—';
+  bossHealthBar.addEventListener('wheel',e=>{
+    if(e.ctrlKey||e.shiftKey||e.deltaX||bossHealthBar.scrollWidth<=bossHealthBar.clientWidth)return;
+    e.preventDefault();
+    bossHealthBar.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1);
+  },{passive:false});
   document.body.insertAdjacentHTML('beforeend',
     '<div id="session-notice" role="status" hidden></div>'+
-    '<div id="pause-tools" hidden><button id="pause-fold" aria-expanded="true">收起</button><strong>战斗暂停</strong><button id="save-game">保存进度</button>'+
-    '<button id="save-as">另存为</button>'+
+    '<section id="pause-tools" aria-labelledby="pause-title" hidden><header id="pause-heading"><strong id="pause-title">战斗暂停</strong><button id="pause-fold" aria-expanded="true">收起</button></header>'+
+    '<div class="pause-actions"><button id="save-game">保存进度</button><button id="save-as">另存为</button></div>'+
     '<details id="battle-intel" name="pause-sections"><summary>战场情报</summary><section></section></details>'+
-    '<details name="pause-sections"><summary>核心预警</summary><div id="pause-alert"></div></details></div>');
-  document.getElementById('battle-intel').ontoggle=showBattleIntel;
-  document.getElementById('pause-fold').onclick=()=>foldPause(!document.getElementById('pause-tools').classList.contains('folded'));
+    '<details id="pause-warning" name="pause-sections"><summary>核心预警</summary><div id="pause-alert"></div></details></section>');
+  document.getElementById('battle-intel').ontoggle=()=>{showBattleIntel();syncIntelButton()};
+  document.getElementById('pause-tools').addEventListener('toggle',e=>{
+    if(e.target.matches('details[open]')&&gameData.isPaused)e.target.scrollIntoView({block:'nearest'});
+  },true);
+  document.getElementById('pause-fold').onclick=()=>{
+    const expand=document.getElementById('pause-tools').classList.contains('folded');
+    if(expand&&isMobileVersion){
+      toggleMobilePanel();
+      if(gameData.selectedTower)document.getElementById('mobile-cancel').click();
+    }
+    foldPause(!expand);
+  };
   waveStatus.parentElement.title='暂停并查看战场情报（I）';
+  waveStatus.parentElement.setAttribute('role','button');
+  waveStatus.parentElement.tabIndex=0;
+  waveStatus.parentElement.setAttribute('aria-controls','battle-intel');
+  waveStatus.parentElement.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)waveStatus.parentElement.click()}
+  };
   waveStatus.parentElement.onclick=()=>openBattleIntel(true);
   pauseBtn.title='暂停 / 继续（空格）';
   speedBtn.title='点击恢复 1 倍速，数字键 1、2、4、8 快速调速';
-  document.body.insertAdjacentHTML('beforeend','<dialog id="slot-dialog" aria-labelledby="slot-title"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="slot-title"></h2><p></p><div class="slot-list"></div></dialog>');
+  document.body.insertAdjacentHTML('beforeend','<dialog id="slot-dialog" aria-labelledby="slot-title"><header><h2 id="slot-title"></h2><form method="dialog"><button aria-label="关闭">×</button></form></header><p></p><div class="slot-list"></div></dialog>');
   scanSlots();
   window.addEventListener('storage',e=>{if(!e.key || slotNumbers.some(n=>slotKey(n)===e.key))scanSlots()});
   try {

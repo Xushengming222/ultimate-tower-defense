@@ -5,7 +5,7 @@ const fs=require('node:fs');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   try{
-    for(const file of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+    for(const file of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,
         viewport:mobile?{width:375,height:667}:{width:1366,height:768}});

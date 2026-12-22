@@ -119,6 +119,8 @@ function advanceFrame() {
         const speed=gameData.gameSpeed;
         let dt=remaining*speed;
         for(const batch of normalQueues)dt=Math.min(dt,NORMAL_SPAWN_INTERVAL-batch.time);
+        if(isTestVersion&&gameData.operation?.reinforcements?.length)
+          for(const batch of gameData.operation.reinforcements)dt=Math.min(dt,batch.wait);
         gameData.deltaTime=dt/speed;
         remaining-=gameData.deltaTime;
         updateStep(true);
@@ -263,7 +265,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
   }
 
   // 检查是否开始下一波
-  if (!gameData.isWaveActive && !trials.active() && !frontier.practice?.gauntlet && !gameData.gameStats.field?.prefs?.manual && Date.now() - gameData.waveStartTime >= fieldOps.waveDelay()) {
+  if (!gameData.isWaveActive && !trials.active() && !frontier.practice?.gauntlet && (!gameData.gameStats.field?.prefs?.manual || operations.autoBattle()) && Date.now() - gameData.waveStartTime >= (operations.autoBattle()?Math.min(1000,fieldOps.waveDelay()):fieldOps.waveDelay())) {
     startWave();
   }
 
@@ -296,6 +298,7 @@ function updateStep(alertChecked=false,fixedStep=0) {
   // 更新浮动文本
   updateFloatingTexts();
   if(spawning)advanceSpawnQueues(normalQueues,gameData.effectiveDeltaTime,NORMAL_SPAWN_INTERVAL);
+  if(isTestVersion&&gameData.operation?.reinforcements?.length)battleLab.advance(gameData.effectiveDeltaTime);
   if(gameData.gameStats.field?.prefs?.chain)fieldOps.autoWave();
 }
 

@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
-  for(const name of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
+  for(const name of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=name.includes('phone'),errors=[];
    const page=await browser.newPage({offline:true,hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:375,height:740}:{width:1366,height:800}});
    page.on('pageerror',e=>errors.push(e.message));
@@ -34,6 +34,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(bossHealthBar.querySelector('.imminent').getBoundingClientRect().right>r.right+1)throw Error('critical boss not visible');
     if(n.bottom>r.top&&n.top<r.bottom||r.height>62||bossHealthBar.scrollWidth<=bossHealthBar.clientWidth)throw Error('compact bars '+r.height);
    });
+   if(process.env.PREVIEW)await page.screenshot({path:'../.tmp/'+name+'-commanders.png'});
    assert.deepEqual(errors,[]);await page.close();console.log(name,'OK');
   }
  }finally{await browser.close()}

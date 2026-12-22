@@ -12,9 +12,7 @@ const icons = read(path.join(fa, 'css/font-awesome.min.css')).replace(
   /src:url\([^}]+?;font-weight:/,
   "src:url(data:font/woff2;base64," + font + ") format('woff2');font-weight:"
 );
-const license = [read('LICENSE'), read(require.resolve('tailwindcss/LICENSE')),
-  'Font Awesome 4.7 by Dave Gandy | CSS: MIT | Font: SIL OFL 1.1 | https://fontawesome.com/v4/license/'
-].join('\n');
+const license = read(require.resolve('tailwindcss/LICENSE'));
 
 // 直接使用现有主题和设备配置，不再维护第二份颜色和尺寸。
 async function compileTheme(device) {
@@ -36,7 +34,7 @@ async function compileTheme(device) {
 async function build() {
   fs.mkdirSync('dist', {recursive:true});
   const themes = {};
-  for (const name of ['launch', 'phone']) {
+  for (const name of ['launch', 'phone', 'index', 'indexphone']) {
     if (process.argv.includes('--desktop') && name.includes('phone')) continue;
     const entry = read(name + '.html');
     const device = entry.match(/data-device="(\w+)"/)[1];

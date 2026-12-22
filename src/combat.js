@@ -399,7 +399,7 @@ function hitTower(tower, amount) {
   if(frontier.masteryById[tower.mastery]?.effect==='durability')amount*=.9;
   const siege=gameData.endlessMode.active?1+Math.min(.25,Math.max(0,gameData.currentWave-50)/1000):1;
   const contract=1-.12*contractRank("armor")+.2*contractRank("focus");
-  amount*=siege*Math.max(.35,contract*(1-Math.min(.5,tower.supportDamageReduction||0))) * currentChallengeRule().towerDamage;
+  amount*=siege*Math.max(.35,contract*(1-Math.min(.5,(tower.supportDamageReduction||0)+operations.damageReduction(tower)))) * currentChallengeRule().towerDamage;
   if(tower.guardSource && tower.supportDamageReduction>0)fieldOps.record(tower.guardSource).prevented+=Math.min(tower.health,amount/(1-tower.supportDamageReduction))-Math.min(tower.health,amount);
   const critical=tower.maxHealth*.25;
   if(tower.health>critical&&tower.health-amount<=critical&&!(gameData.gameStats.armorAlertAt>gameData.skillClock)){
@@ -519,7 +519,7 @@ function updateTowers() {
       }
     }
 
-    if (tower.isFrozen||operations.halted(tower)||tower.movingUntil>gameData.skillClock) {
+    if (tower.isFrozen||tower.movingUntil>gameData.skillClock) {
       if (tower.type === 'repair') tower.chargeTime = 0;
       return;
     }

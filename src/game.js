@@ -3084,10 +3084,12 @@ function monsterRoute(monster) {
   return monster.route || gameData.path;
 }
 
+// 旧存档仍携带该字段。多路径出怪已改为逐只随机选线，因此不再用于选路。
 let nextLane = 0;
 function spawnPosition(wave=gameData.currentWave) {
   const map=mapConfigs[gameData.selectedMap];
-  const route=operations.route()||(map.rotation?atlas.route(map,wave):map.routes[nextLane++ % map.routes.length]);
+  const fixed=operations.route();
+  const route=fixed||(map.rotation?atlas.route(map,wave):map.routes.length>1?map.routes[Math.floor(Math.random()*map.routes.length)]:map.routes[0]);
   return {route, position: {...route[0]}};
 }
 
@@ -3114,7 +3116,6 @@ function resetWaveQueues() {
   endlessQueues.clear();
   clearTimeout(waveNoticeTimer);
   waveNotification?.classList.remove('show');
-  nextLane = 0;
   gameData.totalMonstersInWave = 0;
   gameData.monstersSpawned = 0;
 }

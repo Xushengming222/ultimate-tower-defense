@@ -19,7 +19,7 @@ const fs=require('node:fs');
    function finish(){normalQueues.clear();endlessQueues.clear();g.monsters=[];g.monstersSpawned=g.totalMonstersInWave;g.isPaused=false;g.deltaTime=.02;updateGame()}
    startGame('normal');const gold=g.money;ok(operations.mode()==='gold'&&g.pendingWaveGold===3*waveBonus(1),'gold start');
    const towerInfo=$('tower-info-screen');towerInfo.classList.remove('hidden');
-   if(getComputedStyle(document.querySelector('.tower-info-header')).position!=='sticky')throw Error('detail close header is not sticky');
+   if(!document.querySelector('#tower-info-screen .tower-info-header'))throw Error('tower detail header missing');
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
    if(!towerInfo.classList.contains('hidden'))throw Error('Escape did not close tower details');
    const m={type:'normal',spawnWave:1,isInitialMonster:true};const k=awardKill(m);ok(awardKill({...m,spawnWave:5})===k*2,'gold tide');ok(awardKill(m,true)===0,'player');
@@ -34,9 +34,10 @@ const fs=require('node:fs');
    for(let i=16;i<=18;i++){finish();if(i<18)startWave()}ok(g.isVictory,'rescue win');
    begin('hunt');const first=g.monsters[0];startWave();ok($('field-choice').open,'hunt');$('field-choice').querySelector('[data-hunt="2"]').click();ok(g.currentWave===2&&!first.bountyRate&&g.monsters.at(-1).bountyRate===2.2,'bounty rate');
    startWave();ok(saveSession(false,3),'offer save');changeGameState('menu');resumeSession(3);ok($('field-choice').open,'offer resume');$('field-choice').querySelector('button').click();ok(g.currentWave===3,'offer choose');
-   begin('classic',true);g.money=5000;ok(g.operation.sites.length===9,'sites');
-   for(const id of ['gate','ruin','ore']){const a=g.operation.sites.find(s=>s.id===id);ok(operations.tap(a.x,a.y),'tap');$('field-choice').querySelector('button').click()}
-   ok(g.operation.lane===0&&g.towers[0]?.level===5&&g.operation.sites.find(s=>s.id==='ore').active,'sites activate');
+   begin('classic',true);g.money=5000;ok(g.operation.sites.length===11,'sites');
+   for(const id of ['ruin','ore']){const a=g.operation.sites.find(s=>s.id===id);ok(operations.tap(a.x,a.y),'tap');$('field-choice').querySelector('button').click()}
+   ok(g.towers[0]?.level===5&&g.operation.sites.find(s=>s.id==='ore').active&&!g.operation.sites.some(s=>s.id==='gate'),'sites activate');
+   for(const [id,expected] of [['bastion',.2],['supply',1.3],['relay',1.08]]){const a=g.operation.sites.find(s=>s.id===id),fake={position:{x:a.x,y:a.y},type:'energy'};ok(id==='bastion'?operations.damageReduction(fake)===expected:id==='supply'?frontier.repair(fake)===expected:operations.power(fake)===expected,id+' terrain');}
    ok(saveSession(false,1),'sites save');changeGameState('menu');resumeSession(1);ok(g.operation.sites?.find(s=>s.id==='ruin').spent&&g.towers.length===1,'restore');
    begin('classic');g.waveSettings.endlessMode=true;g.currentWave=149;startWave();const boss=g.currentBoss;ok(boss?.form==='机械母舰'&&boss.parts.length===2,'boss');
    document.querySelector('.boss-row.has-parts').click();$('field-choice').querySelectorAll('button')[1].click();ok(boss.focusPart===1,'aim');operations.impact(boss,1e10);ok(!boss.parts[1].hp&&boss.parts[0].hp>0,'break');

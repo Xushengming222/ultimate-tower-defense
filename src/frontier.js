@@ -93,7 +93,7 @@ const frontier=(()=>{
   function panel(t){
     const el=$('evo-panel');
     if(!el)return;
-    const sig=[t.id,t.type,t.level,t.branch,t.mastery,gameData.towerSkins.currentSkin,gameData.waveSettings.endlessMode,operations.ready(t),t.readyAt>gameData.skillClock?Math.floor(gameData.skillClock/1000):0].join('-');
+    const sig=[t.id,t.type,t.level,t.branch,t.mastery,gameData.towerSkins.currentSkin,gameData.waveSettings.endlessMode].join('-');
     if(el.dataset.key===sig)return;
     el.dataset.key=sig;
     const picked=[t.branch,t.mastery].filter(Boolean);
@@ -669,7 +669,7 @@ const frontier=(()=>{
       }
     };
   }
-  function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)*(masteryById[t.mastery]?.effect==='repair'?1.12:1)}
+  function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)*(masteryById[t.mastery]?.effect==='repair'?1.12:1)*operations.repair(t)}
   return {relics,inventory,init,show,start,leave,rehearse,simulate,comparison,compareFrame,combatRoll,preparingDuel,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,branchInfo,masteryProfiles,masteryById,confirmEvolve,mapFrom,
     buildPower,buildRange,buildRate,buildImpact,validBuild,canEvolve,evolve,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
     escort:()=>practice?.gauntlet?escorts[gameData.currentWave-1]:null,

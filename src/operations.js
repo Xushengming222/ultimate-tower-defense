@@ -159,7 +159,7 @@ const operations=(()=>{
     }
   }
   function defense(m){return m.form==='熔岩泰坦'&&m.parts&&!target(m)?1.25:m.form==='终焉之眼'&&target(m)&&m.formTime%8<2?.65:1}
-  const keys={gate:['闸','切换后续敌军路线'],ruin:['修','花 120 金修复 Lv.5 速射炮'],ore:['矿','花 180 金激活，半径 3 格内攻击伤害 +15%'],oil:['火','引爆，半径 2 格内地面敌人损失 45% 当前生命'],bridge:['桥','坍塌，半径 2 格内地面敌人停顿 3 秒'],high:['高','在此建塔，射程 +1 格'],low:['低','在此建塔，攻速 +15%']};
+  const keys={ruin:['修','花 120 金修复 Lv.5 速射炮'],ore:['矿','花 180 金激活，半径 3 格内攻击伤害 +15%'],oil:['火','引爆，半径 2 格内地面敌人损失 45% 当前生命'],bridge:['桥','坍塌，半径 2 格内地面敌人停顿 3 秒'],high:['高','在此建塔，射程 +1 格'],low:['低','在此建塔，攻速 +15%'],bastion:['堡','在此建塔，受到伤害 −20%'],supply:['补','在此建塔，受到维修量 +30%'],relay:['能','在此建塔，攻击伤害 +8%']};
   function freeCells(){
     const cells=[];
     for(let y=0;y<12;y++)for(let x=0;x<18;x++)if(!g.blockedCells.has(x+','+y)&&isPathValid(x,y))cells.push({x,y});
@@ -167,8 +167,7 @@ const operations=(()=>{
   }
   function sites(){
     const cells=freeCells(),result=[],r=map().path;
-    const ids=['ruin','ore','oil','bridge','high','low','high','low'];
-    if(map().routes.length>1&&mode()!=='convoy')ids.unshift('gate');
+    const ids=['ruin','ore','oil','bridge','high','low','bastion','supply','relay','high','low'];
     ids.forEach((id,i)=>{
       const p=r[Math.floor((.12+.72*((i*5)%ids.length)/ids.length)*(r.length-1))];
       const score=a=>distance(a,p)+result.reduce((n,q)=>n+Math.max(0,3-distance(a,q)),0)*.65;
@@ -176,15 +175,15 @@ const operations=(()=>{
       result.push({...cell,id});
     });return result;
   }
-  const terrain=s=>s.id==='high'||s.id==='low';
+  const terrain=s=>['high','low','bastion','supply','relay'].includes(s.id);
   function reserve(){for(const s of op()?.sites||[])if(!terrain(s)&&!s.spent)g.blockedCells.add(s.x+','+s.y)}
-  function route(){return op()?.route||map().routes[op()?.lane]}
+  // 多路径战局由每只新生成的怪物随机选线。只有护送玩法保留固定路线。
+  function route(){return op()?.route}
   function use(s){
     const o=op();if(!o?.sites?.includes(s)||s.spent||terrain(s)||campaign.planning||s.active)return;
     const cost=s.id==='ruin'?120:s.id==='ore'?180:0;
     if(g.money<cost)return showInsufficientFunds(cost);
-    if(s.id==='gate')o.lane=((o.lane??-1)+2)%(map().routes.length+1)-1;
-    else if(s.id==='ore')s.active=true;
+    if(s.id==='ore')s.active=true;
     else{
       if(s.id==='ruin'&&!recruitment.allowed('rapid'))return sessionNotice('先征召速射炮再修复');
       s.spent=true;g.blockedCells.delete(s.x+','+s.y);
@@ -201,15 +200,14 @@ const operations=(()=>{
       }
     }
     g.money-=cost;updateSupportAuras();updateGameInfo();tools();saveSession();
-    sessionNotice(s.id==='gate'?laneText():keys[s.id][1]+' · 已生效');
+    sessionNotice(keys[s.id][1]+' · 已生效');
   }
-  const laneText=()=>op().lane>=0?'闸门 · 路线 '+(op().lane+1):'闸门 · 自动分流';
   function tap(x,y){
     const s=op()?.sites?.find(a=>a.x===x&&a.y===y&&!a.spent&&!terrain(a));if(!s)return false;
     if(s.active){sessionNotice('矿脉供能中 · 半径 3 格');return true}
     if(!g.isPaused)pauseBtn.click();
-    const d=$('field-choice');d.replaceChildren();heading(d,s.id==='gate'?laneText():'战场设施',keys[s.id][1]);
-    button(d,s.id==='gate'?'切换路线':'确认使用',()=>{d.close();use(s)});button(d,'取消',()=>d.close());d.showModal();return true;
+    const d=$('field-choice');d.replaceChildren();heading(d,'战场设施',keys[s.id][1]);
+    button(d,'确认使用',()=>{d.close();use(s)});button(d,'取消',()=>d.close());d.showModal();return true;
   }
   const zone=t=>t.position&&(t.position.y>=6?2:0)+(t.position.x>=9?1:0);
   const endless=()=>g.waveSettings.endlessMode&&!frontier.practice;
@@ -222,10 +220,9 @@ const operations=(()=>{
       for(const [i,label] of ['左上','右上','左下','右下','断开'].entries())button(el,(op().grid===i?'✓ ':'')+label,()=>{op().grid=i;tools();saveSession()});
     }
     if(op().sites){heading(el,'设施与地形','地图上点按设施也可操作。位置从左上角起算。');
-      for(const s of op().sites)if(!s.spent)button(el,`[${s.x+1}, ${s.y+1}] ${s.id==='gate'?laneText():keys[s.id][1]}${s.active?' · 已激活':''}`,()=>use(s),terrain(s)||s.active||!!campaign.planning);
+      for(const s of op().sites)if(!s.spent)button(el,`[${s.x+1}, ${s.y+1}] ${keys[s.id][1]}${s.active?' · 已激活':''}`,()=>use(s),terrain(s)||s.active||!!campaign.planning);
     }
   }
-  const ready=t=>t.overUntil>g.skillClock?'超负荷':t.restUntil>g.skillClock?'停机':t.readyAt>g.skillClock?'充能':'就绪';
   function controls(el,t){
     if(!endless())return;
     function pay(cost,cb){
@@ -234,25 +231,26 @@ const operations=(()=>{
       if(cb()===false)return;
       g.money-=cost;updateSupportAuras();updateGameInfo();showTowerInfo(t);saveSession();
     }
-    if(!supportTowers.has(t.type)){
-      const state=ready(t);button(el,state==='就绪'?'超负荷 · 150 金 / 8 秒双倍攻速，停机 3 秒':state+' · '+Math.ceil(((state==='超负荷'?t.overUntil:state==='停机'?t.restUntil:t.readyAt)-g.skillClock)/1000)+' 秒',()=>pay(150,()=>{
-        if(ready(t)!=='就绪')return false;t.overUntil=g.skillClock+8000;t.restUntil=t.overUntil+3000;t.readyAt=g.skillClock+30000;
-      }),state!=='就绪');
-    }
     if(t.level===50&&t.branch)button(el,'重选分支与专精 · 600 金',()=>pay(600,()=>{
       if(!t.branch||!confirm('花费 600 金币清除当前分支和专精，保留生命比例？'))return false;
       if(t.mastery==='reinforced'){const ratio=t.health/t.maxHealth;t.maxHealth=levelStats(t.baseStats,t.level).maxHealth;t.health=ratio*t.maxHealth}
       delete t.branch;delete t.mastery;
     }));
   }
-  function halted(t){return t.restUntil>g.skillClock&&!(t.overUntil>g.skillClock)}
   function rate(t){
-    let r=t.overUntil>g.skillClock?2:halted(t)?0:1;
+    let r=1;
     if(op()?.grid!=null&&op().grid===zone(t)&&!supportTowers.has(t.type))r*=1.12;
     return op()?.sites?.some(s=>s.id==='low'&&s.x===t.position?.x&&s.y===t.position.y)?r*1.15:r;
   }
   function range(t){return op()?.sites?.some(s=>s.id==='high'&&s.x===t.position?.x&&s.y===t.position.y)?1:0}
-  function power(t){return t.position&&!supportTowers.has(t.type)&&op()?.sites?.some(s=>s.active&&s.id==='ore'&&distance(s,t.position)<=3)?1.15:1}
+  function power(t){
+    if(!t.position||supportTowers.has(t.type))return 1;
+    const activeOre=op()?.sites?.some(s=>s.active&&s.id==='ore'&&distance(s,t.position)<=3);
+    const relay=op()?.sites?.some(s=>s.id==='relay'&&s.x===t.position.x&&s.y===t.position.y);
+    return (activeOre?1.15:1)*(relay?1.08:1);
+  }
+  function damageReduction(t){return op()?.sites?.some(s=>s.id==='bastion'&&s.x===t.position?.x&&s.y===t.position.y)?.2:0}
+  function repair(t){return op()?.sites?.some(s=>s.id==='supply'&&s.x===t.position?.x&&s.y===t.position.y)?1.3:1}
   function valid(s,m){
     const o=s.operation;if(o==null)return true;
     const index=(n,k)=>Number.isInteger(n)&&n>=0&&n<k;
@@ -261,7 +259,7 @@ const operations=(()=>{
     if(o.goldKills!=null&&(!Number.isSafeInteger(o.goldKills)||o.goldKills<0))return false;
     if(o.chestGold!=null&&(!Number.isSafeInteger(o.chestGold)||o.chestGold<0))return false;
     if(o.route&&(!Array.isArray(o.route)||o.mode!=='convoy'||o.route.length<2||o.route.some((p,i)=>p.x!==m.path[i]?.x||p.y!==m.path[i]?.y)))return false;
-    if(o.sites&&(!Array.isArray(o.sites)||o.sites.length>9||o.sites.some(a=>!index(a.x,18)||!index(a.y,12)||!Object.hasOwn(keys,a.id)||m.routes.some(r=>r.some(p=>p.x===a.x&&p.y===a.y)))))return false;
+    if(o.sites&&(!Array.isArray(o.sites)||o.sites.length>12||o.sites.some(a=>!index(a.x,18)||!index(a.y,12)||!Object.hasOwn(keys,a.id)||m.routes.some(r=>r.some(p=>p.x===a.x&&p.y===a.y)))))return false;
     return s.monsters.every(b=>!b.parts||Array.isArray(b.parts)&&b.parts.length===parts[b.form]?.length&&b.parts.every((p,i)=>p.label===parts[b.form][i]&&p.hp>=0&&p.hp<=p.max&&Number.isFinite(p.max)));
   }
   // 外观只读取已结算的档案，随机搭配在开战前确定，不消耗战斗随机数。
@@ -332,7 +330,6 @@ const operations=(()=>{
   }
   function action(c,t,x,y,s,angle,v){
     const pin=wardrobe.pins?.[t.type];if(pin){c.fillStyle=pin===2?'#ffda70':'#cedde5';c.fillRect(x-.35*s,y+.25*s,s*.15,s*.09)}
-    if(halted(t)||t.overUntil>g.skillClock){c.fillStyle=halted(t)?'#fe967e':'#63efdd';c.fillRect(x-.27*s,y-.48*s,s*.54,s*.058)}
     if(v<0||v>=1||!frontier.detail()||g.gameSpeed>=8)return;
     const k=Math.sin(Math.PI*v),id=skin(t.type);c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s);c.strokeStyle='#bbdeebaa';c.lineWidth=.035;
     c.beginPath();for(const sign of [-1,1]){const a=sign*(.15+.08*k);
@@ -358,5 +355,5 @@ const operations=(()=>{
     const d=$('field-choice');d.oncancel=e=>{if(op()?.offer)e.preventDefault()};d.onkeydown=e=>e.stopPropagation();
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="field-tools" name="pause-sections" hidden><summary>区域供电与战场设施</summary><section class="op9"></section></details>');
   }
-  return {init,start,bind,leave,mode,autoBattle:()=>mode()==='gold'&&!!op()?.autoBattle,isolated,openings,before,choose,showOffer,wave,last,milestone,roster,formation,enter,tag,payout,prepare,target,impact,bossRow,partText,finalBoss,defense,route,reserve,tap,controls,tools,rate,range,power,halted,ready,valid,archive,closet,core,skin,floor,action,enemy,broken:()=>brokenAt=g.skillClock,title:()=>wardrobe.title};
+  return {init,start,bind,leave,mode,autoBattle:()=>mode()==='gold'&&!!op()?.autoBattle,isolated,openings,before,choose,showOffer,wave,last,milestone,roster,formation,enter,tag,payout,prepare,target,impact,bossRow,partText,finalBoss,defense,route,reserve,tap,controls,tools,rate,range,power,damageReduction,repair,valid,archive,closet,core,skin,floor,action,enemy,broken:()=>brokenAt=g.skillClock,title:()=>wardrobe.title};
 })();

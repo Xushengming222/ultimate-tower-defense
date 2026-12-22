@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
       c.fillStyle='#071321';c.fillRect(0,0,1480,1160);
       c.fillStyle='#91ddce';c.font='bold 26px system-ui';c.fillText('终极塔防   /   进化装配',36,49);
       c.font='17px system-ui';c.fillStyle='#a9bdce';c.fillText('每组从左至右为 30 级分支和两种 50 级专精',407,47);
-      const types=['rocket','sniper','laser','storm','beacon','flame','repair'];
+      const types=['rocket','sniper','laser','storm','beacon','repair','amplifier'];
       types.forEach((type,row)=>{
         const y=148+row*154,paths=frontier.paths({type});
         c.fillStyle=row%2?'#0d2032':'#102437';c.beginPath();c.roundRect(22,y-74,1436,149,14);c.fill();
@@ -69,7 +69,7 @@ const assert=require('node:assert/strict');
       return {total,min,pair,labels:labels.length,unique:new Set(labels).size};
     },process.env.SKIN||'default');
     if(process.env.PREVIEW)await page.screenshot({path:process.env.PREVIEW});
-    console.log(metrics);assert.equal(metrics.total,1704);assert.equal(metrics.labels,metrics.unique,'branch names should be specific to each tower and effect');assert.deepEqual(errors,[]);
+    console.log(metrics);assert.equal(metrics.total,1632);assert.equal(metrics.labels,metrics.unique,'branch names should be specific to each tower and effect');assert.deepEqual(errors,[]);
     assert.ok(metrics.min>=45,'low contrast between evolution choices');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

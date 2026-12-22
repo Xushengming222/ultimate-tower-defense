@@ -37,7 +37,7 @@ const assert=require('node:assert/strict');
         g.gameSpeed=8;g.currentWave=150;g.endlessMode.active=true;
         g.money=1e6;g.isWaveActive=true;
         g.monstersSpawned=g.totalMonstersInWave=count;
-        const types=['rapid','magnetic','laser','flame','ice','energy','rocket','prism','pierce','storm','electro','titan'];
+        const types=['rapid','magnetic','laser','repair','ice','energy','rocket','prism','pierce','storm','electro','titan'];
         if(expanded)types.push('capacitor','glaive');
         for(let y=2;y<11 && g.towers.length<60;y++)for(let x=0;x<18 && g.towers.length<60;x++){
           if(g.blockedCells.has(x+','+y))continue;
@@ -47,8 +47,8 @@ const assert=require('node:assert/strict');
           // 攻城兽会集中拆塔。扩展负载固定双方耐久，仍实际计算每次伤害与拦截。
           if(expanded)tower.maxHealth=tower.health=1e10;
           if(evolved){
-            tower.branch=tower.type==='flame'?'thaw':tower.type==='rocket'?'swarm':'cadence';
-            tower.mastery=tower.type==='flame'?'relay':'opening';
+            tower.branch=tower.type==='repair'?'service':tower.type==='rocket'?'swarm':'cadence';
+            tower.mastery=tower.type==='repair'?'medic':'opening';
           }
         }
         if(expanded && (!g.towers.some(t=>t.type==='glaive')||!g.towers.some(t=>t.type==='capacitor')))throw Error('new weapons missing');

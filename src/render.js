@@ -344,7 +344,7 @@ const firing = new WeakMap();
 const flashColors = {
   energy: '#56cfff', rapid: '#61ffb3', ice: '#9eeaff', pierce: '#cc9bff',
   laser: '#ff70d2', rocket: '#ff8c42', electro: '#ffdc52', titan: '#ffb866',
-  sniper: '#fff0ba', 'anti-air': '#ffcb7a', flame: '#ff642e', howitzer: '#ffd33d',
+  sniper: '#fff0ba', 'anti-air': '#ffcb7a', howitzer: '#ffd33d',
   storm: '#67ecff', magnetic: '#bc8aff', prism: '#fda4ff', poison: '#a3ff59',
   shockwave: '#a4abff', repair: '#58ffbc'
 };
@@ -493,8 +493,8 @@ function renderTowers() {
       ctx.save();ctx.translate(x,y);ctx.strokeStyle='#dfa1ff';ctx.lineWidth=2;ctx.setLineDash([3,3]);
       ctx.beginPath();ctx.arc(0,0,size*.45,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
-    if(gameData.selectedTowerForInfo===tower&&['flame','beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen && !(tower.movingUntil>gameData.skillClock)){
-      const aura={flame:'#ff9b52',beacon:'#f5c451',amplifier:'#bf7cff',bastion:'#5aa9d6'}[tower.type];
+    if(gameData.selectedTowerForInfo===tower&&['beacon','amplifier','bastion'].includes(tower.type) && tower.health>0 && !tower.isFrozen && !(tower.movingUntil>gameData.skillClock)){
+      const aura={beacon:'#f5c451',amplifier:'#bf7cff',bastion:'#5aa9d6'}[tower.type];
       ctx.save();ctx.beginPath();ctx.arc(x,y,attackRange(tower)*size,0,Math.PI*2);
       ctx.strokeStyle=aura+(tower.skillActive?'88':'32');ctx.lineWidth=tower.skillActive?2:1;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore();
     }
@@ -1040,9 +1040,6 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
     poly(shell,[8,-16,23,-9,29,0,23,9,8,16],dark);
     for(const x of [-20,-8]){c.fillStyle=dark;c.fillRect(x,-17,8,34);c.fillStyle=color;c.fillRect(x+2,-15,4,30)}
     poly('#fff3ba',[10,-12,21,-7,26,-1,10,-4]);
-  } else if(kind==='flame') {
-    poly('#ff6026',[-38,-14,-15,-10,-22,-21,11,-14,23,0,11,14,-32,19,-16,7,-39,0]);
-    disc(4,0,14,'#ffbe31');disc(8,0,9,'#fffbd7');
   } else if(kind==='poison') {
     disc(0,0,20,dark);disc(0,0,17,shell);disc(2,1,13,'#adff48');
     for(const [x,y,r] of [[-4,-7,4],[7,2,3],[-23,12,5],[-30,-5,3],[16,-14,5]]) {
@@ -1099,7 +1096,7 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
 }
 
 const ammoSizes = {howitzer:1.13,hostile:1,rocket:.91,'anti-air':.7,titan:.78,
-  capacitor:.78,glaive:.88,hunter:.65,pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,flame:.65,ice:.66,poison:.64};
+  capacitor:.78,glaive:.88,hunter:.65,pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,ice:.66,poison:.64};
 
 // 同一落点的敌方齐射只合并重叠的绘制，拦截、命中与伤害仍逐发处理。
 const salvoPixels=new Set();
@@ -1135,6 +1132,25 @@ function renderProjectiles() {
     if(kind==='glaive')ctx.rotate(gameData.skillClock*.013);
     else if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
     ctx.drawImage(sprite.body,-48,-40,96,80);
+    // 轻量的弹体专属尾迹。只在常规密度下绘制，避免高波特效反过来拖慢战斗。
+    if(!dense&&displaySettings.particleQuality!=='low'&&gameSpeed<8){
+      const accent=flashColors[kind]||'#ffe89e';
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.58;ctx.strokeStyle=accent;ctx.fillStyle=accent;ctx.lineWidth=1.35;
+      if(kind==='electro'||kind==='storm'){
+        ctx.beginPath();ctx.moveTo(-18,0);ctx.lineTo(-29,-5+Math.sin(phase)*3);ctx.lineTo(-38,3-Math.cos(phase)*3);ctx.stroke();
+        ctx.globalAlpha=.4;ctx.beginPath();ctx.arc(-23,0,4+Math.sin(phase)*1.5,0,Math.PI*2);ctx.stroke();
+      }else if(kind==='poison'){
+        for(let i=0;i<3;i++){const x=-18-i*8,y=Math.sin(phase+i*1.7)*5;ctx.globalAlpha=.46-i*.1;ctx.beginPath();ctx.arc(x,y,2.2-i*.35,0,Math.PI*2);ctx.fill();}
+      }else if(kind==='ice'||kind==='prism'||kind==='laser'){
+        ctx.globalAlpha=.4;ctx.beginPath();ctx.moveTo(-18,0);ctx.lineTo(-48,Math.sin(phase)*4);ctx.stroke();
+        ctx.globalAlpha=.75;ctx.beginPath();ctx.moveTo(-28,-3);ctx.lineTo(-35,3);ctx.moveTo(-36,3);ctx.lineTo(-42,-2);ctx.stroke();
+      }else if(kind==='rocket'||kind==='titan'||kind==='howitzer'){
+        for(let i=0;i<3;i++){const x=-19-i*10,y=(i-1)*4+Math.sin(phase+i)*2;ctx.globalAlpha=.5-i*.12;ctx.beginPath();ctx.arc(x,y,1.7,0,Math.PI*2);ctx.fill();}
+      }else if(kind!=='repair'){
+        ctx.globalAlpha=.32;ctx.beginPath();ctx.moveTo(-18,0);ctx.lineTo(-37,Math.sin(phase)*2.5);ctx.stroke();
+      }
+      ctx.restore();
+    }
     ctx.restore();
   }
 }
@@ -1162,10 +1178,19 @@ function renderExplosions() {
     ctx.beginPath();
     ctx.arc(0,0,radius*(.3+.7*t),0,Math.PI*2);
     ctx.stroke();
-    ctx.fillStyle='#ffdb89';
-    for (let i=0;i<6;i++) {
-      ctx.rotate(Math.PI/3);
-      ctx.fillRect(radius*(.2+t*.5),-1,radius*.24,2);
+    const kind=explosion.kind||'generic';
+    if(kind==='rocket'||kind==='howitzer'){
+      ctx.strokeStyle=kind==='howitzer'?'#fff0a6':'#ff8b45';ctx.lineWidth=2.2;
+      ctx.beginPath();ctx.moveTo(0,-radius*.2);ctx.lineTo(radius*(.35+.5*t),0);ctx.lineTo(0,radius*(.2+.5*t));ctx.lineTo(-radius*(.35+.5*t),0);ctx.closePath();ctx.stroke();
+      ctx.fillStyle='#ffe6a1';for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.fillRect(radius*(.25+t*.55),-1.2,radius*.18,2.4);}
+    }else if(kind==='anti-air'){
+      ctx.fillStyle='#b8f8ff';for(let i=0;i<8;i++){ctx.rotate(Math.PI/4);ctx.beginPath();ctx.arc(radius*(.45+.3*t),0,Math.max(1.2,2.4*(1-t)),0,Math.PI*2);ctx.fill();}
+    }else if(kind==='boss'){
+      ctx.strokeStyle='#ff536b';ctx.lineWidth=2.8;ctx.setLineDash([radius*.16,radius*.12]);ctx.beginPath();ctx.arc(0,0,radius*(.45+.6*t),0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#ffd0d7';ctx.beginPath();ctx.arc(0,0,Math.max(1,radius*.12*(1-t)),0,Math.PI*2);ctx.fill();
+    }else{
+      ctx.fillStyle='#ffdb89';
+      for (let i=0;i<6;i++) {ctx.rotate(Math.PI/3);ctx.fillRect(radius*(.2+t*.5),-1,radius*.24,2);}
     }
     ctx.restore();
   });
@@ -1582,17 +1607,6 @@ function renderEffects() {
         }
         ctx.closePath();
         ctx.stroke();
-        break;
-
-      case 'flame_hit':
-        ctx.fillStyle = `rgba(${effect.color}, ${alpha * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(effect.x, effect.y, effect.size * 0.4 * (1 + effect.time * 2), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = `rgba(255, 200, 0, ${alpha * 0.8})`;
-        ctx.beginPath();
-        ctx.arc(effect.x, effect.y, effect.size * 0.25 * (1 + effect.time * 2), 0, Math.PI * 2);
-        ctx.fill();
         break;
 
       case 'storm_hit':

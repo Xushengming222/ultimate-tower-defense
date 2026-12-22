@@ -43,7 +43,7 @@ async function snapshot(browser, file, original) {
         if (key==='playerSkills') return value.map(({cost,...rest})=>rest);
         if (key==='displaySettings') { const {monsterEffectTheme,compactCrowd,...rest}=value; return rest; }
         if (key==='challengeMode') return undefined;
-        if (['towerTypes','monsterTypes'].includes(key)) return value.filter(item=>!item.from && !['carapace','sprinter','hunter','beacon','amplifier','bastion','capacitor','glaive'].includes(item.id)).map(item=>[item.id,item.id==="flame"?"烈火炮":item.name]);
+        if (['towerTypes','monsterTypes'].includes(key)) return value.filter(item=>!item.from && !['carapace','sprinter','hunter','beacon','amplifier','bastion','capacitor','glaive'].includes(item.id)).map(item=>[item.id,item.name]);
         if(key==='colors' && value){const {hunter,beacon,amplifier,bastion,capacitor,glaive,...original}=value;return original}
         if (key === 'skills') return value.filter(s=>!['hunter','beacon','amplifier','bastion','capacitor','glaive'].includes(s.id)).map(({description,name,...stats})=>stats);
         if (key === 'waveSettings') return [value.baseMonsters,value.allMonsters.filter(id=>!['carapace','sprinter'].includes(id)),value.bossWave,value.endlessMode];

@@ -118,17 +118,17 @@ const gameData = {
     currentSkin: 'default',
     availableSkins: {
       default: { id: 'default', name: '默认皮肤', description: '经典外观', achievement: null, colors: {} },
-      gold: { id: 'gold', name: '黄金皮肤', description: '闪耀的金色外观', achievement: 'tenCompletions', colors: { energy: '#FFD700', rapid: '#FFA500', ice: '#87CEEB', pierce: '#DDA0DD', laser: '#FF69B4', rocket: '#FF4500', electro: '#FFC125', titan: '#2F4F4F', sniper: '#696969', 'anti-air': '#708090', flame: '#FF6347', howitzer: '#FFB90F', storm: '#00CED1', magnetic: '#9370DB', prism: '#BA55D3', poison: '#32CD32', shockwave: '#4169E1', repair: '#228B22' } },
-      neon: { id: 'neon', name: '霓虹皮肤', description: '炫酷的霓虹灯效果', achievement: 'hundredKills', colors: { energy: '#00FFFF', rapid: '#FF00FF', ice: '#00BFFF', pierce: '#FF1493', laser: '#FF69B4', rocket: '#FF4500', electro: '#FFFF00', titan: '#00FF00', sniper: '#FF0000', 'anti-air': '#FF1493', flame: '#FF6600', howitzer: '#FFD700', storm: '#00FFFF', magnetic: '#FF00FF', prism: '#FF69B4', poison: '#00FF00', shockwave: '#00FFFF', repair: '#00FF00' } },
-      crystal: { id: 'crystal', name: '水晶皮肤', description: '晶莹剔透的水晶质感', achievement: 'noDamage5', colors: { energy: '#E0FFFF', rapid: '#98FB98', ice: '#B0E0E6', pierce: '#DDA0DD', laser: '#FFB6C1', rocket: '#FFA07A', electro: '#FFD700', titan: '#D3D3D3', sniper: '#A9A9A9', 'anti-air': '#B0C4DE', flame: '#FF7F50', howitzer: '#FFFACD', storm: '#AFEEEE', magnetic: '#E6E6FA', prism: '#DDA0DD', poison: '#90EE90', shockwave: '#87CEEB', repair: '#98FB98' } },
-      shadow: { id: 'shadow', name: '暗影皮肤', description: '神秘的暗影风格', achievement: 'hellMode', colors: { energy: '#4B0082', rapid: '#006400', ice: '#191970', pierce: '#800080', laser: '#8B0000', rocket: '#800000', electro: '#B8860B', titan: '#2F4F4F', sniper: '#1C1C1C', 'anti-air': '#2F4F4F', flame: '#8B4513', howitzer: '#A0522D', storm: '#008080', magnetic: '#483D8B', prism: '#800080', poison: '#2E8B57', shockwave: '#191970', repair: '#006400' } },
-      rainbow: { id: 'rainbow', name: '彩虹皮肤', description: '绚丽的彩虹效果', achievement: 'thousandKills', colors: { energy: '#FF0000', rapid: '#FF7F00', ice: '#FFFF00', pierce: '#00FF00', laser: '#0000FF', rocket: '#4B0082', electro: '#9400D3', titan: '#DC143C', sniper: '#FF4500', 'anti-air': '#FFD700', flame: '#32CD32', howitzer: '#0000FF', storm: '#4B0082', magnetic: '#9400D3', prism: '#FF0000', poison: '#FF7F00', shockwave: '#FFA500', repair: '#90EE90' } },
-      cyber: { id: 'cyber', name: '赛博皮肤', description: '未来科技风格', achievement: 'endlessSurvivor', colors: { energy: '#00FF00', rapid: '#00FFFF', ice: '#0000FF', pierce: '#FF00FF', laser: '#FF0000', rocket: '#FFFF00', electro: '#32CD32', titan: '#00FFFF', sniper: '#0000FF', 'anti-air': '#FF00FF', flame: '#FF0000', howitzer: '#FFFF00', storm: '#00FF00', magnetic: '#00FFFF', prism: '#FF00FF', poison: '#00FF00', shockwave: '#0000FF', repair: '#00FF00' } },
-      dragon: { id: 'dragon', name: '龙之皮肤', description: '威严的龙族风格', achievement: 'combo100', colors: { energy: '#DC143C', rapid: '#FF4500', ice: '#FF6347', pierce: '#FF7F50', laser: '#FF8C00', rocket: '#FFA500', electro: '#FFB6C1', titan: '#FFD700', sniper: '#FFDEAD', 'anti-air': '#FFE4B5', flame: '#FFE4C4', howitzer: '#FFEFD5', storm: '#FFF0F5', magnetic: '#FFF5EE', prism: '#FFF8DC', poison: '#FFFACD', shockwave: '#FFFAF0', repair: '#FFF5F5' } },
-      phoenix: { id: 'phoenix', name: '凤凰皮肤', description: '重生的凤凰之焰', achievement: 'waveClear10', colors: { energy: '#FF4500', rapid: '#FF6B35', ice: '#FF8C42', pierce: '#FFA500', laser: '#FFB347', rocket: '#FFD700', electro: '#FF6347', titan: '#FF7F50', sniper: '#FFA07A', 'anti-air': '#FFB6C1', flame: '#FF8B00', howitzer: '#FF7F50', storm: '#FF6B6B', magnetic: '#FFA07A', prism: '#FFDAB9', poison: '#FFA500', shockwave: '#FF6347', repair: '#FF4500' } },
-      galaxy: { id: 'galaxy', name: '银河皮肤', description: '浩瀚的宇宙星河', achievement: 'highDPS50', colors: { energy: '#4B0082', rapid: '#800080', ice: '#8B008B', pierce: '#9400D3', laser: '#9932CC', rocket: '#8A2BE2', electro: '#9370DB', titan: '#6A5ACD', sniper: '#7B68EE', 'anti-air': '#483D8B', flame: '#4682B4', howitzer: '#5F9EA0', storm: '#6495ED', magnetic: '#00CED1', prism: '#20B2AA', poison: '#008B8B', shockwave: '#008080', repair: '#2E8B57' } },
-      mech: { id: 'mech', name: '机甲皮肤', description: '钢铁机甲战士', achievement: 'towerMaxLevel5', colors: { energy: '#708090', rapid: '#778899', ice: '#B0C4DE', pierce: '#87CEEB', laser: '#87CEFA', rocket: '#00BFFF', electro: '#1E90FF', titan: '#6495ED', sniper: '#4169E1', 'anti-air': '#000080', flame: '#00008B', howitzer: '#191970', storm: '#2F4F4F', magnetic: '#696969', prism: '#808080', poison: '#A9A9A9', shockwave: '#C0C0C0', repair: '#D3D3D3' } },
-      elemental: { id: 'elemental', name: '元素皮肤', description: '四大元素的融合', achievement: 'bossSlayer50', colors: { energy: '#FF4500', rapid: '#FFA500', ice: '#00CED1', pierce: '#32CD32', laser: '#FFD700', rocket: '#FF6347', electro: '#9370DB', titan: '#4169E1', sniper: '#DC143C', 'anti-air': '#FF69B4', flame: '#FF8B00', howitzer: '#FF7F50', storm: '#008B8B', magnetic: '#8A2BE2', prism: '#FF1493', poison: '#FF0000', shockwave: '#6495ED', repair: '#228B22' } }
+      gold: { id: 'gold', name: '黄金皮肤', description: '闪耀的金色外观', achievement: 'tenCompletions', colors: { energy: '#FFD700', rapid: '#FFA500', ice: '#87CEEB', pierce: '#DDA0DD', laser: '#FF69B4', rocket: '#FF4500', electro: '#FFC125', titan: '#2F4F4F', sniper: '#696969', 'anti-air': '#708090', howitzer: '#FFB90F', storm: '#00CED1', magnetic: '#9370DB', prism: '#BA55D3', poison: '#32CD32', shockwave: '#4169E1', repair: '#228B22' } },
+      neon: { id: 'neon', name: '霓虹皮肤', description: '炫酷的霓虹灯效果', achievement: 'hundredKills', colors: { energy: '#00FFFF', rapid: '#FF00FF', ice: '#00BFFF', pierce: '#FF1493', laser: '#FF69B4', rocket: '#FF4500', electro: '#FFFF00', titan: '#00FF00', sniper: '#FF0000', 'anti-air': '#FF1493', howitzer: '#FFD700', storm: '#00FFFF', magnetic: '#FF00FF', prism: '#FF69B4', poison: '#00FF00', shockwave: '#00FFFF', repair: '#00FF00' } },
+      crystal: { id: 'crystal', name: '水晶皮肤', description: '晶莹剔透的水晶质感', achievement: 'noDamage5', colors: { energy: '#E0FFFF', rapid: '#98FB98', ice: '#B0E0E6', pierce: '#DDA0DD', laser: '#FFB6C1', rocket: '#FFA07A', electro: '#FFD700', titan: '#D3D3D3', sniper: '#A9A9A9', 'anti-air': '#B0C4DE', howitzer: '#FFFACD', storm: '#AFEEEE', magnetic: '#E6E6FA', prism: '#DDA0DD', poison: '#90EE90', shockwave: '#87CEEB', repair: '#98FB98' } },
+      shadow: { id: 'shadow', name: '暗影皮肤', description: '神秘的暗影风格', achievement: 'hellMode', colors: { energy: '#4B0082', rapid: '#006400', ice: '#191970', pierce: '#800080', laser: '#8B0000', rocket: '#800000', electro: '#B8860B', titan: '#2F4F4F', sniper: '#1C1C1C', 'anti-air': '#2F4F4F', howitzer: '#A0522D', storm: '#008080', magnetic: '#483D8B', prism: '#800080', poison: '#2E8B57', shockwave: '#191970', repair: '#006400' } },
+      rainbow: { id: 'rainbow', name: '彩虹皮肤', description: '绚丽的彩虹效果', achievement: 'thousandKills', colors: { energy: '#FF0000', rapid: '#FF7F00', ice: '#FFFF00', pierce: '#00FF00', laser: '#0000FF', rocket: '#4B0082', electro: '#9400D3', titan: '#DC143C', sniper: '#FF4500', 'anti-air': '#FFD700', howitzer: '#0000FF', storm: '#4B0082', magnetic: '#9400D3', prism: '#FF0000', poison: '#FF7F00', shockwave: '#FFA500', repair: '#90EE90' } },
+      cyber: { id: 'cyber', name: '赛博皮肤', description: '未来科技风格', achievement: 'endlessSurvivor', colors: { energy: '#00FF00', rapid: '#00FFFF', ice: '#0000FF', pierce: '#FF00FF', laser: '#FF0000', rocket: '#FFFF00', electro: '#32CD32', titan: '#00FFFF', sniper: '#0000FF', 'anti-air': '#FF00FF', howitzer: '#FFFF00', storm: '#00FF00', magnetic: '#00FFFF', prism: '#FF00FF', poison: '#00FF00', shockwave: '#0000FF', repair: '#00FF00' } },
+      dragon: { id: 'dragon', name: '龙之皮肤', description: '威严的龙族风格', achievement: 'combo100', colors: { energy: '#DC143C', rapid: '#FF4500', ice: '#FF6347', pierce: '#FF7F50', laser: '#FF8C00', rocket: '#FFA500', electro: '#FFB6C1', titan: '#FFD700', sniper: '#FFDEAD', 'anti-air': '#FFE4B5', howitzer: '#FFEFD5', storm: '#FFF0F5', magnetic: '#FFF5EE', prism: '#FFF8DC', poison: '#FFFACD', shockwave: '#FFFAF0', repair: '#FFF5F5' } },
+      phoenix: { id: 'phoenix', name: '凤凰皮肤', description: '重生的凤凰之焰', achievement: 'waveClear10', colors: { energy: '#FF4500', rapid: '#FF6B35', ice: '#FF8C42', pierce: '#FFA500', laser: '#FFB347', rocket: '#FFD700', electro: '#FF6347', titan: '#FF7F50', sniper: '#FFA07A', 'anti-air': '#FFB6C1', howitzer: '#FF7F50', storm: '#FF6B6B', magnetic: '#FFA07A', prism: '#FFDAB9', poison: '#FFA500', shockwave: '#FF6347', repair: '#FF4500' } },
+      galaxy: { id: 'galaxy', name: '银河皮肤', description: '浩瀚的宇宙星河', achievement: 'highDPS50', colors: { energy: '#4B0082', rapid: '#800080', ice: '#8B008B', pierce: '#9400D3', laser: '#9932CC', rocket: '#8A2BE2', electro: '#9370DB', titan: '#6A5ACD', sniper: '#7B68EE', 'anti-air': '#483D8B', howitzer: '#5F9EA0', storm: '#6495ED', magnetic: '#00CED1', prism: '#20B2AA', poison: '#008B8B', shockwave: '#008080', repair: '#2E8B57' } },
+      mech: { id: 'mech', name: '机甲皮肤', description: '钢铁机甲战士', achievement: 'towerMaxLevel5', colors: { energy: '#708090', rapid: '#778899', ice: '#B0C4DE', pierce: '#87CEEB', laser: '#87CEFA', rocket: '#00BFFF', electro: '#1E90FF', titan: '#6495ED', sniper: '#4169E1', 'anti-air': '#000080', howitzer: '#191970', storm: '#2F4F4F', magnetic: '#696969', prism: '#808080', poison: '#A9A9A9', shockwave: '#C0C0C0', repair: '#D3D3D3' } },
+      elemental: { id: 'elemental', name: '元素皮肤', description: '四大元素的融合', achievement: 'bossSlayer50', colors: { energy: '#FF4500', rapid: '#FFA500', ice: '#00CED1', pierce: '#32CD32', laser: '#FFD700', rocket: '#FF6347', electro: '#9370DB', titan: '#4169E1', sniper: '#DC143C', 'anti-air': '#FF69B4', howitzer: '#FF7F50', storm: '#008B8B', magnetic: '#8A2BE2', prism: '#FF1493', poison: '#FF0000', shockwave: '#6495ED', repair: '#228B22' } }
     }
   },
 
@@ -182,7 +182,6 @@ const gameData = {
     { id: 'titan', name: '泰坦炮', range: 7, damage: 210, fireRate: 1.65, price: editionCost(100, 1000), special: '对地重炮，命中时目标生命不超过30%则额外造成50%伤害。推荐低血量优先' },
     { id: 'sniper', name: '狙击炮', range: 24, damage: 260, fireRate: 2.25, price: editionCost(120, 1200), special: '高速追踪，穿透甲壳，25%概率造成双倍伤害' },
     { id: 'anti-air', name: '防空炮', range: 9, damage: 80, fireRate: 0.5, price: editionCost(25, 250), special: '对空追踪，命中后对1.5格内其他无人机造成50%溅射伤害。每4秒可额外拦截1枚射程内的Boss火箭' },
-    { id: 'flame', name: '烈焰解冻塔', range: 5, damage: 0, fireRate: 0.95, price: editionCost(35, 350), special: '攻击范围内的建筑会被解冻。自身被冻住时停止工作，技能可扩大解冻范围并立即唤醒范围内的建筑' },
     { id: 'howitzer', name: '核弹发射井', range: 15, damage: 2400, fireRate: 28, price: editionCost(200, 2000), special: '核弹打击，对5x5范围内的敌人造成面板数值的真实伤害（无视技能、护甲）' },
     { id: 'repair', name: '修理塔', range: 15, damage: 0, fireRate: 2, price: editionCost(120, 1200), special: '全图优先治疗核心，满血或本轮额度耗尽后维修剩余耐久最低的建筑。全员满血时每座每秒充盾1点，最多5座，护盾上限' + CORE_SHIELD_CAP },
     { id: 'storm', name: '风暴炮', range: 5, damage: 75, fireRate: 1.75, price: editionCost(80, 800), special: '击退目标1格，Boss免疫击退，改为减速20%持续0.1秒' },
@@ -207,7 +206,6 @@ const gameData = {
     { id: 'titan', name: '泰坦之力', description: '15秒内双发平行弹，每发伤害提升50%，分别判断收割加成', cooldown: 45, level: 1, upgradeCostBase: editionCost(250, 1250) },
     { id: 'sniper', name: '狙击锁定', description: '所有狙击炮在10秒内暴击率提升至50%，射速提升100%', cooldown: 30, level: 1, upgradeCostBase: editionCost(300, 1500) },
     { id: 'anti-air', name: '防空网络', description: '所有防空炮在10秒内射程提升50%，射速提高50%', cooldown: 25, level: 1, upgradeCostBase: editionCost(100, 500) },
-    { id: 'flame', name: '烈焰解冻', description: '10秒内烈焰解冻塔的解冻范围扩大至全图，立即唤醒被冻结的建筑', cooldown: 30, level: 1, upgradeCostBase: editionCost(140, 700) },
     { id: 'howitzer', name: '核弹打击', description: '立即刷新所有核弹发射井的发射冷却，需手动选择目标', cooldown: 60, level: 1, upgradeCostBase: editionCost(500, 2500) },
     { id: 'repair', name: '紧急修复', description: '5秒内核心治疗和建筑维修量×4，核心每秒上限12点、本轮45点。充盾速度不变', cooldown: 40, level: 1, upgradeCostBase: editionCost(200, 1000) },
     { id: 'storm', name: '风暴聚集', description: '所有风暴炮在10秒内击退距离提升至3格', cooldown: 30, level: 1, upgradeCostBase: editionCost(160, 800) },
@@ -323,7 +321,7 @@ const gameData = {
     { id: 'charger', name: '冲锋兵', health: 175, speed: 3, coreDamage: 10, reward: 18, special: '极速冲锋，受到伤害后速度参数变为6' },
     { id: 'assassin', name: '刺客', health: 85, speed: 4.5, coreDamage: 9, reward: 18, special: '偷家偷家，受到伤害后无敌0.5s并且速度参数变为8' },
     { id: 'reaper', name: '收割者', health: 335, speed: 1.6, coreDamage: 16, reward: 24, special: '每3秒向随机方向发射3格激光，命中的炮塔损失180耐久' },
-    { id: 'ice-mage', name: '寒冰法师', health: 160, speed: 2, coreDamage: 9, reward: 21, special: '冻结冻结，登场后每隔三秒冻结一座随机炮塔4秒，烈火炮只冻结1秒' },
+    { id: 'ice-mage', name: '寒冰法师', health: 160, speed: 2, coreDamage: 9, reward: 21, special: '寒冰冻结，登场后每隔三秒冻结一座随机建筑。建筑等级越高，冻结持续时间越短，最低约1.5秒' },
     { id: 'ghost', name: '幽灵', health: 125, speed: 3.9, coreDamage: 8, reward: 19, special: '幽灵穿梭，每隔7秒进入隐身状态0.8秒，无法被攻击' },
     { id: 'poisoner', name: '毒师', health: 150, speed: 2.4, coreDamage: 10, reward: 18, special: '毒气弥漫，释放毒气使周围2格内的炮塔中毒，攻击力降低50%，持续5秒' },
     { id: 'summoner', name: '召唤师', health: 245, speed: 1.9, coreDamage: 13, reward: 21, special: '召唤军团，每隔8秒召唤一个普通士兵' },
@@ -636,27 +634,46 @@ function generateRandomMap(length, entries = 1, cores = 1) {
   return makeMap('随机地图', '#ff995f', lane.map(p=>[p.x,p.y]));
 }
 
-// 在满足相同端点数和长度的候选中，按最佳塔位能覆盖的行程占比选图。
+// 评估随机图的可玩性。路线可以共享一小段合流区，但不能把整张图压成一条拥挤的走廊。
+function routeLayoutScore(map,style) {
+  const traffic=new Uint8Array(216),occupied=new Set();
+  let turns=0;
+  for(const route of map.routes) {
+    for(const p of route) { traffic[p.y*18+p.x]++; occupied.add(p.x+','+p.y); }
+    for(let i=2;i<route.length;i++) {
+      const a=route[i-2],b=route[i-1],c=route[i];
+      if((a.x-b.x)!==(b.x-c.x)||(a.y-b.y)!==(b.y-c.y))turns++;
+    }
+  }
+  const starts=map.routes.map(r=>r[0]),cores=map.cores;
+  const pairGap=(list)=>list.length<2?8:Math.min(...list.flatMap((a,i)=>list.slice(i+1).map(b=>Math.hypot(a.x-b.x,a.y-b.y))));
+  const startGap=pairGap(starts),coreGap=pairGap(cores);
+  const maxTraffic=Math.max(...traffic),usable=216-occupied.size;
+  let localCoverage=0;
+  for(let k=0;k<216;k++)if(!traffic[k]) {
+    const x=k%18,y=Math.floor(k/18);let score=0;
+    for(let j=Math.max(0,y-4);j<=Math.min(11,y+4);j++) {
+      const span=Math.floor(Math.sqrt(16-(j-y)**2));
+      for(let a=Math.max(0,x-span);a<=Math.min(17,x+span);a++)score+=traffic[18*j+a];
+    }
+    localCoverage=Math.max(localCoverage,score);
+  }
+  // 入口和核心必须有呼吸空间，避免第一眼看起来像一条直线。
+  const endpointPenalty=Math.max(0,2-startGap)*8+Math.max(0,2-coreGap)*8;
+  if(style==='cluster') return localCoverage*1.6+maxTraffic*2+turns*.08+usable*.03-endpointPenalty;
+  if(style==='spread') return usable*.22+startGap*1.5+coreGap*1.5+turns*.08-localCoverage*.85-maxTraffic*1.8-endpointPenalty;
+  return usable*.1+turns*.12+startGap+coreGap-localCoverage*.15-maxTraffic*.35-endpointPenalty;
+}
+
+// 在满足相同端点数和长度的候选中，按建造空间、端点分散和路线形状选图。
 function chooseRouteLayout(length,entries,cores,style,previous) {
   let best,merit=-Infinity;
   const signature=previous && JSON.stringify(previous.routes);
-  for(let i=0;i<(style==='any'?5:14);i++) {
+  const attempts=style==='any'?6:18;
+  for(let i=0;i<attempts;i++) {
     const map=generateRandomMap(length,entries,cores);
     if(signature===JSON.stringify(map.routes) && (best || i<4))continue;
-    if(style==='any')return map;
-    const traffic=new Uint8Array(216);
-    for(const route of map.routes)for(const p of route)traffic[p.y*18+p.x]++;
-    let coverage=0;
-    for(let k=0;k<216;k++)if(!traffic[k]) {
-      const x=k%18,y=Math.floor(k/18);
-      let score=0;
-      for(let j=Math.max(0,y-4);j<=Math.min(11,y+4);j++){
-        const span=Math.floor(Math.sqrt(16-(j-y)**2));
-        for(let a=Math.max(0,x-span);a<=Math.min(17,x+span);a++)score+=traffic[18*j+a];
-      }
-      coverage=Math.max(coverage,score);
-    }
-    const score=style==='cluster'?coverage:-coverage;
+    const score=routeLayoutScore(map,style);
     if(score>merit){best=map;merit=score}
   }
   return best;
@@ -689,7 +706,7 @@ const baseTowerHealth = 2000;
   };
   const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮同时发射5枚火箭弹',
     magnetic:'10秒内减速提升至45%，牵引距离提升至1.6格',prism:'10秒内最多折射4次，伤害提升50%',
-    poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标',flame:'10秒内全图解冻建筑，普通状态按攻击范围解冻'};
+    poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标'};
   info.beacon='范围内建筑攻速提升18%，技能期间提升36%';
   info.amplifier='范围内建筑伤害提升16%，技能期间提升32%';
   info.bastion='邻塔减伤18%至28%，技能期间36%至50%，同类只取最强';

@@ -25,7 +25,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
       slots.sort((a,b)=>score(b)-score(a));
       const roster=['rapid','prism','rocket','sniper','rapid','anti-air','laser','prism','titan','sniper','amplifier','beacon'];
       if(siege&&g.currentBoss)roster.splice(0,12,'titan','sniper','titan','prism','laser','rapid','anti-air','sniper','beacon','amplifier');
-      if(siege&&voyage.active().r.land===2&&!g.currentBoss)roster[5]='flame';
+      if(siege&&voyage.active().r.land===2&&!g.currentBoss)roster[5]='repair';
       for(const [j,type] of roster.entries())if(g.money>=g.towerTypes.find(b=>b.id===type).price){
         g.selectedTower=type;placeTower(...slots[j]);
       }

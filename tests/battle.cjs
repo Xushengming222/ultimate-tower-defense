@@ -95,7 +95,7 @@ const assert = require('node:assert/strict');
         gameData.gameSpeed = 16;
         gameData.deltaTime = 1/30;
         gameData.currentWave = 37;
-        const types = ['rapid','magnetic','laser','flame','repair','energy'];
+        const types = ['rapid','magnetic','laser','repair','beacon','energy'];
         gameData.towers = Array.from({length: 48}, (_,i) => ({
           ...gameData.towerTypes.find(t=>t.id === types[i % types.length]),
           type:types[i % types.length], id: 'tower-'+i, level:71, range:1196, fireTimer:0, fireRate:0.1,

@@ -447,6 +447,16 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     const save = snapshot||decodeSession(localStorage.getItem(slotKey(slot)));
     const {state,map,normal,endless,now} = save;
     if (!state.currentWave || !map.routes?.length || !Object.hasOwn(mapConfigs,state.selectedMap) && state.selectedMap !== 'random') throw Error();
+    // 烈焰解冻塔已移除，旧存档中的建筑转换为同等级修理塔，保留当前位置和耐久比例。
+    const repairType=gameData.towerTypes.find(t=>t.id==='repair');
+    state.towerTypes=state.towerTypes.filter(t=>t.id!=='flame');
+    state.skills=state.skills.filter(s=>s.id!=='flame');
+    for(const tower of state.towers||[])if(tower.type==='flame'&&repairType){
+      const ratio=tower.maxHealth>0?Math.max(0,Math.min(1,tower.health/tower.maxHealth)):1;
+      tower.type='repair';tower.name=repairType.name;tower.baseStats={...repairType};tower.special=repairType.special;tower.price=repairType.price;
+      const stats=levelStats(repairType,tower.level||1);tower.damage=stats.damage;tower.range=stats.range;tower.fireRate=stats.fireRate;tower.maxHealth=stats.maxHealth;tower.health=stats.maxHealth*ratio;
+      delete tower.branch;delete tower.mastery;delete tower.isProtectedByFlame;
+    }
     if(!operations.valid(state,map))throw Error('战场或出怪队列无效');
     if(!snapshot)campaign.reset();
     // 旧存档保留等级和冷却，但图鉴和建筑说明使用当前版本。
@@ -463,17 +473,11 @@ function resumeSession(slot=activeSlot,snapshot=null) {
         }
         if (fresh.description) saved.description=fresh.description;
         if (fresh.special) saved.special=fresh.special;
-        if (saved.id==='electro'||saved.id==='flame') saved.name=fresh.name;
-        if(key==='towerTypes' && saved.id==='flame')saved.damage=0;
+        if (saved.id==='electro') saved.name=fresh.name;
         if(key==='towerTypes' && saved.id==='titan' && saved.damage===255)saved.damage=fresh.damage;
       }
     }
     for (const tower of state.towers) {
-      if(tower.type==='flame'){
-        tower.name='烈焰解冻塔';
-        tower.damage=0;
-        if(tower.baseStats)tower.baseStats.damage=0;
-      }
       if(tower.type==='titan' && tower.baseStats?.damage===255){
         tower.baseStats.damage=state.towerTypes.find(t=>t.id==='titan').damage;
         const damage=levelStats(tower.baseStats,tower.level).damage;
@@ -653,7 +657,7 @@ const enemyBrief=(()=>{
     charger:['titan','受击后冲锋。将重炮设为低血量优先，尽快收掉受伤的冲锋兵。'],
     assassin:['sniper','受击后会短暂无敌并加速。争取首击击杀，并在后段留一道防线。'],
     reaper:['sniper','会用短程激光伤害建筑。将远程炮塔与道路拉开距离。'],
-    'ice-mage':['flame','周期性冻结炮塔。让烈焰解冻塔覆盖主力区，集中冻结时使用解冻技能。'],
+    'ice-mage':['repair','周期性冻结随机建筑数秒。高等级建筑恢复更快，优先保持维修塔和核心防线运转。'],
     ghost:['rapid','隐身时无法锁定。把火力分布在前后两段，现身后迅速补伤害。'],
     poisoner:['sniper','附近建筑中毒后伤害减半。让主力与道路保持两格以上的距离。'],
     summoner:['hunter','定期召唤援军。集中持续火力击杀召唤师，减少后续增援。'],

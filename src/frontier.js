@@ -12,7 +12,6 @@ const frontier=(()=>{
     armor:['复合装甲','自身受到的建筑伤害降低 30%'],
     service:['应急机组','维修间隔缩短 20%，不提高核心治疗和充盾上限'],
     restore:['精密修复','每次建筑维修量 +45%，不影响核心'],
-    thaw:['除霜脉冲','解冻时额外修复目标最大耐久的 5%'],
     link:['协同打击','对减速、眩晕、冰冻或中毒目标 +21%'],
     opening:['先发制人','对生命高于 75% 的目标 +30%'],
     relay:['远程中继','射程 +1 格，自身承伤降低 12%'],
@@ -21,7 +20,7 @@ const frontier=(()=>{
     medic:['快速反应','维修频率 +15%，不改变每秒充盾速度']
   };
   const branchTitles={
-    energy:{cadence:'三相稳压',siege:'磁芯穿甲',stalk:'临界电容'},rapid:{cadence:'双轨供弹',siege:'破盾针簇',stalk:'残弹追猎'},ice:{cadence:'连霜喷射',siege:'霜甲碎裂',stalk:'寒潮追猎'},pierce:{cadence:'贯穿导轨',siege:'攻坚弹芯',stalk:'终点狙杀'},laser:{cadence:'连续聚焦',siege:'装甲灼穿',stalk:'临界锁束'},rocket:{swarm:'蜂群分导',siege:'攻坚弹舱',ember:'灼烧弹头'},electro:{cadence:'脉冲蓄能',siege:'重甲穿击',stalk:'残能追锁'},titan:{cadence:'双级装填',siege:'破城炮芯',stalk:'末段处决'},sniper:{cadence:'快机闭锁',siege:'反器材弹',stalk:'弱点测距'},'anti-air':{cadence:'高射速控',siege:'重型拦截',stalk:'低空猎杀'},flame:{reach:'热流导管',thaw:'融霜喷口',armor:'耐热外壳'},howitzer:{cadence:'快速再装填',siege:'深钻弹芯',stalk:'末段校射'},repair:{service:'双泵机组',restore:'精密维修臂'},storm:{cadence:'旋流加压',siege:'重涡弹芯',stalk:'末线压制'},magnetic:{cadence:'磁通脉冲',siege:'铁芯贯击',stalk:'临界捕获'},prism:{cadence:'多棱共振',siege:'折射重束',stalk:'弱点折光'},poison:{cadence:'连续雾化',siege:'腐蚀弹芯',stalk:'毒素追击'},shockwave:{cadence:'共振连震',siege:'重压波核',stalk:'余震追猎'},beacon:{reach:'远域信标',aura:'脉冲增益',armor:'稳固塔基'},amplifier:{reach:'广域棱镜',aura:'聚能晶阵',armor:'折射护板'},bastion:{reach:'穹顶延伸',aura:'护盾共鸣',armor:'重装壁垒'},capacitor:{cadence:'并联电容',siege:'高压炮芯',stalk:'临界放电'},glaive:{cadence:'双相回旋',siege:'重刃贯线',stalk:'返程追斩'},hunter:{cadence:'连发索敌',siege:'装甲破口',stalk:'弱点追踪'}};
+    energy:{cadence:'三相稳压',siege:'磁芯穿甲',stalk:'临界电容'},rapid:{cadence:'双轨供弹',siege:'破盾针簇',stalk:'残弹追猎'},ice:{cadence:'连霜喷射',siege:'霜甲碎裂',stalk:'寒潮追猎'},pierce:{cadence:'贯穿导轨',siege:'攻坚弹芯',stalk:'终点狙杀'},laser:{cadence:'连续聚焦',siege:'装甲灼穿',stalk:'临界锁束'},rocket:{swarm:'蜂群分导',siege:'攻坚弹舱',ember:'灼烧弹头'},electro:{cadence:'脉冲蓄能',siege:'重甲穿击',stalk:'残能追锁'},titan:{cadence:'双级装填',siege:'破城炮芯',stalk:'末段处决'},sniper:{cadence:'快机闭锁',siege:'反器材弹',stalk:'弱点测距'},'anti-air':{cadence:'高射速控',siege:'重型拦截',stalk:'低空猎杀'},howitzer:{cadence:'快速再装填',siege:'深钻弹芯',stalk:'末段校射'},repair:{service:'双泵机组',restore:'精密维修臂'},storm:{cadence:'旋流加压',siege:'重涡弹芯',stalk:'末线压制'},magnetic:{cadence:'磁通脉冲',siege:'铁芯贯击',stalk:'临界捕获'},prism:{cadence:'多棱共振',siege:'折射重束',stalk:'弱点折光'},poison:{cadence:'连续雾化',siege:'腐蚀弹芯',stalk:'毒素追击'},shockwave:{cadence:'共振连震',siege:'重压波核',stalk:'余震追猎'},beacon:{reach:'远域信标',aura:'脉冲增益',armor:'稳固塔基'},amplifier:{reach:'广域棱镜',aura:'聚能晶阵',armor:'折射护板'},bastion:{reach:'穹顶延伸',aura:'护盾共鸣',armor:'重装壁垒'},capacitor:{cadence:'并联电容',siege:'高压炮芯',stalk:'临界放电'},glaive:{cadence:'双相回旋',siege:'重刃贯线',stalk:'返程追斩'},hunter:{cadence:'连发索敌',siege:'装甲破口',stalk:'弱点追踪'}};
   const branchSuffix={link:'协同校准',opening:'首轮过载',relay:'远域中继',reinforced:'加固挂架',medic:'急救泵组',reserve:'耐久备件'};
   const masteryProfiles={
     cadence:[['cadence_drive','双路超频','攻速额外提高 10%。','tempo'],['cadence_sync','同步点射','对减速、眩晕、冰冻或中毒目标伤害 +12%。','control']],
@@ -34,16 +33,14 @@ const frontier=(()=>{
     armor:[['armor_wall','联防装甲','该塔受到的伤害额外降低 10%。','durability'],['armor_field','护盾共鸣','支援效果强度额外提高 10%。','aura']],
     service:[['service_cycle','快速泵送','维修频率额外提高 12%。','repair'],['service_drive','伺服超频','攻速额外提高 10%。','tempo']],
     restore:[['restore_suture','精密补缀','单次建筑维修量额外提高 12%。','repair'],['restore_shell','维修舱护甲','该塔受到的伤害额外降低 10%。','durability']],
-    thaw:[['thaw_wide','热流扩散','支援效果范围额外增加 0.75 格。','range'],['thaw_care','解冻维护','单次建筑维修量额外提高 12%。','repair']]
   };
   const masteryById=Object.fromEntries(Object.values(masteryProfiles).flat().map(([id,name,desc,effect])=>[id,{name,desc,effect}]));
-  const oldMastery={repair:['medic','reserve'],flame:['relay','reinforced'],support:['relay','reinforced'],attack:['link','opening']};
+  const oldMastery={repair:['medic','reserve'],support:['relay','reinforced'],attack:['link','opening']};
   function branchInfo(type,id){const tower=gameData.towerTypes.find(t=>t.id===type)?.name||'炮塔',mastery=masteryById[id];if(mastery)return [tower+' · '+mastery.name,mastery.desc];const p=branches[id];return [tower+' · '+(branchTitles[type]?.[id]||branchSuffix[id]||p[0]),p[1]]}
   function paths(t){
     const second=!!t.branch;
     if(second)return (masteryProfiles[t.branch]||[]).map(p=>p[0]);
     if(t.type==='repair')return ['service','restore'];
-    if(t.type==='flame')return ['reach','thaw','armor'];
     if(supportTowers.has(t.type))return ['reach','aura','armor'];
     if(t.type==='rocket')return ['swarm','siege','ember'];
     if(['ice','magnetic','shockwave','storm','poison'].includes(t.type))return ['cadence','reach','stalk'];
@@ -55,7 +52,7 @@ const frontier=(()=>{
     if(!t.mastery)return true;
     if(t.level<40)return false;
     if(paths(t).includes(t.mastery))return true;
-    const legacy=t.type==='repair'?oldMastery.repair:t.type==='flame'?oldMastery.flame:supportTowers.has(t.type)?oldMastery.support:oldMastery.attack;
+    const legacy=t.type==='repair'?oldMastery.repair:supportTowers.has(t.type)?oldMastery.support:oldMastery.attack;
     return legacy.includes(t.mastery);
   }
   function canEvolve(t,id){
@@ -168,11 +165,11 @@ const frontier=(()=>{
   }
   function previewLinks(c,type,cell){
     const g=gameData,s=g.cellSize,o=g.gridOffset,links=[];
-    const emits=['beacon','amplifier','bastion','flame'].includes(type.id);
+    const emits=['beacon','amplifier','bastion'].includes(type.id);
     const radius=emits?previewRange(type):0;
     for(const t of g.towers){
       const d=Math.hypot(t.position.x-cell.x,t.position.y-cell.y);
-      if(emits&&d<=radius||!t.isFrozen&&['beacon','amplifier','bastion','flame'].includes(t.type)&&d<=attackRange(t))links.push(t);
+      if(emits&&d<=radius||!t.isFrozen&&['beacon','amplifier','bastion'].includes(t.type)&&d<=attackRange(t))links.push(t);
     }
     c.save();c.strokeStyle='#8ae5cf99';c.lineWidth=1.2;c.setLineDash([3,4]);c.beginPath();
     for(const t of links){

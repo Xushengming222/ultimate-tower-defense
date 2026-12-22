@@ -668,7 +668,6 @@ const buildingSkillKeyMap = {
   'd': 'titan',
   'f': 'sniper',
   'g': 'anti-air',
-  'h': 'flame',
   'j': 'howitzer',
   'x': 'repair',
   'c': 'storm',
@@ -1956,7 +1955,7 @@ function showNewPlayerGuide(){
       ['建筑技能','建塔后在建筑技能栏点按释放，或开启自动。信标加快射速，棱镜提高伤害，穹顶保护邻塔。同种光环只取最强。'],
       ['无人机与幽灵','用防空炮守核心，火箭炮也能对空。幽灵隐身期间无法锁定，在后半段补塔拦截现身的敌人。'],
       ['护盾与援军','用电磁炮破盾拆甲，激光炮阻断治疗，泰坦炮收割残血。把穹顶建在易遭爆破的前排后方。'],
-      ['保护建筑','烈焰解冻塔可解冻附近建筑。优先击杀爆破兵，防空炮能拦截首领火箭。暂停时展开战场情报，查看敌人还要走多少格。']
+      ['保护建筑','寒冰法师会冻结建筑数秒，高等级建筑更快恢复。优先击杀爆破兵，防空炮能拦截首领火箭。暂停时展开战场情报，查看敌人还要走多少格。']
     ];
     let i=0;
     const [prev,next]=guide.querySelectorAll('button');
@@ -2567,7 +2566,7 @@ function generatePath() {
 
 // 生成炮塔选择界面
 function layerLabel(type) {
-  return type==='anti-air'?'仅对空':['repair','flame','beacon','amplifier','bastion'].includes(type)?'支援':airTowers.has(type)?'空地':'仅对地';
+  return type==='anti-air'?'仅对空':['repair','beacon','amplifier','bastion'].includes(type)?'支援':airTowers.has(type)?'空地':'仅对地';
 }
 // 面板只切换已有卡片的可见性，保留自动开关、等级、快捷键和礼盒额度。
 function buildFilters(panel,skills=false){
@@ -2615,7 +2614,7 @@ function buildFilters(panel,skills=false){
   refreshFilters(panel);
 }
 const controlTowers=new Set(['ice','storm','shockwave','magnetic']);
-const supportTowers=new Set(['repair','flame','beacon','amplifier','bastion']);
+const supportTowers=new Set(['repair','beacon','amplifier','bastion']);
 function refreshFilters(panel,built){
   const skills=panel.id==='skill-selection';
   if(!panel.querySelector('.combat-filter'))return;
@@ -2647,12 +2646,11 @@ function refreshFilters(panel,built){
 const towerRoles={
   energy:'低价开局',rapid:'速射剥甲',ice:'长效减速',pierce:'直线贯穿',laser:'单体禁疗',
   rocket:'爆炸溅射',electro:'破盾拆甲',titan:'残血收割',sniper:'远程暴击','anti-air':'拦截火箭',
-  flame:'范围解冻',howitzer:'手动核打击',repair:'维修充盾',storm:'沿路击退',magnetic:'牵引聚怪',
+  howitzer:'手动核打击',repair:'维修充盾',storm:'沿路击退',magnetic:'牵引聚怪',
   prism:'连锁折射',poison:'叠毒易伤',shockwave:'范围眩晕',beacon:'攻速光环',amplifier:'伤害光环',
   bastion:'减伤光环',hunter:'连续追猎',capacitor:'蓄力重击',glaive:'往返切割'
 };
 function supportLabel(type,level=1,active=false,tower=null){
-  if(type==='flame')return active?'全图解冻':'持续解冻';
   if(type==='repair')return '治疗 +'+Math.round(repairAmount(level));
   const bonus=Math.min(type==="bastion"?.5:1,auraBonus(type,level,active)*(tower?frontier.power(tower):1));
   return bonus?({beacon:'攻速 +',amplifier:'伤害 +',bastion:'减伤 '})[type]+Number((100*bonus).toFixed(1))+'%':'';
@@ -2950,17 +2948,6 @@ function activateSkillEffect(skillId) {
         tower.range *= 1.5;
         tower.originalFireRate = tower.fireRate;
         tower.fireRate *= 0.667;
-      });
-      break;
-    case 'flame':
-      towers.forEach(tower => {
-        tower.skillActive = true;
-        tower.skillEndTime = gameData.skillClock + 10000;
-        // 技能期间全图解冻，普通状态仍受攻击范围限制。
-        for(const target of gameData.towers){
-          target.isProtectedByFlame=true;
-          if(target.isFrozen){target.isFrozen=false;target.frozenTimer=0;createHitEffect(target.position.x,target.position.y,'flame')}
-        }
       });
       break;
     case 'howitzer':
@@ -5020,7 +5007,7 @@ function showFloatingText(gridX, gridY, text, color, kind) {
 }
 
 // 创建爆炸效果
-function createExplosion(gridX, gridY, radius) {
+function createExplosion(gridX, gridY, radius, kind='generic') {
   const x = gameData.gridOffset.x + gridX * gameData.cellSize + gameData.cellSize / 2;
   const y = gameData.gridOffset.y + gridY * gameData.cellSize + gameData.cellSize / 2;
 
@@ -5028,6 +5015,7 @@ function createExplosion(gridX, gridY, radius) {
     gridX,gridY,gridRadius:radius,
     x,
     y,
+    kind,
     radius: radius * gameData.cellSize,
     time: 0
   };
@@ -5205,10 +5193,6 @@ function createHitEffect(gridX, gridY, towerType) {
     case 'anti-air':
       effect.type = 'anti_air_hit';
       effect.color = hexToRgb(towerColor || '#374151');
-      break;
-    case 'flame':
-      effect.type = 'flame_hit';
-      effect.color = hexToRgb(towerColor || '#F59E0B');
       break;
     case 'storm':
       effect.type = 'storm_hit';

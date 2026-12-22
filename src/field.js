@@ -185,7 +185,7 @@ const fieldOps=(()=>{
     if(!rows.length)list.textContent='建造第一座塔后，这里会记录它的战斗贡献。';
     for(const r of rows){
       const t=r.t,el=document.createElement('article');
-      const aux=t.type==='beacon'?'加速命中 '+num(r.assists):t.type==='amplifier'?'增伤估算 '+fmt(r.assists):t.type==='bastion'?'减伤 '+fmt(r.prevented):t.type==='repair'?'修复 '+fmt(r.healing):t.type==='flame'?'解冻 '+num(r.assists):'溢出 '+fmt(r.over)+' · 每百金 '+(t.invested?fmt(r.value):'—');
+      const aux=t.type==='beacon'?'加速命中 '+num(r.assists):t.type==='amplifier'?'增伤估算 '+fmt(r.assists):t.type==='bastion'?'减伤 '+fmt(r.prevented):t.type==='repair'?'修复 '+fmt(r.healing):'溢出 '+fmt(r.over)+' · 每百金 '+(t.invested?fmt(r.value):'—');
       el.innerHTML=`<div><strong>${label(t)} · Lv.${t.level}</strong> <small>${t.position.x+1},${t.position.y+1} ${t.end!=null?'已离场':''}</small><b>${fmt(r[sort])}</b></div><i style="--fill:${100*r[sort]/top}%"></i><small>伤害 ${fmt(r.damage)} · DPS ${fmt(r.dps)} · 击杀 ${r.kills} · ${aux}</small>`;
       el.prepend(unitArt.icon('tower',t.type,t.level,undefined,t));
       list.append(el);

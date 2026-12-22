@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
    await page.goto(pathToFileURL('dist/'+file+'.html').href);
    await page.evaluate(()=>{
      startGame('normal');pauseBtn.click();const g=gameData;g.money=50000;
-     for(const [i,type] of ['energy','rocket','rapid','pierce','anti-air','flame','beacon','shockwave','laser','ice'].entries()){
+     for(const [i,type] of ['energy','rocket','rapid','pierce','anti-air','repair','beacon','shockwave','laser','ice'].entries()){
        g.selectedTower=type;placeTower(i%5+1,3+Math.floor(i/5));
      }
      if(g.towers.length!==10)throw Error('tiles');

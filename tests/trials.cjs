@@ -55,7 +55,7 @@ const assert=require('node:assert/strict');
      bend:[['energy',6,3],['energy',7,4],['energy',5,4]],
      sky:[['anti-air',8,5],['anti-air',9,6],['energy',8,6],['energy',9,5]],
      armor:[['energy',4,4],['rapid',4,5],['energy',6,4],['laser',6,5],['energy',6,6],['energy',7,5]],
-     frost:[['flame',7,4],['energy',5,4],['laser',6,4],['energy',8,4],['rapid',8,6],['energy',6,6],['energy',7,6]],
+     frost:[['energy',7,4],['energy',5,4],['laser',6,4],['energy',8,4],['rapid',8,6],['energy',6,6],['energy',7,6]],
      echo:[['anti-air',8,5],['energy',5,5],['energy',7,5],['energy',9,5],['energy',11,5],['energy',5,4],['energy',7,4],['energy',9,4],['energy',11,4],['laser',7,6],['rapid',9,6]],
      forge:[['anti-air',8,4],['anti-air',9,6],['energy',7,4],['energy',6,4],['energy',6,6],['energy',7,6],['energy',8,6],['energy',9,4],['energy',10,4],['energy',10,6],['laser',8,3],['rapid',9,7],['energy',5,4],['energy',5,6],['energy',10,5],['energy',11,6]]
     };
@@ -77,7 +77,7 @@ const assert=require('node:assert/strict');
       }
       clearBuildChoice();
       const spend=()=>{
-        const towers=g.towers.filter(t=>t.type!=='flame');
+        const towers=g.towers;
         for(let i=0;i<500;i++){
           const t=towers.filter(t=>t.level<50).sort((a,b)=>a.level-b.level)[0];
           if(!t)return;

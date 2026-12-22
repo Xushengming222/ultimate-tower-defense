@@ -42,7 +42,7 @@ const assert = require('node:assert/strict');
         single:['energy','rapid','hunter','anti-air','capacitor','sniper','laser','titan'],
         element:['energy','ice','poison','anti-air','storm','prism','laser','shockwave']
       };
-      const order = strategies[lineup] || (lineup==='barrage' ? ['rocket','prism','rocket','prism','shockwave','anti-air'] : lineup==='splash' ? ['rocket','prism'] : lineup==='rocket' ? ['rocket'] : ['energy','rapid','pierce','flame','anti-air','laser','titan','sniper','rocket','titan','repair','laser']);
+      const order = strategies[lineup] || (lineup==='barrage' ? ['rocket','prism','rocket','prism','shockwave','anti-air'] : lineup==='splash' ? ['rocket','prism'] : lineup==='rocket' ? ['rocket'] : ['energy','rapid','pierce','repair','anti-air','laser','titan','sniper','rocket','titan','beacon','laser']);
       let built = 0;
       function evolve(){
         if(!window.evolveLineup)return;

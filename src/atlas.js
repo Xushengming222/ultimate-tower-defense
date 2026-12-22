@@ -210,7 +210,7 @@ const atlas=(()=>{
       }else if(supportTowers.has(t.type)){
         const label={beacon:'攻速',amplifier:'伤害',bastion:'减伤'}[t.type];
         const bonus=Math.min(t.type==='bastion'?.5:1,auraBonus(t.type,level)*frontier.buildPower(t));
-        rows.push(label?[label+'光环',Number((100*bonus).toFixed(1))+'%']:['解冻','持续']);
+        rows.push(label?[label+'光环',Number((100*bonus).toFixed(1))+'%']:['支援','持续']);
       }else{
         const neutral={type:'normal',health:60,maxHealth:100};
         const hit=stats.damage*frontier.buildPower(t)*frontier.buildImpact(t,neutral);

@@ -504,7 +504,6 @@ function updateTowers() {
   let hasRepair = false;
   const event = gameData.endlessMode.event;
   const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1) * (1+.06*contractRank('overclock'));
-  handleFlameTowerProtection();
   updateSupportAuras();
 
   gameData.towers.forEach(tower => {
@@ -542,7 +541,6 @@ function updateTowers() {
 
     if (supportTowers.has(tower.type)) {
       if(tower.type === 'repair')hasRepair=true;
-      if(tower.type==='flame' && gameData.towers.some(t=>t.isFrozen))autoCastSkills(tower);
       return;
     }
 
@@ -574,28 +572,6 @@ function updateTowers() {
     }
   });
   if (hasRepair) updateRepairs(elapsed);
-}
-
-// 处理烈火炮的防冻保护效果
-function handleFlameTowerProtection() {
-  const flames=gameData.towers.filter(t=>t.type==='flame' && !(t.movingUntil>gameData.skillClock) && !t.isFrozen && t.health>0);
-  const radii=flames.map(t=>attackRange(t)**2);
-  for(const tower of gameData.towers){
-    const heater=flames.find((flame,i)=>flame.skillActive || (flame!==tower &&
-      (tower.position.x-flame.position.x)**2+(tower.position.y-flame.position.y)**2<=radii[i]));
-    const inRange=!!heater;
-    tower.isProtectedByFlame=inRange;
-    if(inRange && tower.isFrozen){
-      fieldOps.record(heater).assists++;
-      if(heater.branch==='thaw'){
-        const amount=Math.min(tower.maxHealth-tower.health,.05*tower.maxHealth);
-        tower.health+=amount;fieldOps.record(heater).healing+=amount;
-      }
-      tower.isFrozen=false;tower.frozenTimer=0;
-      soundManager.playSound('unfreezeSound');
-      createHitEffect(tower.position.x,tower.position.y,'flame');
-    }
-  }
 }
 
 function autoAuraFor(target,type){
@@ -786,7 +762,7 @@ function nearbyHits(type,center,radius,count,primary) {
 function resolveBlast(p) {
   const nuke=p.type==='howitzer', radius=nuke?1.65:.65;
   const hits=nearbyHits(p.type,p.position,radius,nuke?10:3,p.lock);
-  createExplosion(p.position.x,p.position.y,radius);
+  createExplosion(p.position.x,p.position.y,radius,p.type);
   hits.forEach((m,i)=>{
     const armored=['heavy','mech',gameData.waveSettings.bossMonster].includes(m.type);
     const damage=nuke ? p.damage : p.damage*(i ? .25 : 1)*(armored ? .55 : 1);
@@ -1475,14 +1451,14 @@ function handleProjectileHit(projectile, targetMonster = null) {
   if (projectile.isBossRocket) {
     const target = gameData.towers.find(t => t.position.x === projectile.target.x && t.position.y === projectile.target.y);
     if (target) hitTower(target, projectile.damage);
-    createExplosion(projectile.position.x, projectile.position.y, 0.75);
+    createExplosion(projectile.position.x, projectile.position.y, 0.75, 'boss');
     return;
   }
 
   if (projectile.type==='rocket'||projectile.type==='howitzer') return resolveBlast(projectile);
   // 非范围型制导弹失锁后只有落点特效，不把伤害转给远处的新目标。
   if (projectile.lostLock) {
-    createExplosion(projectile.position.x,projectile.position.y,.35);
+    createExplosion(projectile.position.x,projectile.position.y,.35,projectile.type);
     return;
   }
   switch (projectile.type) {
@@ -1540,58 +1516,6 @@ function handleProjectileHit(projectile, targetMonster = null) {
               monsterToDamage.speed = monsterToDamage.originalSpeed * newSlowFactor;
               // 延长持续时间
               monsterToDamage.slowDuration = Math.max(monsterToDamage.slowDuration, 5);
-            }
-          }
-        } else if (projectile.towerType === 'flame') {
-          // 检查是否激活了烈火焚天技能
-          if (projectile.tower && projectile.tower.skillActive && projectile.tower.burnDamage) {
-            // 烈火焚天技能：造成范围灼烧伤害
-            const burnRange = projectile.tower.burnRange || 1.5;
-            const burnDamage = projectile.tower.burnDamage * dotScale || 15;
-            const burnDuration = projectile.tower.burnDuration || 3;
-
-            // 对范围内的所有敌人造成灼烧伤害
-            nearbyHits(projectile.towerType,projectile.position,0.75,3,monsterToDamage).forEach(monster => {
-              const dx = monster.position.x - projectile.position.x;
-              const dy = monster.position.y - projectile.position.y;
-              const distance = Math.sqrt(dx * dx + dy * dy);
-
-              if (distance <= burnRange) {
-                // 造成灼烧伤害
-                damageMonster(monster, burnDamage, false, projectile.towerType,projectile.tower);
-
-                // 添加灼烧状态 - 支持叠加
-                if (!monster.isBurning) {
-                  monster.isBurning = true;
-                  monster.burnSource=projectile.tower;
-                  monster.burnDamage = burnDamage;
-                  monster.burnDuration = burnDuration;
-                  monster.burnTimer = 0;
-                  createBurnEffect(monster.position.x, monster.position.y);
-                } else {
-                  // 如果已经在燃烧，叠加伤害
-                  monster.burnDamage = Math.min(5 * burnDamage, monster.burnDamage + burnDamage);
-                  // 延长持续时间
-                  monster.burnDuration = Math.max(monster.burnDuration, burnDuration);
-                }
-              }
-            });
-
-            showFloatingText(projectile.position.x, projectile.position.y, '灼烧!', '#F59E0B');
-          } else {
-            // 普通灼烧效果：对单个怪物造成灼烧 - 支持叠加
-            if (!monsterToDamage.isBurning) {
-              monsterToDamage.isBurning = true;
-              monsterToDamage.burnSource=projectile.tower;
-              monsterToDamage.burnDamage = 10 * dotScale;
-              monsterToDamage.burnDuration = 3;
-              monsterToDamage.burnTimer = 0;
-              createBurnEffect(monsterToDamage.position.x, monsterToDamage.position.y);
-            } else {
-              // 如果已经在燃烧，叠加伤害
-              monsterToDamage.burnDamage = Math.max(monsterToDamage.burnDamage, Math.min(50 * dotScale, monsterToDamage.burnDamage + 10 * dotScale));
-              // 延长持续时间
-              monsterToDamage.burnDuration = Math.max(monsterToDamage.burnDuration, 3);
             }
           }
         } else if (projectile.towerType === 'sniper') {
@@ -1661,7 +1585,7 @@ function handleProjectileHit(projectile, targetMonster = null) {
         const damage = projectile.damage * (m === primary ? 1 : .35);
         damageMonster(m,damage,false,'anti-air',projectile.tower);
       }
-      createExplosion(x,y,0.65);
+      createExplosion(x,y,0.65,'anti-air');
       break;
     }
 
@@ -2154,9 +2078,9 @@ function advanceMonsters(sweep) {
         const tower = gameData.towers[Math.floor(frontier.combatRoll() * gameData.towers.length)];
 
         // 冻结炮台
-        if (!tower.isFrozen && !tower.isProtectedByFlame) {
+        if (!tower.isFrozen) {
           tower.isFrozen = true;
-          tower.frozenTimer = tower.type === 'flame' ? 1 : 4;
+          tower.frozenTimer = Math.max(1.5,4-.05*Math.max(0,(tower.level||1)-1));
 
           // 创建冻结效果
           createFreezeEffect(tower.position.x, tower.position.y);
@@ -2671,7 +2595,6 @@ function updateEffects(gameTime=gameData.deltaTime) {
       case 'titan_hit':
       case 'sniper_hit':
       case 'anti_air_hit':
-      case 'flame_hit':
       case 'storm_hit':
       case 'magnetic_hit':
       case 'prism_hit':

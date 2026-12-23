@@ -585,7 +585,8 @@ function auraBonus(type,level=1,active=false){
   const n=Math.min(49,Math.max(0,level-1));
   const boost=active?2:1;
   if(type==='bastion')return Math.min(.5,(.18+.10*n/49)*boost);
-  if(type==='beacon'||type==='amplifier')return ((type==='beacon' ? .18 : .16)+.004*n)*boost;
+  // 前 20 次升级每级补回 0.1 个百分点，21 级起沿用原有曲线。
+  if(type==='beacon'||type==='amplifier')return (auraStartPercent[type]*10+4*n+Math.min(n,20))*boost/1000;
   return 0;
 }
 

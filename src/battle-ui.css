@@ -1,0 +1,40 @@
+/* 战斗界面统一的状态语言，保留原有宽度和触控目标尺寸。 */
+#game-screen .ability{position:relative;overflow:hidden;border-color:#294965;background:linear-gradient(145deg,#142b43,#0e2034);transition:border-color .14s,box-shadow .14s,transform .14s}
+#game-screen .ability::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--ready,0%);background:var(--skill-tone,#65e4d0);opacity:.9;pointer-events:none}
+#game-screen .ability[data-state=ready]{border-color:#3a8d89;box-shadow:0 0 0 1px #55d9bd22}
+#game-screen .ability[data-state=unbuilt]{opacity:.72}
+#game-screen .ability[data-state=unbuilt] .skill-use-button{background:#24445a;color:#a6e6df;border-color:#3a7281}
+#game-screen .ability[data-state=blocked]{filter:saturate(.65)}
+#game-screen .ability .ability-emblem{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;background:linear-gradient(145deg,#1b3d56,#0b1829);border:1px solid #385770;box-shadow:inset 0 0 12px rgba(76,196,255,.12);border-color:color-mix(in srgb,var(--skill-tone) 55%,#26435d);box-shadow:inset 0 0 12px color-mix(in srgb,var(--skill-tone) 18%,transparent)}
+#game-screen .ability .ability-emblem svg{width:29px;height:29px;color:var(--skill-tone);filter:drop-shadow(0 0 4px rgba(76,196,255,.2));filter:drop-shadow(0 0 4px color-mix(in srgb,var(--skill-tone) 30%,transparent))}
+#game-screen .ability header{display:flex;align-items:center;gap:7px}
+#game-screen .ability header .skill-cooldown-info{margin-left:auto;font-size:11px;color:#9ec5d9;white-space:nowrap}
+#game-screen .ability .skill-actions{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:5px;margin-top:5px}
+#game-screen .ability .skill-use-button,#game-screen .ability .skill-activate-button{min-width:0}
+#game-screen .ability .skill-auto{font-size:11px;padding:5px 3px;border-radius:7px;background:#203b52;color:#b9d3e5;border:1px solid #315570}
+#game-screen .ability .skill-auto[aria-pressed=true]{color:#9bffdd;border-color:#44a794;background:#194955}
+#tower-info-screen .tower-info-header{position:relative}
+#tower-info-screen #tower-wallet{margin-left:auto;align-self:center;color:#ffd77e;font-size:12px;white-space:nowrap}
+#tower-info-screen #tower-wallet b{font-variant-numeric:tabular-nums}
+#tower-info-screen .tower-health-track{height:4px;max-width:180px;margin-top:5px;border-radius:99px;background:#0a1524;overflow:hidden}
+#tower-info-screen .tower-health-track i{display:block;width:var(--hp,100%);height:100%;background:#5de2b5;transition:width .18s}
+#tower-info-screen .tower-health-track.critical i{background:#ff766d}
+#tower-info-screen #upgrade-preview{grid-column:1/-1;border:1px solid #294963;background:#10283e;border-radius:11px;padding:10px 12px}
+#tower-info-screen #upgrade-preview header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#dceef7}
+#tower-info-screen #upgrade-preview header span{font-size:11px;color:#86b0c2}
+#tower-info-screen .upgrade-comparison{overflow:auto}
+#tower-info-screen .upgrade-comparison table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+#tower-info-screen .upgrade-comparison th,#tower-info-screen .upgrade-comparison td{padding:4px 7px;border-top:1px solid #22445d;text-align:right;white-space:nowrap}
+#tower-info-screen .upgrade-comparison th:first-child,#tower-info-screen .upgrade-comparison td:first-child{text-align:left;color:#a9c5d5}
+#tower-info-screen .upgrade-comparison th{color:#9bead9;font-weight:700}
+#tower-info-screen .upgrade-comparison td.increased{color:#ffe08b}
+#tower-info-screen .tower-info-button.short-gold{border-color:#9a624e;color:#ffae96;background:#34263a}
+@media(max-width:760px){
+  #game-screen .ability .ability-emblem{width:30px;height:30px}
+  #game-screen .ability .ability-emblem svg{width:25px;height:25px}
+  #game-screen .ability header .skill-cooldown-info{display:block;margin-left:0;grid-column:1/-1;order:5}
+  #game-screen .ability header{flex-wrap:wrap}
+  #tower-info-screen #tower-wallet{font-size:11px}
+  #tower-info-screen #upgrade-preview{padding:8px}
+  #tower-info-screen .upgrade-comparison table{font-size:11px}
+}

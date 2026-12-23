@@ -90,7 +90,7 @@ const frontier=(()=>{
   function panel(t){
     const el=$('evo-panel');
     if(!el)return;
-    const sig=[t.id,t.type,t.level,t.branch,t.mastery,gameData.towerSkins.currentSkin,gameData.waveSettings.endlessMode].join('-');
+    const sig=[t.id,t.type,t.level,t.branch,t.mastery,operations.skin(t.type),gameData.waveSettings.endlessMode].join('-');
     if(el.dataset.key===sig)return;
     el.dataset.key=sig;
     const picked=[t.branch,t.mastery].filter(Boolean);
@@ -109,7 +109,7 @@ const frontier=(()=>{
       const [branchName,branchDesc]=branchInfo(t.type,id);
       const name=document.createElement('b'),desc=document.createElement('span');
       name.textContent=branchName;desc.textContent=branchDesc;btn.append(name,desc);
-      btn.prepend(unitArt.icon('tower',t.type,t.level,undefined,lv===20?{branch:id}:{branch:t.branch,mastery:id}));
+      btn.prepend(unitArt.icon('tower',t.type,t.level,operations.skin(t.type),lv===20?{branch:id}:{branch:t.branch,mastery:id}));
       btn.onclick=()=>{
         const tower=gameData.selectedTowerForInfo;
         if(!tower||!gameData.towers.includes(tower)||!!tower.branch!==(lv===40)||!canEvolve(tower,id))return;
@@ -349,40 +349,112 @@ const frontier=(()=>{
   }
   let lines=[[]];
   function editor(){
-    main.innerHTML=`<div class="op-pair"><div><canvas id="edit-map" class="op-board"></canvas><p id="edit-msg" role="status"></p></div><div class="op-controls"><h3>路线编辑器</h3>
-      <p>点任意格放入口，再点同行或同列的拐点。最后一格为核心，也可放在地图内部。每路至少 10 格，最多 5 路，可共用核心。</p>
+    main.innerHTML=`<div class="op-pair draw-editor"><div><canvas id="edit-map" class="op-board" aria-label="手绘路线，18 列 12 行"></canvas>
+      <div id="edit-counts"></div><p id="edit-msg" role="status"></p></div><div class="op-controls"><h3>路线编辑器</h3>
+      <p>任选入口，横竖连线，末格为核心。每路至少 10 格。共用入口可分流，共用核心可合流。</p>
+      <div class="edit-reuse"><div><b>共用入口</b><div id="edit-entries"></div></div><div><b>共用核心</b><div id="edit-cores"></div></div></div>
       <div class="op-line"><button id="edit-undo">撤销</button><button id="edit-new">新增路线</button><button id="edit-clear">清空</button></div>
-      <div class="op-line"><button id="edit-in">导入地图</button><button id="edit-out">导出地图</button></div>
-      <button id="edit-play">使用地图 → 选择难度</button></div></div>`;
+      <button id="edit-play">使用地图 → 选择难度</button>
+      <div class="op-line"><button id="edit-in">导入地图</button><button id="edit-out">导出地图</button></div></div></div>`;
     const canvas=$('edit-map'),note=$('edit-msg');
     canvas.width=720;canvas.height=480;
+    const letter=i=>'ABCDE'[i];
+    const unique=points=>[...new Map(points.map(p=>[p.join(),p])).values()];
+    const same=(a,b)=>a&&a[0]===b[0]&&a[1]===b[1];
+    function useStart(p){
+      if(lines.at(-1).length)newLine();
+      lines.at(-1).push([...p]);paint();
+    }
+    function connectTo(p){
+      const r=lines.at(-1),[x,y]=r.at(-1);
+      if(x===p[0]&&y===p[1])return;
+      // 对角连接只尝试两种直角拐法，均不合法时保留原稿。
+      const options=x===p[0]||y===p[1]?[[p]]:[[[p[0],y],p],[[x,p[1]],p]];
+      let reason;
+      for(const tail of options){
+        const trial=[...lines.slice(0,-1),[...r,...tail]];
+        try{mapFrom(trial)}catch(e){reason=e;continue}
+        lines=trial;paint();return;
+      }
+      throw Error(reason.message+'，请先补一个拐点');
+    }
+    function reuse(list,kind,ready,action){
+      const bar=$(kind==='entry'?'edit-entries':'edit-cores');
+      bar.replaceChildren();
+      if(!list.length){bar.textContent=kind==='entry'?'先绘制一条路线':'路线末格会成为核心';return}
+      list.forEach((p,i)=>{
+        const b=document.createElement('button'),isEntry=kind==='entry';
+        const current=!isEntry&&same(lines.at(-1).at(-1),p);
+        b.textContent=isEntry?letter(i):i+1;
+        b.setAttribute('data-reuse-'+kind,i);
+        b.title=(isEntry?'从入口 '+b.textContent+' 另画一路':current?'当前路线终点 · 核心 '+b.textContent:'连接到核心 '+b.textContent);
+        b.setAttribute('aria-label',b.title);
+        if(current)b.setAttribute('aria-current','true');
+        b.disabled=!ready||current;
+        b.onclick=()=>run(()=>action(p));
+        bar.append(b);
+      });
+    }
     function paint(){
       const c=canvas.getContext('2d');
       c.fillStyle='#081727';c.fillRect(0,0,720,480);
       c.strokeStyle='#29415c';c.lineWidth=1;
       for(let i=0;i<216;i++)c.strokeRect(i%18*40,Math.floor(i/18)*40,40,40);
       const colors=['#65dfcc','#ffba80','#9db9ff','#f59adc','#c5df80'];
+      const arrows=new Map();
       lines.forEach((points,i)=>{
         const route=points.length?expandRoute(points):[];
         for(const [j,p] of route.entries()){
           const x=p.x*40+20,y=p.y*40+20;
           c.fillStyle=colors[i];c.globalAlpha=.4;c.fillRect(x-19,y-19,38,38);c.globalAlpha=1;
-          if(!j||j===route.length-1){
-            c.beginPath();c.arc(x,y,15,0,Math.PI*2);c.fill();
-            c.fillStyle='#0a1830';c.font='bold 20px system-ui';c.textAlign='center';c.fillText(j?'核':i+1,x,y+7);
-          }
+          const back=route[j-1],next=route[j+1];
+          if(!back||!next||j%3!==1)continue;
+          const dx=next.x-back.x,dy=next.y-back.y;
+          if(dx&&dy)continue;
+          arrows.set(p.y*18+p.x,{x,y,angle:Math.atan2(dy,dx),color:colors[i]});
         }
       });
-      const r=lines.at(-1);
-      note.textContent='路线 '+lines.length+' / 5　·　'+(r.length?expandRoute(r).length:0)+' 格　·　'+(r.length?'点击下一处拐点':'点选入口');
+      for(const {x,y,angle,color} of arrows.values()){
+        c.save();c.translate(x,y);c.rotate(angle);c.lineJoin=c.lineCap='round';
+        c.beginPath();c.moveTo(-4,-7);c.lineTo(4,0);c.lineTo(-4,7);
+        c.strokeStyle='#0b1a29aa';c.lineWidth=7;c.stroke();c.strokeStyle=color;c.lineWidth=3.5;c.stroke();
+        c.restore();
+      }
+      const r=lines.at(-1),active=lines.filter(a=>a.length),n=r.length?expandRoute(r).length:0;
+      const entries=unique(active.map(a=>a[0])),cores=unique(active.filter(a=>a.length>1).map(a=>a.at(-1)));
+      // 路线着色完成后，每个共用端点只画一个标记。
+      function marker([x,y],label,entry){
+        c.save();c.translate(40*x+20,40*y+20);
+        c.beginPath();
+        if(entry)c.arc(0,0,16,0,Math.PI*2);else c.rect(-15,-15,30,30);
+        c.fillStyle=entry?'#66efe0':'#ffcb81';c.fill();
+        c.strokeStyle='#081727';c.lineWidth=2;c.stroke();
+        c.fillStyle='#0a1830';c.font='bold 21px system-ui';c.textAlign='center';c.fillText(label,0,7);
+        c.restore();
+      }
+      entries.forEach((p,i)=>marker(p,letter(i),true));
+      cores.forEach((p,i)=>marker(p,i+1,false));
+      $('edit-counts').textContent='入口 '+entries.length+'　·　核心 '+cores.length+'　·　路线 '+active.length+' / 5';
+      const from=n?letter(entries.findIndex(p=>same(p,r[0]))):'';
+      const to=r.length>1?cores.findIndex(p=>same(p,r.at(-1)))+1:'…';
+      note.textContent='第 '+lines.length+' 路 · '+(!n?'点选入口':from+' → '+to+' · '+n+' 格'+(n<10?'　还需 '+(10-n)+' 格':''));
+      $('edit-new').disabled=lines.length>=5;
+      reuse(entries,'entry',!n||(n>=10&&lines.length<5),useStart);
+      reuse(cores,'core',n>0,connectTo);
     }
     function run(fn){try{fn()}catch(e){note.textContent=e.message}}
     canvas.onclick=e=>run(()=>{
-      const {x,y}=fieldOps.cell(canvas,e),r=lines.at(-1),last=r.at(-1);
-      if(last&&last[0]===x&&last[1]===y)return;
-      expandRoute([...r,[x,y]]);r.push([x,y]);paint();
+      const {x,y}=fieldOps.cell(canvas,e),r=lines.at(-1),p=[x,y];
+      if(same(r.at(-1),p))return;
+      if(lines.some(a=>same(a[0],p)))return useStart(p);
+      if(lines.slice(0,-1).some(a=>same(a.at(-1),p))){
+        if(!r.length)throw Error('核心不能作为入口，请另选一格');
+        return connectTo(p);
+      }
+      expandRoute([...r,p]);r.push(p);paint();
     });
-    $('edit-new').onclick=()=>run(()=>{mapFrom(lines);if(lines.length>=5)throw Error('已达到 5 条路线');lines.push([]);paint()});
+    function newLine(){mapFrom(lines);if(lines.length>=5)throw Error('已达到 5 条路线');lines.push([])}
+    $('edit-new').onclick=()=>run(()=>{newLine();paint()});
     $('edit-undo').onclick=()=>{if(lines.at(-1).length)lines.at(-1).pop();else if(lines.length>1)lines.pop();paint()};
     $('edit-clear').onclick=()=>{if(confirm('清空全部路线？')){lines=[[]];paint()}};
     $('edit-out').onclick=()=>run(()=>{mapFrom(lines);fieldDownload('终极塔防-自制战区.json',{format:'td-map-1',lines})});

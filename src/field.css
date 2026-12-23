@@ -56,6 +56,18 @@
 .op-controls input{width:55%;text-align:right}
 .op-controls .op-danger{background:#302336;color:#ffb7ac;border-color:#5c3544}
 .op-controls p{margin:0}
+.draw-editor .op-controls h3{margin:0}
+#edit-counts{margin-top:10px;color:#b7e5ef;font-size:14px;font-weight:700;text-align:center}
+#edit-msg{margin:3px 0 0;min-height:1.65em;text-align:center;color:#b6cde4}
+.edit-reuse{display:grid;gap:5px;border-block:1px solid #2a425b;padding:8px 0}
+.edit-reuse>div,.edit-reuse>div>div{display:flex;align-items:center;gap:6px;min-height:36px}
+.edit-reuse>div>div{flex:1;min-width:0;font-size:12px;color:#94adc6;gap:4px}
+.edit-reuse b{font-size:13px;min-width:4.5em;color:#65dfcc}
+.edit-reuse>div+div b{color:#ffcb81}
+.edit-reuse button{min-height:36px;min-width:0;width:min(36px,calc((100% - 16px)/5));padding:0}
+#edit-entries button{border-radius:50%;color:#78f1de;border-color:#397e7f;background:#183c44}
+#edit-cores button{color:#ffd08d;border-color:#846044;background:#3c2e27}
+#edit-cores button[aria-current=true]{color:#372312;background:#ffcb81;border-color:#ffe0ac;opacity:1}
 .op-check{border-top:1px solid #223853;min-height:52px;cursor:pointer}
 .op-check[hidden]{display:none}
 .op-check input{width:20px;accent-color:#6fdbc9}
@@ -146,6 +158,9 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 }
 @media(max-width:690px){
   .op-pair{grid-template-columns:1fr;gap:12px}
+  .draw-editor,.draw-editor .op-controls{gap:6px}
+  .draw-editor .op-controls h3{display:none}
+  .draw-editor .edit-reuse{padding-block:5px}
   .field-dialog main{padding:14px}
   .field-dialog header{padding:11px 14px}
   .field-dialog h2{font-size:19px}

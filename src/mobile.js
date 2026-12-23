@@ -95,7 +95,7 @@ function refreshQuickBuild(reset=false){
     btn.classList.toggle('over-budget',!voucher&&gameData.money<t.price);
     label.textContent=t.name;
     cost.textContent=voucher?'免费 Lv.'+voucher.level:t.price+' 金币';
-    btn.append(unitArt.icon('tower',type,voucher?.level||1),label,cost);
+    btn.append(unitArt.icon('tower',type,voucher?.level||1,operations.skin(type)),label,cost);
     btn.onclick=()=>towerSelection.querySelector('[data-id="'+type+'"]').click();
     row.append(btn);
   }

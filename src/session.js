@@ -122,9 +122,10 @@ function advanceActions(ms) {
   });
 }
 
-function sessionNotice(message) {
+function sessionNotice(message,kind='') {
   const el = document.getElementById('session-notice');
   if(!el)return;
+  el.dataset.kind=kind;
   el.textContent = message;
   el.hidden = false;
   clearTimeout(noticeTimeout);
@@ -535,6 +536,8 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     for (const key of savedFields) gameData[key] = state[key];
     comboDirty=true;
     document.getElementById('battle-intel').open=false;
+    // 旧存档仅保存各条路线，恢复时按坐标合并共用的入口。
+    map.entries=routeEndpoints(map.routes,0);
     mapConfigs[state.selectedMap] = map;
     nextLane = save.nextLane;
     for (const batch of endless) endlessQueues.add(batch);
@@ -556,6 +559,8 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     operations.bind();
     for(const t of gameData.towers)gameData.blockedCells.add(t.position.x+','+t.position.y);
     updateSpatialGrid();
+    // 读档后仍处于暂停状态，立即按当前数值重新计算邻塔光环。
+    updateSupportAuras();
     generateTowerSelection();
     generateSkillSelection();
     renderSkillSelection();

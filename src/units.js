@@ -1,6 +1,7 @@
 // 图案以中心为原点，64 单位一格。底盘固定，炮头的正 X 轴是射击方向。
 const unitArt = (() => {
   const cache = new Map(), previewCache = new Map();
+  const stationary = type => supportTowers.has(type) || type==='magnetic';
   const ink = '#060e1d', steel = '#475d79', rim = '#9eb6ce', white = '#f1fcff';
   const towerPaint = {
     capacitor:'#dda650',glaive:'#3cc4b4',energy:'#398aff', rapid:'#0dd59d', ice:'#5fd5ff', pierce:'#9268ff', laser:'#fb518f',
@@ -39,16 +40,14 @@ const unitArt = (() => {
     c.lineJoin = c.lineCap = 'round';
     const matte=kind!=='enemy';
     const pen = brushes(c, matte ? adjustColorBrightness(color||rim,-8) : color||rim,matte);
-    if (kind==='base') {
+    if (kind==='station'||kind==='station-small') {
+      stationArt(pen,type,tier,skin,build,kind==='station-small');
+    } else if (kind==='base') {
       chassis(pen);
       if (skin!=='default') {skinFrame(pen,skin);skinTexture(pen,skin,0,type)} 
     } else if (kind==='head') {
       c.save();
-      if(tier) {
-        // 支援建筑采用贴合底座的环形/护罩装甲，避免炮塔式侧甲在无炮口建筑上显得像悬挂零件。
-        if(['repair','beacon','amplifier','bastion'].includes(type)) supportArmor(pen,tier,skin,type);
-        else rankArmor(pen,tier,skin);
-      }
+      if(tier)rankArmor(pen,tier,skin);
       if(type==='capacitor'||type==='glaive')specialHead(pen,type,tier,skin,build);
       else if(build?.branch)evolvedHead(pen,type,tier,build);
       else turret(pen,type,tier);
@@ -59,7 +58,7 @@ const unitArt = (() => {
     }
     else if(form)champion(pen,form,build.twinSide??build.echo);
     else {enemy(pen,type);enemyBadge(pen,type);} 
-    if(matte){
+    if(kind==='base'||kind==='head'){
       c.save();c.globalCompositeOperation='source-atop';c.fillStyle='rgba(12,27,46,.12)';c.fillRect(-40,-40,80,80);c.restore();
     }
     canvas.addEventListener('contextlost', () => {if(store.get(key)?.canvas===canvas)store.delete(key)});
@@ -92,43 +91,6 @@ const unitArt = (() => {
       if(tier===5)path('M8 -4L18 -7L15 1L10 3Z',paint);
       c.restore();
     }
-  }
-
-  function supportArmor(p,tier,skin,type) {
-    const {c,path,line,disk,metal,dark,paint,bright,color}=p;
-    const accent=['gold','crystal','rainbow','phoenix'].includes(skin) ? bright : paint;
-    const level=tier>=5?3:tier>=3?2:1;
-    c.save();
-    c.lineJoin='round';
-    if(type==='repair') {
-      path('M-23 -12L-17 -19H17L23 -12L17 -5H-17Z',dark,ink,2);
-      line('M-17 -13H17M-13 -8H13',accent,2.4);
-      for(let i=0;i<level;i++) disk(-12+i*12,17,3.1,accent,ink,1.4);
-      if(tier>=4) line('M-8 12H8',bright,2);
-    } else if(type==='beacon') {
-      path('M-19 -13L-11 -20H11L19 -13L14 -7H-14Z',dark,ink,2);
-      for(let i=0;i<level;i++) {
-        const y=11+i*5;
-        line('M-14 '+y+'H14',accent,2.2);
-      }
-      if(tier>=4) { disk(0,17,3.5,bright,ink,1.4); line('M0 11V23',accent,2); }
-    } else if(type==='amplifier') {
-      path('M-22 -10L-14 -19H14L22 -10L14 -3H-14Z',dark,ink,2);
-      for(let i=0;i<level;i++) {
-        const x=-10+i*10;
-        path('M'+x+' 11L'+(x+4)+' 6L'+(x+8)+' 11L'+(x+4)+' 16Z',accent,ink,1.4);
-      }
-      if(tier>=4) line('M-16 21H16',bright,2.2);
-    } else {
-      path('M-23 -12L-15 -20H15L23 -12L17 -4H-17Z',dark,ink,2);
-      line('M-17 -11H17',accent,2.4);
-      for(let i=0;i<level;i++) {
-        const x=-12+i*12;
-        path('M'+x+' 10L'+(x+6)+' 4L'+(x+12)+' 10L'+(x+6)+' 18Z',metal,accent,1.5);
-      }
-      if(tier>=4) line('M-12 22H12',bright,2);
-    }
-    c.restore();
   }
 
   function brushes(c, color, matte) {
@@ -302,9 +264,8 @@ const unitArt = (() => {
     pierce:[14,12,-.18], laser:[19,11,.3], rocket:[-17,12,Math.PI],
     electro:[16,12,.4], titan:[-7,19,0], sniper:[-17,11,Math.PI],
     'anti-air':[17,15,-.25], howitzer:[10,18,0],
-    repair:[0,22,-Math.PI/2], storm:[-18,9,Math.PI], magnetic:[21,8,0],
-    prism:[-12,15,-2.3], poison:[-16,12,Math.PI], shockwave:[-18,10,2.8],
-    beacon:[0,20,-Math.PI/2], amplifier:[0,20,-Math.PI/2], bastion:[0,20,-Math.PI/2]
+    storm:[-18,9,Math.PI],
+    prism:[-12,15,-2.3], poison:[-16,12,Math.PI], shockwave:[-18,10,2.8]
   };
   function fittings(p,type,skin) {
     const {c,path,line,disk,paint,metal,dark}=p;
@@ -364,20 +325,6 @@ const unitArt = (() => {
     function rail(d,w,fill=metal) {line(d,ink,w+3);line(d,fill,w)}
     const hot=t===5?'#ffe58c':bright;
     switch(type) {
-      case 'beacon':
-        radial(3,0,()=>{
-          for(let j=0;j<t;j++)line('M-6 '+(-14-3*j)+'l6 -3 6 3',hot,2);
-        });
-        if(t>=3)disk(0,0,10,null,metal,3);
-        break;
-      case 'amplifier':
-        radial(t+1,0,()=>path('M-4 -21L0 -31L4 -21L0 -17Z',paint,hot,1.6));
-        if(t>=4)disk(0,0,15,null,hot,2);
-        break;
-      case 'bastion':
-        radial(t+2,0,()=>path('M-8 -20L-6 -27H6L8 -20Z',metal,hot,2));
-        if(t>=3)line('M-12 2V8L0 18L12 8V2',hot,3);
-        break;
       case 'hunter':
         pair(()=>{
           rail('M-17 -13L-9 -19H8L'+(14+t*3)+' -9',4,paint);
@@ -493,17 +440,6 @@ const unitArt = (() => {
         if(t>=3)disk(-3,0,13,null,hot,3);
         if(t===5)radial(4,-3,()=>path('M11 -13L15 -25L23 -16Z',hot));
         break;
-      case 'repair':
-        for(let i=0;i<(t>=3?2:1);i++){
-          c.save();if(i)c.scale(-1,1);
-          rail('M-12 14L-24 7L-26 -10',8,metal);
-          disk(-24,7,6,paint);disk(-24,7,2.5,white,null);
-          if(t>=2)rail('M-32 -19L-26 -10L-17 -18',5,hot);
-          if(t>=4){rail('M-17 13L-10 24H0',7,metal);glow(-9,23,4)}
-          c.restore();
-        }
-        if(t===5){path('M-12 -17L-16 -28L-5 -23L0 -31L5 -23L16 -28L12 -17Z',hot);glow(0,-22,3)}
-        break;
       case 'storm':
         radial(3+t,-5,()=>{
           path('M-3 -10Q-22 -23 1 -26Q-9 -19 5 -10Z',paint);
@@ -512,17 +448,6 @@ const unitArt = (() => {
         if(t>=3)disk(-5,0,11,dark,hot,3);
         glow(-5,0,t>=4?8:5);
         if(t===5)line('M18 -18Q35 0 18 18',white,4);
-        break;
-      case 'magnetic':
-        p.mirror(()=>{
-          for(let i=0;i<Math.min(t,4);i++){
-            c.save();c.translate(14,8-i*6);
-            rail('M-7 0L8 -2',3,hot);c.restore();
-          }
-          if(t>=3)path('M7 -14V-23H21V-14Z',metal);
-          if(t===5){path('M8 -21L3 -29H22L24 -20Z',paint);glow(14,-24,4)}
-        });
-        if(t>=2)glow(0,-6,6);
         break;
       case 'prism':
         radial(t+2,-3,()=>{
@@ -558,8 +483,8 @@ const unitArt = (() => {
   function evolvedHead(p,type,tier,build){
     const {c,path,line,disk,glow,paint,metal,dark,color,bright}=p;
     const b=build.branch;
-    const heavy=b==='siege'||b==='armor'||b==='restore';
-    const twin=['cadence','swarm','aura','service'].includes(b);
+    const heavy=b==='siege';
+    const twin=b==='cadence'||b==='swarm';
     function pair(fn){for(const side of [1,-1]){c.save();c.scale(1,side);fn();c.restore()}}
     function rotor(n,fn){c.save();for(let i=0;i<n;i++){fn(i);c.rotate(Math.PI*2/n)}c.restore()}
     function rail(y,end,width){
@@ -614,25 +539,6 @@ const unitArt = (() => {
         path('M-21 -11H15L35 0L15 11H-21L-28 16V-16Z',metal);
         path('M9 -11H19L37 0L19 11H9Z',paint);line('M-12 -9V9M-4 -9V9',dark,4);
       }
-    }else if(['beacon','amplifier','bastion','repair'].includes(type)){
-      disk(0,0,21,dark,ink,3);
-      if(b==='aura'||b==='thaw')rotor(6,()=>path('M-6 -16L-4 -30L6 -24L5 -15Z',paint));
-      if(b==='armor'||b==='restore')rotor(4,()=>path('M-12 -16L-10 -26H10L12 -16Z',metal));
-      if(b==='service')rotor(3,()=>{line('M0 -10V-25',metal,5);disk(0,-25,5,color)});
-      disk(0,0,16,paint,ink,2);
-      if(type==='beacon'){
-        rotor(3,()=>path('M1 -5L-11 -19L-6 -25L9 -13L6 -6Z',metal));
-        disk(0,0,7,ink,bright,2);glow(0,0,3);
-      }else if(type==='amplifier'){
-        rotor(3,()=>path('M0 -23L8 -8L0 -2L-8 -8Z',dark,white,1.6));disk(0,0,4,white);
-      }else if(type==='bastion'){
-        path('M0 -15L14 -8V4L0 18L-14 4V-8Z',dark,white,2);line('M0 -9V10M-8 -3H8',bright,4);
-      }else if(type==='repair'){
-        path('M-5 -14H5V-5H14V5H5V14H-5V5H-14V-5H-5Z',white);
-      }else{
-        path('M-12 8Q-17 -3 -2 -21L1 -6L9 -12Q19 6 5 13Q-3 17 -12 8Z','#ff843b');
-        path('M-5 10L0 -4L5 8L1 12Z','#fff3ae',null);
-      }
     }else{
       const long=['sniper','hunter','pierce'].includes(type);
       const core=()=>{
@@ -654,17 +560,12 @@ const unitArt = (() => {
           line('M-4 -13L-13 2H-4L-8 13L5 -2H-4L-1 -13',white,3);
           line('M11 -6L18 4L23 -3L31 6',bright,3);
         }
-      }else if(['storm','shockwave','magnetic'].includes(type)){
-        if(type==='magnetic'){
-          path('M29 -19H-7Q-31 0 -7 19H29V8H-3Q-13 0 -3 -8H29Z',paint);
-          line('M22 -17V-10M22 10V17',white,6);glow(1,0,4);
-        }else{
-          core();c.save();c.translate(-6,0);
-          if(type==='storm')rotor(4,()=>path('M-2 -6Q-18 -19 1 -22L7 -16Q-4 -17 4 -7Z',paint));
-          else rotor(6,()=>line('M0 -11V-16',metal,4));
-          c.restore();
-          for(const x of (type==='storm'?[16,24]:[13,21,29]))line('M'+x+' -15q11 15 0 30',bright,3.5);
-        }
+      }else if(type==='storm'||type==='shockwave'){
+        core();c.save();c.translate(-6,0);
+        if(type==='storm')rotor(4,()=>path('M-2 -6Q-18 -19 1 -22L7 -16Q-4 -17 4 -7Z',paint));
+        else rotor(6,()=>line('M0 -11V-16',metal,4));
+        c.restore();
+        for(const x of (type==='storm'?[16,24]:[13,21,29]))line('M'+x+' -15q11 15 0 30',bright,3.5);
       }else if(type==='poison'){
         muzzle(0,30,12);pair(()=>{disk(-7,-9,10,dark);disk(-7,-9,6,paint,ink,1);disk(-9,-11,2,white,null)});
         path('M18 -5L33 -10V10L18 5Z',paint);
@@ -752,32 +653,6 @@ const unitArt = (() => {
         path('M-14 -10L-27 -16L-24 -8L-37 -12L-32 -3L-38 0L-32 3L-37 12L-24 8L-27 16L-14 10Z','#b34a30');
         path('M-29 0Q-18 -4 -22 -9Q-10 -3 -15 5L-22 9L-21 4Z','#ffcd77',null);
         break;
-      case 'aura':
-        disk(-24,0,13,dark);disk(-24,0,9,paint,trim,2);disk(-24,0,5,ink);
-        line('M-28 0H-20M-24 -4V4',bright,2.6);
-        pair(()=>conduit('M-26 -12L-23 -17H-12',bright,2.5));
-        break;
-      case 'armor':
-        pair(()=>path('M-36 0V-13L-29 -21L-18 -18L-21 -9L-15 0Z',metal));
-        path('M-34 -8L-28 -13L-21 -8V8L-28 13L-34 8Z',dark);
-        line('M-30 -7L-26 -4V4L-30 7',trim,3);
-        break;
-      case 'service':
-        pair(()=>{
-          conduit('M-12 -12L-26 -17L-33 -8',metal,6);
-          disk(-26,-17,4,paint);path('M-36 -10L-37 -3L-31 -6L-25 -4L-28 -11Z',trim);
-        });
-        break;
-      case 'restore':
-        path('M-35 -13L-28 -18H-19V18H-28L-35 13Z',dark);
-        path('M-32 -10H-21V10H-32Z','#66cba9');
-        line('M-27 -6V6M-31 0H-23',white,2.8);
-        break;
-      case 'thaw':
-        disk(-25,0,12,'#24435c',metal,3);
-        c.translate(-25,0);
-        for(let i=0;i<6;i++){line('M0 0V-8M-3 -6L0 -4L3 -6','#a8edff',2);c.rotate(Math.PI/3)}
-        break;
     }
     c.restore();
     if(!mastery)return;
@@ -838,52 +713,12 @@ const unitArt = (() => {
           path('M-10 -17L-5 -26L4 -27L10 -18Z',paint);
           disk(0,-22,2.5,dark,trim,1.3);
           break;
-        case 'aura':
-          path('M-12 -18Q0 -38 16 -17Q1 -12 -12 -18Z',dark);
-          line('M-7 -20Q1 -29 10 -19',bright,2.8);
-          if(max)line('M-10 -26Q0 -37 13 -25',metal,3);
-          break;
-        case 'durability':
-          path('M-17 -18L-12 -28L2 -33L17 -27L21 -18L4 -15Z',metal);
-          path('M-11 -22L2 -28L15 -22L3 -19Z',paint,ink,1.6);
-          if(max)line('M-8 -29L2 -33L12 -29',trim,2.5);
-          break;
-        case 'repair':
-          conduit('M-11 -18V-25H12L16 -18',metal,4);
-          path('M-6 -29H9V-19H-6Z',dark);
-          line('M-2 -24H5','#77d7b6',3);
-          if(max)for(const x of [-8,11])disk(x,-24,3,metal,ink,1.5);
-          break;
         case 'link':
           // 闭合的双节点导轨，与先发制人的向前刀翼区分。
           path('M-17 -19L-11 -31H10L20 -23L14 -17L6 -21H-6L-10 -16Z',dark);
           conduit('M-11 -22L-7 -27H7L14 -22','#78dcca',3);
           for(const x of [-12,14]){disk(x,-22,5,metal);disk(x,-22,2.7,'#8bf7dc',ink,1)}
           if(max)path('M-6 -29L0 -36L6 -29L0 -25Z','#91e5d1');
-          break;
-        case 'relay':
-          conduit('M-13 -16L-4 -26H8',metal,5);
-          path('M-6 -34Q13 -36 19 -18Q-2 -16 -6 -34Z',paint);
-          line('M-2 -31L14 -21',trim,2.5);
-          disk(13,-32,4,'#96ece4');
-          if(max)line('M18 -33Q23 -31 23 -26',trim,2.6);
-          break;
-        case 'reinforced':
-          path('M-21 -20L-13 -32H14L24 -24L18 -16L5 -20H-8L-14 -16Z',metal);
-          path('M-11 -29H12L17 -24H-14Z',dark,ink,1.5);
-          for(const x of [-8,0,8])disk(x,-26,1.7,trim,null);
-          if(max)path('M-11 -31L-7 -37H9L13 -31Z',paint,ink,2);
-          break;
-        case 'medic':
-          path('M-17 -23L-5 -30H13L23 -22L13 -16H-4Z',dark);
-          line('M-10 -23H-4L0 -30L4 -17L8 -23H15','#91f2cd',3);
-          if(max)path('M-7 -30L0 -37L11 -31Z',metal);
-          break;
-        case 'reserve':
-          path('M-17 -20V-28L-11 -33H13L20 -27V-20L13 -16H-11Z',metal);
-          path('M-11 -30H12V-20H-11Z',dark,ink,1.5);
-          for(const x of [-7,0,7])line('M'+x+' -27v4','#80e6ad',4);
-          if(max)line('M-6 -35H8',trim,3);
           break;
       }
     });
@@ -1008,30 +843,6 @@ const unitArt = (() => {
       path('M-18 -6L-7 -12H5L11 -6V6L4 12H-7L-18 6Z',dark);
     }
     switch(type) {
-      case 'repair':
-        disk(0,0,20,paint);
-        path('M-6 -15H6V-6H15V6H6V15H-6V6H-15V-6H-6Z',white,'#095e4c',2);
-        break;
-      case 'beacon':
-        disk(0,0,20,dark,bright,2);
-        for(let i=0;i<3;i++){c.save();c.rotate(i*2*Math.PI/3);path('M-4 -5L0 -27L4 -5Z',paint);c.restore()}
-        disk(0,0,7,white,bright,2);
-        break;
-      case 'amplifier':
-        disk(0,0,20,dark,bright,2);
-        path('M-16 12L0 -22L16 12Z',paint,bright,2);
-        path('M-7 7L0 -10L7 7Z',white,null);
-        break;
-      case 'bastion':
-        disk(0,0,20,dark,bright,2);
-        path('M-16 -10L0 -20L16 -10V6L0 20L-16 6Z',paint,bright,2);
-        line('M0 -12V12M-10 0H10',white,3);
-        break;
-      case 'magnetic':
-        disk(0,0,18,dark);
-        path('M-20 -14H-8V4Q0 16 8 4V-14H20V4C20 29 -20 29 -20 4Z',paint);
-        line('M-14 -16V-9M14 -16V-9',white,10); glow(0,-5,4);
-        break;
       case 'hunter':
         barrel(0,34,8);
         fins('M-20 -6L-12 -17L5 -18L25 -8L4 -11L-4 -3Z');
@@ -1286,21 +1097,25 @@ const unitArt = (() => {
   }
 
   function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=gameData.towerSkins.currentSkin,build=null) {
+    const growth=level===50?1:(level%10)/10;
+    if(stationary(type)){
+      // 固定建筑整座缓存，朝向和后坐力不参与绘制。覆盖范围小图使用格子单位。
+      const compact=size>1&&size<27;
+      stamp(c,compact?'station-small':'station',type,x,y,size*(.965+.035*growth),Math.floor(level/10),skin,build);
+      return;
+    }
     stamp(c,'base',type,x,y,size,0,skin);
     if(level>1){
       c.save();c.beginPath();
-      c.arc(x,y,size*.422,.13*Math.PI,(.13+.72*(level===50?1:(level%10)/10))*Math.PI);
+      c.arc(x,y,size*.422,.13*Math.PI,(.13+.72*growth)*Math.PI);
       c.strokeStyle='#0a162a';c.lineWidth=size*.072;c.stroke();
       c.strokeStyle=level===50?'#d3ad65':'#8caec2';c.lineWidth=size*.036;c.stroke();c.restore();
     }
     c.save();
     c.translate(x,y);
     c.rotate(angle);
-    {
-      const growth=level===50?1:(level%10)/10;
-      const scale=.925+.075*growth+.012*Math.floor(level/10);
-      c.scale(scale,scale);
-    }
+    const scale=.925+.075*growth+.012*Math.floor(level/10);
+    c.scale(scale,scale);
     stamp(c,'head',type,-recoil,0,size,Math.floor(level/10),skin,build);
     c.restore();
   }
@@ -1312,8 +1127,8 @@ const unitArt = (() => {
     canvas.setAttribute('aria-hidden','true');
     const c = canvas.getContext('2d');
     if(kind==='enemy') stamp(c,kind,type,56,56,96,0,skin,build);
-    else drawTower(c,type,56,56,94,['repair','magnetic'].includes(type)?0:-Math.PI/6,0,level,skin,build);
+    else drawTower(c,type,56,56,94,-Math.PI/6,0,level,skin,build);
     return canvas;
   }
-  return {stamp,drawTower,icon,enemyPaint};
+  return {stamp,drawTower,icon,enemyPaint,stationary};
 })();

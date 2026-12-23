@@ -17,6 +17,8 @@ const operations=(()=>{
     $('field-choice')?.close();
   }
   function bind(){
+    // 兼容旧版本含闸门的存档。闸门不再生成，载入时静默移除旧标记。
+    if(Array.isArray(op()?.sites))op().sites=op().sites.filter(s=>s.id!=='gate'&&Object.hasOwn(keys,s.id));
     if(isolated()&&!frontier.practice&&!backup){
       backup={achievements:g.achievements,towerSkins:g.towerSkins};Object.assign(g,structuredClone(backup));
     }
@@ -259,7 +261,7 @@ const operations=(()=>{
     if(o.goldKills!=null&&(!Number.isSafeInteger(o.goldKills)||o.goldKills<0))return false;
     if(o.chestGold!=null&&(!Number.isSafeInteger(o.chestGold)||o.chestGold<0))return false;
     if(o.route&&(!Array.isArray(o.route)||o.mode!=='convoy'||o.route.length<2||o.route.some((p,i)=>p.x!==m.path[i]?.x||p.y!==m.path[i]?.y)))return false;
-    if(o.sites&&(!Array.isArray(o.sites)||o.sites.length>12||o.sites.some(a=>!index(a.x,18)||!index(a.y,12)||!Object.hasOwn(keys,a.id)||m.routes.some(r=>r.some(p=>p.x===a.x&&p.y===a.y)))))return false;
+    if(o.sites&&(!Array.isArray(o.sites)||o.sites.length>12||o.sites.some(a=>{const legacyGate=a.id==='gate';return !index(a.x,18)||!index(a.y,12)||(!legacyGate&&!Object.hasOwn(keys,a.id))||(!legacyGate&&m.routes.some(r=>r.some(p=>p.x===a.x&&p.y===a.y)))})))return false;
     return s.monsters.every(b=>!b.parts||Array.isArray(b.parts)&&b.parts.length===parts[b.form]?.length&&b.parts.every((p,i)=>p.label===parts[b.form][i]&&p.hp>=0&&p.hp<=p.max&&Number.isFinite(p.max)));
   }
   // 外观只读取已结算的档案，随机搭配在开战前确定，不消耗战斗随机数。
@@ -329,7 +331,14 @@ const operations=(()=>{
     c.restore();
   }
   function action(c,t,x,y,s,angle,v){
-    const pin=wardrobe.pins?.[t.type];if(pin){c.fillStyle=pin===2?'#ffda70':'#cedde5';c.fillRect(x-.35*s,y+.25*s,s*.15,s*.09)}
+    const fixed=unitArt.stationary(t.type);
+    const pin=wardrobe.pins?.[t.type];
+    if(pin){
+      c.fillStyle=pin===2?'#ffda70':'#cedde5';
+      c.fillRect(x-.35*s,y+.25*s,s*.15,s*.09);
+      if(fixed)c.fillRect(x+.20*s,y+.25*s,s*.15,s*.09);
+    }
+    if(fixed)return; // 维修脉冲和磁场已有独立特效，固定设施没有转向炮口。
     if(v<0||v>=1||!frontier.detail()||g.gameSpeed>=8)return;
     const k=Math.sin(Math.PI*v),id=skin(t.type);c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s);c.strokeStyle='#bbdeebaa';c.lineWidth=.035;
     c.beginPath();for(const sign of [-1,1]){const a=sign*(.15+.08*k);

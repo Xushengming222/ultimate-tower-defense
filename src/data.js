@@ -2,6 +2,11 @@
 const CORE_SHIELD_CAP = 100;
 const BOSS_CORE_DAMAGE = 200;
 const CAMPAIGN_WAVES=50;
+const auraStartPercent={beacon:16,amplifier:14};
+function auraDescription(type){
+  const stat=type==='beacon'?'攻速':'伤害',base=auraStartPercent[type];
+  return `范围内其他建筑${stat}初始提升${base}%（技能期间${base*2}%），随等级成长，同类只取最强`;
+}
 const gameData = {
   // 游戏状态
   gameState: 'menu', // menu, difficulty, admin-password, admin, encyclopedia, game, game-over, victory, achievements, stats
@@ -189,8 +194,8 @@ const gameData = {
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: editionCost(110, 1100), special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: editionCost(75, 750), special: '中毒5秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
     { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: editionCost(85, 850), special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' },
-    { id: 'beacon', name: '速率信标', range: 4, damage: 0, fireRate: 2, price: editionCost(90, 900), special: '为范围内其他建筑提供攻速光环，基础提升18%，随等级成长，不能攻击' },
-    { id: 'amplifier', name: '增幅棱镜', range: 4, damage: 0, fireRate: 2, price: editionCost(110, 1100), special: '为范围内其他建筑提供伤害光环，基础提升16%，随等级成长，不能攻击' },
+    { id: 'beacon', name: '速率信标', range: 4, damage: 0, fireRate: 2, price: editionCost(90, 900), special: auraDescription('beacon') },
+    { id: 'amplifier', name: '增幅棱镜', range: 4, damage: 0, fireRate: 2, price: editionCost(110, 1100), special: auraDescription('amplifier') },
     { id: 'bastion', name: '护卫穹顶', range: 4, damage: 0, fireRate: 2, price: editionCost(105, 1050), special: '为范围内其他建筑提供减伤光环，基础减少18%受击伤害，随等级成长，不能攻击' }
   ],
 
@@ -421,12 +426,21 @@ function expandRoute(points) {
 }
 
 function makeMap(name, color, ...lanes) {
-  const routes = lanes.map(expandRoute);
-  const cores = [...new Map(routes.map(route => {
-    const core = route.at(-1);
-    return [core.x + ',' + core.y, core];
-  })).values()];
-  return {name, color, cores, gridSize: {width: 18, height: 12}, path: routes[0] || [], routes, blockedCells: new Set()};
+  return mapFromRoutes(name,color,lanes.map(expandRoute));
+}
+
+function mapFromRoutes(name, color, routes) {
+  const entries=routeEndpoints(routes,0),cores=routeEndpoints(routes,-1);
+  return {name, color, entries, cores, gridSize: {width: 18, height: 12}, path: routes[0] || [], routes, blockedCells: new Set()};
+}
+
+function routeEndpoints(routes,index){
+  const unique=new Map();
+  for(const route of routes){
+    const p=route.at(index);
+    unique.set(p.x+','+p.y,p);
+  }
+  return [...unique.values()];
 }
 
 const mapConfigs = {
@@ -494,12 +508,19 @@ for (const [id,[name,color,description,...lanes]] of Object.entries(extraMaps)) 
 }
 
 // 按顺序配对两端，较少的一侧轮流复用，避免改变每波出怪总数。
-function branchedMap(length,entries,cores) {
+function routeScaffold(length,entries,cores) {
   const choose=list=>list[Math.floor(Math.random()*list.length)];
   const offsets=[[],[0],[-4,2],[-4,0,4],[-4,-2,2,4],[-4,-2,0,2,4]];
-  const center=choose([4,5,6,7]);
+  // 两个方向都从可达的行列范围取样。超长图需要较宽的主干区。
+  const verticalAxis=length<=65 && Math.random()<.46;
+  const width=verticalAxis?12:18, height=verticalAxis?18:12;
+  const center=cores===1&&length>=20?Math.floor(Math.random()*height):
+    4+Math.floor(Math.random()*(height-8));
   const flipX=Math.random()<.5, flipY=Math.random()<.5;
-  const point=(x,y)=>[flipX?17-x:x,flipY?11-y:y];
+  const point=(x,y)=>{
+    if(verticalAxis)[x,y]=[y,x];
+    return [flipX?17-x:x,flipY?11-y:y];
+  };
   const count=Math.max(entries,cores);
   const pairs=Array.from({length:count},(_,i)=>[
     offsets[entries][Math.floor((i+.5)*entries/count)],
@@ -514,7 +535,7 @@ function branchedMap(length,entries,cores) {
       function walk(x,y,left){
         const key=x+','+y;
         if(!left)return x===0 && y===target && !!path.push(point(x,y));
-        if(x<1||x>17||y<0||y>11||x+Math.abs(y-target)>left||
+        if(x<1||x>=width||y<0||y>=height||x+Math.abs(y-target)>left||
           used.has(key)||(path.length && blocked.has(key)))return false;
         path.push(point(x,y));used.add(key);
         const dy=y<target?1:-1;
@@ -527,17 +548,23 @@ function branchedMap(length,entries,cores) {
     return makeMap('随机地图','#ff995f',...lanes);
   }
   // 每列只走一个方向。最短走法直达终点行，最长走法交替触及上下边界。
+  // 单核心可以直接抵达，也可在靠边两列转向。先扣除这一段，再分配主干长度。
+  const exits=[];
+  const reach=Math.min(6,length-9);
+  for(let i=0;i<height;i++)if(Math.abs(i-center)<=reach)exits.push(i);
+  const goal=cores===1?choose(exits):center;
+  const tail=cores===1?Math.abs(goal-center):4;
   function possible(cols,row,end,left) {
     if(!cols)return row===end && left===0;
     const direct=Math.abs(row-end);
-    const max=(cols-1)*11+(cols%2?direct:Math.abs(11-row-end));
+    const max=(cols-1)*(height-1)+(cols%2?direct:Math.abs(height-1-row-end));
     return left>=direct && left<=max && (left-direct)%2===0;
   }
   const options=[];
   for(let extra=4;extra<=8;extra++) {
-    for(let join=4;join<=17-extra;join++){
-      const vertical=length-1-join-extra-4;
-      for(let end=4;end<=7;end++){
+    for(let join=4;join<width-extra;join++){
+      const vertical=length-1-join-extra-tail;
+      for(let end=4;end<height-4;end++){
         if(possible(join-3,center,end,vertical))options.push({extra,join,vertical,end});
       }
     }
@@ -548,7 +575,7 @@ function branchedMap(length,entries,cores) {
   for(let x=3;x<join;x++){
     trunk.push(point(x,row));
     const choices=[];
-    for(let next=0;next<12;next++){
+    for(let next=0;next<height;next++){
       if(possible(join-x-1,next,end,left-Math.abs(next-row)))choices.push(next);
     }
     const next=choose(choices);
@@ -558,10 +585,15 @@ function branchedMap(length,entries,cores) {
   }
   trunk.push(point(join,end));
   trunk.reverse();
+  const exitColumn=Math.random()<.5?1:2;
   const lanes=pairs.map(([u,v])=>{
     const turn=join+extra-Math.abs(u);
     const route=[point(turn,end+u),point(turn,end),...trunk,point(2,center)];
-    // 任意出口距汇合点均为六步，核心位于地图边界。
+    if(cores===1){
+      route.push(point(exitColumn,center),point(exitColumn,goal),point(0,goal));
+      return route;
+    }
+    // 多核路线的任意出口距汇合点均为六步，核心位于地图边界。
     if(!v)route.push(point(2,center+2),point(1,center+2),point(1,center));
     else if(Math.abs(v)===2)route.push(point(2,center+v*1.5),point(1,center+v*1.5),point(1,center+v));
     else route.push(point(2,center+v));
@@ -571,11 +603,121 @@ function branchedMap(length,entries,cores) {
   return makeMap('随机地图','#ff995f',...lanes);
 }
 
+// 在不同位置分流，再从汇合格反向生长等长支路。共用入口的路线整组修改，
+// 其余路线和保留段均标为不可用，所以任何一次尝试都不会截断其他入口。
+const routeNeighbors=Array.from({length:216},(_,i)=>
+  [i%18?i-1:-1,i%18<17?i+1:-1,i-18,i+18].filter(j=>j>=0&&j<216));
+function growEntrance(group,others,attempts){
+  const reserved=new Uint8Array(216);
+  const main=group[0];
+  const peers=[...new Set(others.map(l=>l[0]))];
+  let limit=Math.min(main.length-2,26);
+  for(let i=1;i<=limit;i++)if(group.some(l=>l[i]!==main[i])){limit=i-1;break}
+  if(!limit)return false;
+  const fixed=new Uint8Array(216);
+  for(const lane of others)for(const p of lane)fixed[p]=1;
+  let best=null,bestScore=-Infinity;
+  for(let attempt=0;attempt<attempts;attempt++){
+    const depth=1+Math.floor(Math.random()*Math.min(limit,[5,12,26][attempt%3]));
+    reserved.set(fixed);
+    for(const lane of group)for(let i=depth;i<lane.length;i++)reserved[lane[i]]=1;
+    const arm=[];
+    let at=main[depth],dir=at-main[depth+1],bends=0,crowd=0;
+    for(let i=0;i<depth;i++){
+      let pick=-1,high=-Infinity,touch=0;
+      for(const step of routeNeighbors[at]){
+        if(reserved[step])continue;
+        let near=-1;
+        for(const adj of routeNeighbors[step])near+=reserved[adj];
+        const merit=Math.random()*3+(step-at===dir?1.25:0)-near*1.9;
+        if(merit>high){high=merit;pick=step;touch=near}
+      }
+      if(pick<0)break;
+      if(dir!==pick-at)bends++;
+      dir=pick-at;at=pick;reserved[at]=1;arm.push(at);crowd+=touch;
+    }
+    if(arm.length!==depth||at===main[0])continue;
+    const x=at%18,y=Math.floor(at/18);
+    let gap=8;
+    for(const p of peers)gap=Math.min(gap,Math.hypot(p%18-x,Math.floor(p/18)-y));
+    if(gap<2)continue;
+    if(peers.length===1&&(peers[0]%18===x||Math.floor(peers[0]/18)===y))continue;
+    if(peers.length>1){
+      const dx=peers[0]%18-x,dy=Math.floor(peers[0]/18)-y;
+      if(peers.every(p=>(p%18-x)*dy===(Math.floor(p/18)-y)*dx))continue;
+    }
+    const score=Math.random()*4+gap*.85+Math.min(depth,12)*.21-bends*.52-crowd*1.2;
+    if(score>bestScore){best=arm;bestScore=score}
+  }
+  if(!best)return false;
+  for(const lane of group)for(let i=0;i<best.length;i++)lane[i]=best[best.length-i-1];
+  return true;
+}
+
+// 从外围核心向棋盘另一侧铺设长路线，给最后几排预留分叉空间。
+// 折返点随行变化。剩余容量允许时隔行留出建塔带。
+function borderSpine(length){
+  const transpose=Math.random()<.5,w=transpose?12:18,h=transpose?18:12;
+  const flipX=Math.random()<.5,flipY=Math.random()<.5;
+  const margin=transpose?2:3,minRow=w-2*margin;
+  const inset=()=>Math.floor(Math.random()*(margin+1));
+  const lane=[];
+  let x=inset(),y=0,dir=1;
+  function add(){
+    const a=flipX?w-1-x:x,b=flipY?h-1-y:y;
+    lane.push(transpose?18*a+b:18*b+a);
+  }
+  add();
+  while(lane.length<length){
+    const turn=dir>0?w-1-inset():inset();
+    while(x!==turn&&lane.length<length){x+=dir;add()}
+    const need=Math.ceil((length-lane.length)/minRow);
+    const gap=y+2+need<=h-3&&Math.random()<.56?2:1;
+    for(let i=0;i<gap&&lane.length<length;i++){y++;add()}
+    dir=-dir;
+  }
+  return lane.reverse();
+}
+
+function branchedMap(length,entries,cores) {
+  const cells=route=>route.map(p=>18*p.y+p.x);
+  const assemble=lanes=>mapFromRoutes('随机地图','#ff995f',
+    lanes.map(lane=>lane.map(i=>({x:i%18,y:Math.floor(i/18)}))));
+  // 单核图还可以从一条完整的横向或纵向主路生长出其余入口。
+  // 空地不足时，改用预留了所有端点的骨架，避免无限重试。
+  if(cores===1&&Math.random()<.76){
+    const tree=[length>=28&&Math.random()<.62?borderSpine(length):cells(singleRouteMap(length).path)];
+    while(tree.length<entries){
+      const next=tree[Math.floor(Math.random()*tree.length)].slice();
+      if(!growEntrance([next],tree,28))break;
+      tree.push(next);
+    }
+    if(tree.length===entries)return assemble(tree);
+  }
+  const base=routeScaffold(length,entries,cores);
+  const lanes=base.routes.map(cells);
+  const groups=new Map();
+  for(const lane of lanes){
+    if(!groups.has(lane[0]))groups.set(lane[0],[]);
+    groups.get(lane[0]).push(lane);
+  }
+  const order=[...groups.values()];
+  for(let i=order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  for(const group of order)growEntrance(group,lanes.filter(l=>!group.includes(l)),14);
+  return assemble(lanes);
+}
+
 // 单入口地图保留横向和纵向两类折返。
 function generateRandomMap(length, entries = 1, cores = 1) {
   if (!Number.isInteger(length) || length < 10 || length > 114) throw RangeError('路径长度须为 10–114 格');
   for(const n of [entries,cores])if(!Number.isInteger(n)||n<1||n>5)throw RangeError('入口和核心数量须为 1–5');
-  if (entries>1 || cores>1) return branchedMap(length,entries,cores);
+  return entries>1||cores>1 ? branchedMap(length,entries,cores) : singleRouteMap(length);
+}
+
+function singleRouteMap(length) {
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const vertical = Math.random() < 0.5;
   const width = vertical ? 12 : 18;
@@ -645,9 +787,12 @@ function routeLayoutScore(map,style) {
       if((a.x-b.x)!==(b.x-c.x)||(a.y-b.y)!==(b.y-c.y))turns++;
     }
   }
-  const starts=map.routes.map(r=>r[0]),cores=map.cores;
+  const starts=map.entries,cores=map.cores;
   const pairGap=(list)=>list.length<2?8:Math.min(...list.flatMap((a,i)=>list.slice(i+1).map(b=>Math.hypot(a.x-b.x,a.y-b.y))));
   const startGap=pairGap(starts),coreGap=pairGap(cores);
+  let span=0;
+  for(const a of starts)for(const b of starts)span+=Math.hypot(a.x-b.x,a.y-b.y);
+  span/=Math.max(1,starts.length*(starts.length-1));
   const maxTraffic=Math.max(...traffic),usable=216-occupied.size;
   let localCoverage=0;
   for(let k=0;k<216;k++)if(!traffic[k]) {
@@ -661,19 +806,40 @@ function routeLayoutScore(map,style) {
   // 入口和核心必须有呼吸空间，避免第一眼看起来像一条直线。
   const endpointPenalty=Math.max(0,2-startGap)*8+Math.max(0,2-coreGap)*8;
   if(style==='cluster') return localCoverage*1.6+maxTraffic*2+turns*.08+usable*.03-endpointPenalty;
-  if(style==='spread') return usable*.22+startGap*1.5+coreGap*1.5+turns*.08-localCoverage*.85-maxTraffic*1.8-endpointPenalty;
-  return usable*.1+turns*.12+startGap+coreGap-localCoverage*.15-maxTraffic*.35-endpointPenalty;
+  if(style==='spread') return usable*.22+span*2.5+startGap*1.5+coreGap*1.5+turns*.08-localCoverage*.85-maxTraffic*1.8-endpointPenalty;
+  return usable*.1+span*.75+turns*.12+startGap+coreGap-localCoverage*.15-maxTraffic*.35-endpointPenalty;
+}
+
+// 两两间距不受端点编号、整体平移和镜像影响，换图时优先排除同形入口。
+function entryShape(map){
+  const distances=[];
+  map.entries.forEach((a,i)=>{
+    for(let j=0;j<i;j++){
+      const b=map.entries[j];
+      distances.push((a.x-b.x)**2+(a.y-b.y)**2);
+    }
+  });
+  return distances.sort((a,b)=>a-b).join(',');
+}
+
+// 区分横向铺开、纵向分布和四周散开，避免长图连续把入口挤在同一条窄带里。
+function entryAxis(map){
+  const xs=map.entries.map(p=>p.x),ys=map.entries.map(p=>p.y);
+  const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
+  return width>height*1.3?'horizontal':height>width*1.3?'vertical':'mixed';
 }
 
 // 在满足相同端点数和长度的候选中，按建造空间、端点分散和路线形状选图。
 function chooseRouteLayout(length,entries,cores,style,previous) {
   let best,merit=-Infinity;
-  const signature=previous && JSON.stringify(previous.routes);
-  const attempts=style==='any'?6:18;
+  const shape=entries>1&&previous?.entries?.length===entries?entryShape(previous):null;
+  const axis=shape&&entries>=4&&style==='any'?entryAxis(previous):null;
+  const signature=entries===1&&previous&&JSON.stringify(previous.routes);
+  const attempts=style==='any'?(entries>=4?9:6):18;
   for(let i=0;i<attempts;i++) {
     const map=generateRandomMap(length,entries,cores);
-    if(signature===JSON.stringify(map.routes) && (best || i<4))continue;
-    const score=routeLayoutScore(map,style);
+    const same=shape!==null?shape===entryShape(map):signature&&signature===JSON.stringify(map.routes);
+    const score=routeLayoutScore(map,style)-(same?10000:0)-(axis&&axis===entryAxis(map)?11:0);
     if(score>merit){best=map;merit=score}
   }
   return best;
@@ -707,8 +873,6 @@ const baseTowerHealth = 2000;
   const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮同时发射5枚火箭弹',
     magnetic:'10秒内减速提升至45%，牵引距离提升至1.6格',prism:'10秒内最多折射4次，伤害提升50%',
     poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标'};
-  info.beacon='范围内建筑攻速提升18%，技能期间提升36%';
-  info.amplifier='范围内建筑伤害提升16%，技能期间提升32%';
   info.bastion='邻塔减伤18%至28%，技能期间36%至50%，同类只取最强';
   for (const t of gameData.towerTypes) if (info[t.id]) t.special=info[t.id];
   skills.beacon='10秒内信标攻速光环翻倍';

@@ -2003,6 +2003,29 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 .ability header span {margin-left:auto}
 .ability kbd {background:#0a1526;border:1px solid #425877;padding:1px 4px;border-radius:4px;color:#c3d1e8}
 .ability header i {color:var(--accent);font-size:18px;text-align:center;width:23px}
+.skill-glyph {
+  display:block;flex:none;width:38px;height:38px;border-radius:10px;overflow:hidden;
+  border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 44%,#1f344a);
+  background:#0a1a2d;background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,currentColor 19%,#0a182a),#091728 76%);
+}
+#player-skills-encyclopedia .skill-glyph {width:52px;height:52px;float:right;margin:0 0 7px 12px}
+#player-skills-encyclopedia .skill-glyph+h3::before {content:none}
+#game-screen .player-skill-option.ability {
+  --accent:var(--skill-tone);--ink:#0b1d31;
+  background:linear-gradient(125deg,color-mix(in srgb,var(--skill-tone) 10%,#13263d),#122239 72%);
+  border-color:color-mix(in srgb,var(--skill-tone) 22%,#233d57);
+}
+#game-screen .player-skill-option.ability:hover {border-color:var(--skill-tone)}
+#game-screen .player-skill-option header {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;align-items:center;
+}
+#game-screen .player-skill-option .skill-glyph {grid-row:1/3;margin:0}
+#game-screen .player-skill-option h3 {white-space:nowrap}
+#game-screen .player-skill-option .skill-level {grid-area:1/3/2/4;font-variant-numeric:tabular-nums}
+#game-screen .player-skill-option .skill-cooldown-info {grid-area:2/2/3/4;color:#c2d7eb}
+#game-screen .player-skill-option .skill-use-button:not(:disabled) {
+  background:color-mix(in srgb,var(--skill-tone) 78%,#cedff3)!important;
+}
 #game-screen .ability .unit-icon {position:static;float:none;margin:0;width:28px;height:28px;flex:none}
 #game-screen .ability p {font:500 12px/1.4 system-ui;color:#b2c6de;margin:0}
 .ability footer {justify-content:space-between;border-top:1px solid #ffffff16;padding-top:6px}

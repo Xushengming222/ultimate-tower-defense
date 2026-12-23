@@ -61,7 +61,8 @@ const command=(()=>{
     document.querySelector('.mission-modifiers').hidden=$('modifier-help').hidden=fixed(key);
     const auto=$('gold-auto-toggle'),row=$('gold-auto-row'),autoNote=$('gold-auto-note');
     if(auto&&row){const visible=key==='gold';row.hidden=!visible;if(autoNote)autoNote.hidden=!visible;auto.disabled=!visible;}
-    $('lane-summary').textContent=`${m.routes.length} 条路线 · ${m.routes.length>1?'最短 ':''}${Math.min(...m.routes.map(r=>r.length-1))} 格 · `;
+    const lengths=m.routes.map(r=>r.length),shortest=Math.min(...lengths),longest=Math.max(...lengths);
+    $('lane-summary').textContent=`${m.routes.length} 条路线 · ${shortest===longest?shortest:shortest+'–'+longest} 格 · `;
   }
   function screen(state){
     if(state!=='game'){document.body.classList.remove('focus-play');const f=$('layout-prefs')?.querySelector('button');if(f)f.textContent='沉浸模式'+(isMobileVersion?'':'  ·  `')}

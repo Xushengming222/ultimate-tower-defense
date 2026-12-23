@@ -768,7 +768,9 @@ ${gameControls}
       <div class="tower-info" role="dialog" aria-modal="true" aria-labelledby="tower-info-name">
         <div class="tower-info-header">
           <div><h2 id="tower-info-name">能量炮</h2>
-          <div class="tower-level-line">等级 <span id="tower-info-level">1</span></div></div>
+          <div class="tower-level-line">等级 <span id="tower-info-level">1</span></div>
+          <div class="tower-health-track" aria-hidden="true"><i></i></div></div>
+          <span id="tower-wallet"><i class="fa fa-money" aria-hidden="true"></i> <b></b></span>
           <button class="close-button" id="close-tower-info" aria-label="关闭建筑详情">✕</button>
         </div>
         <div class="tower-info-body">
@@ -783,6 +785,10 @@ ${gameControls}
           <p id="tower-skill-description-container"><span id="tower-skill-description"></span> <span id="tower-skill-upgrade-cost"></span></p>
         </section>
         <section id="tower-growth" aria-label="建筑进化"></section>
+        <section id="upgrade-preview" aria-label="升级收益预览" hidden>
+          <header><strong>升级预览</strong><span>按当前增益计算</span></header>
+          <div class="upgrade-comparison"></div>
+        </section>
         <section id="aim-panel" aria-label="索敌设置">
           <div class="aim-caption"><strong>索敌优先级</strong><span id="aim-status" role="status"></span></div>
           <div class="aim-options">

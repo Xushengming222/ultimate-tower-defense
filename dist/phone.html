@@ -591,6 +591,9 @@ video {
 .block {
   display: block;
 }
+.inline {
+  display: inline;
+}
 .flex {
   display: flex;
 }
@@ -2891,6 +2894,29 @@ canvas.unit-icon { width: 46px; height: 46px; image-rendering:auto; pointer-even
 .ability header span {margin-left:auto}
 .ability kbd {background:#0a1526;border:1px solid #425877;padding:1px 4px;border-radius:4px;color:#c3d1e8}
 .ability header i {color:var(--accent);font-size:18px;text-align:center;width:23px}
+.skill-glyph {
+  display:block;flex:none;width:38px;height:38px;border-radius:10px;overflow:hidden;
+  border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 44%,#1f344a);
+  background:#0a1a2d;background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,currentColor 19%,#0a182a),#091728 76%);
+}
+#player-skills-encyclopedia .skill-glyph {width:52px;height:52px;float:right;margin:0 0 7px 12px}
+#player-skills-encyclopedia .skill-glyph+h3::before {content:none}
+#game-screen .player-skill-option.ability {
+  --accent:var(--skill-tone);--ink:#0b1d31;
+  background:linear-gradient(125deg,color-mix(in srgb,var(--skill-tone) 10%,#13263d),#122239 72%);
+  border-color:color-mix(in srgb,var(--skill-tone) 22%,#233d57);
+}
+#game-screen .player-skill-option.ability:hover {border-color:var(--skill-tone)}
+#game-screen .player-skill-option header {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;align-items:center;
+}
+#game-screen .player-skill-option .skill-glyph {grid-row:1/3;margin:0}
+#game-screen .player-skill-option h3 {white-space:nowrap}
+#game-screen .player-skill-option .skill-level {grid-area:1/3/2/4;font-variant-numeric:tabular-nums}
+#game-screen .player-skill-option .skill-cooldown-info {grid-area:2/2/3/4;color:#c2d7eb}
+#game-screen .player-skill-option .skill-use-button:not(:disabled) {
+  background:color-mix(in srgb,var(--skill-tone) 78%,#cedff3)!important;
+}
 #game-screen .ability .unit-icon {position:static;float:none;margin:0;width:28px;height:28px;flex:none}
 #game-screen .ability p {font:500 12px/1.4 system-ui;color:#b2c6de;margin:0}
 .ability footer {justify-content:space-between;border-top:1px solid #ffffff16;padding-top:6px}
@@ -3877,6 +3903,7 @@ canvas {
 }
 #game-screen .mobile-panel-header {z-index:25!important;padding:4px 10px 4px 16px!important;background:#132943!important}
 #game-screen .mobile-panel-header h3 {font-size:16px!important}
+body:has(.mobile-panel:not(.hidden)) #session-notice[data-kind=intro]{display:none}
 #game-screen .mobile-panel-close {width:44px;height:44px;font-size:20px!important}
 #game-screen .mobile-panel :is(#tower-selection,#skill-selection,#player-skills) {
   grid-template-columns:repeat(auto-fit,minmax(min(148px,46%),1fr))!important;
@@ -3889,6 +3916,11 @@ canvas {
 #game-screen .mobile-panel .tower-option p:first-of-type {color:#ffd891;font-weight:700}
 #game-screen .ability {padding:9px;margin:0;min-width:0}
 #game-screen .ability header {min-height:33px}
+#game-screen .player-skill-option header {column-gap:6px}
+#game-screen .player-skill-option .skill-glyph {width:33px;height:33px;border-radius:9px}
+#game-screen .player-skill-option h3 {grid-column:2/4}
+#game-screen .player-skill-option .skill-level {grid-row:2;font-size:11px}
+#game-screen .player-skill-option .skill-cooldown-info {grid-column:2/3;font-size:11px;white-space:nowrap}
 #game-screen .ability button,#upgrade-regen {min-height:40px}
 #game-screen .ability .skill-upgrade-button {min-width:40px}
 #game-screen .skill-actions {grid-template-columns:1fr 1fr;gap:4px}
@@ -3994,6 +4026,8 @@ canvas {
   #game-screen .ability header h3::after {display:none}
   #game-screen .ability {padding:7px}
   #game-screen .ability .unit-icon {width:20px;height:20px}
+  #game-screen .player-skill-option .skill-glyph {width:27px;height:27px;border-radius:7px}
+  #game-screen .player-skill-option header {column-gap:4px}
   #game-screen .ability header {gap:3px}
   #pause-tools strong {font-size:12px}
 }
@@ -4067,6 +4101,18 @@ canvas {
 .op-controls input{width:55%;text-align:right}
 .op-controls .op-danger{background:#302336;color:#ffb7ac;border-color:#5c3544}
 .op-controls p{margin:0}
+.draw-editor .op-controls h3{margin:0}
+#edit-counts{margin-top:10px;color:#b7e5ef;font-size:14px;font-weight:700;text-align:center}
+#edit-msg{margin:3px 0 0;min-height:1.65em;text-align:center;color:#b6cde4}
+.edit-reuse{display:grid;gap:5px;border-block:1px solid #2a425b;padding:8px 0}
+.edit-reuse>div,.edit-reuse>div>div{display:flex;align-items:center;gap:6px;min-height:36px}
+.edit-reuse>div>div{flex:1;min-width:0;font-size:12px;color:#94adc6;gap:4px}
+.edit-reuse b{font-size:13px;min-width:4.5em;color:#65dfcc}
+.edit-reuse>div+div b{color:#ffcb81}
+.edit-reuse button{min-height:36px;min-width:0;width:min(36px,calc((100% - 16px)/5));padding:0}
+#edit-entries button{border-radius:50%;color:#78f1de;border-color:#397e7f;background:#183c44}
+#edit-cores button{color:#ffd08d;border-color:#846044;background:#3c2e27}
+#edit-cores button[aria-current=true]{color:#372312;background:#ffcb81;border-color:#ffe0ac;opacity:1}
 .op-check{border-top:1px solid #223853;min-height:52px;cursor:pointer}
 .op-check[hidden]{display:none}
 .op-check input{width:20px;accent-color:#6fdbc9}
@@ -4157,6 +4203,9 @@ body:has(#tower-info-screen:not(.hidden)) #session-notice{top:max(6px,env(safe-a
 }
 @media(max-width:690px){
   .op-pair{grid-template-columns:1fr;gap:12px}
+  .draw-editor,.draw-editor .op-controls{gap:6px}
+  .draw-editor .op-controls h3{display:none}
+  .draw-editor .edit-reuse{padding-block:5px}
   .field-dialog main{padding:14px}
   .field-dialog header{padding:11px 14px}
   .field-dialog h2{font-size:19px}
@@ -5623,6 +5672,48 @@ body:has(#tower-info-screen:not(.hidden)) #award-toast {visibility:hidden}
   #tower-info-screen .fire-button {grid-column:auto}
 }
 </style>
+  <style>
+/* 战斗界面统一的状态语言，保留原有宽度和触控目标尺寸。 */
+#game-screen .ability{position:relative;overflow:hidden;border-color:#294965;background:linear-gradient(145deg,#142b43,#0e2034);transition:border-color .14s,box-shadow .14s,transform .14s}
+#game-screen .ability::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--ready,0%);background:var(--skill-tone,#65e4d0);opacity:.9;pointer-events:none}
+#game-screen .ability[data-state=ready]{border-color:#3a8d89;box-shadow:0 0 0 1px #55d9bd22}
+#game-screen .ability[data-state=unbuilt]{opacity:.72}
+#game-screen .ability[data-state=unbuilt] .skill-use-button{background:#24445a;color:#a6e6df;border-color:#3a7281}
+#game-screen .ability[data-state=blocked]{filter:saturate(.65)}
+#game-screen .ability .ability-emblem{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;background:linear-gradient(145deg,#1b3d56,#0b1829);border:1px solid #385770;box-shadow:inset 0 0 12px rgba(76,196,255,.12);border-color:color-mix(in srgb,var(--skill-tone) 55%,#26435d);box-shadow:inset 0 0 12px color-mix(in srgb,var(--skill-tone) 18%,transparent)}
+#game-screen .ability .ability-emblem svg{width:29px;height:29px;color:var(--skill-tone);filter:drop-shadow(0 0 4px rgba(76,196,255,.2));filter:drop-shadow(0 0 4px color-mix(in srgb,var(--skill-tone) 30%,transparent))}
+#game-screen .ability header{display:flex;align-items:center;gap:7px}
+#game-screen .ability header .skill-cooldown-info{margin-left:auto;font-size:11px;color:#9ec5d9;white-space:nowrap}
+#game-screen .ability .skill-actions{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:5px;margin-top:5px}
+#game-screen .ability .skill-use-button,#game-screen .ability .skill-activate-button{min-width:0}
+#game-screen .ability .skill-auto{font-size:11px;padding:5px 3px;border-radius:7px;background:#203b52;color:#b9d3e5;border:1px solid #315570}
+#game-screen .ability .skill-auto[aria-pressed=true]{color:#9bffdd;border-color:#44a794;background:#194955}
+#tower-info-screen .tower-info-header{position:relative}
+#tower-info-screen #tower-wallet{margin-left:auto;align-self:center;color:#ffd77e;font-size:12px;white-space:nowrap}
+#tower-info-screen #tower-wallet b{font-variant-numeric:tabular-nums}
+#tower-info-screen .tower-health-track{height:4px;max-width:180px;margin-top:5px;border-radius:99px;background:#0a1524;overflow:hidden}
+#tower-info-screen .tower-health-track i{display:block;width:var(--hp,100%);height:100%;background:#5de2b5;transition:width .18s}
+#tower-info-screen .tower-health-track.critical i{background:#ff766d}
+#tower-info-screen #upgrade-preview{grid-column:1/-1;border:1px solid #294963;background:#10283e;border-radius:11px;padding:10px 12px}
+#tower-info-screen #upgrade-preview header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#dceef7}
+#tower-info-screen #upgrade-preview header span{font-size:11px;color:#86b0c2}
+#tower-info-screen .upgrade-comparison{overflow:auto}
+#tower-info-screen .upgrade-comparison table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+#tower-info-screen .upgrade-comparison th,#tower-info-screen .upgrade-comparison td{padding:4px 7px;border-top:1px solid #22445d;text-align:right;white-space:nowrap}
+#tower-info-screen .upgrade-comparison th:first-child,#tower-info-screen .upgrade-comparison td:first-child{text-align:left;color:#a9c5d5}
+#tower-info-screen .upgrade-comparison th{color:#9bead9;font-weight:700}
+#tower-info-screen .upgrade-comparison td.increased{color:#ffe08b}
+#tower-info-screen .tower-info-button.short-gold{border-color:#9a624e;color:#ffae96;background:#34263a}
+@media(max-width:760px){
+  #game-screen .ability .ability-emblem{width:30px;height:30px}
+  #game-screen .ability .ability-emblem svg{width:25px;height:25px}
+  #game-screen .ability header .skill-cooldown-info{display:block;margin-left:0;grid-column:1/-1;order:5}
+  #game-screen .ability header{flex-wrap:wrap}
+  #tower-info-screen #tower-wallet{font-size:11px}
+  #tower-info-screen #upgrade-preview{padding:8px}
+  #tower-info-screen .upgrade-comparison table{font-size:11px}
+}
+</style>
 </head>
 <body>
   <div id="boot-message" style="position:fixed;inset:0;z-index:99999;background:#0f172a;color:white;padding:12vh 8vw;font:18px/1.8 sans-serif">
@@ -6400,7 +6491,9 @@ ${gameControls}
       <div class="tower-info" role="dialog" aria-modal="true" aria-labelledby="tower-info-name">
         <div class="tower-info-header">
           <div><h2 id="tower-info-name">能量炮</h2>
-          <div class="tower-level-line">等级 <span id="tower-info-level">1</span></div></div>
+          <div class="tower-level-line">等级 <span id="tower-info-level">1</span></div>
+          <div class="tower-health-track" aria-hidden="true"><i></i></div></div>
+          <span id="tower-wallet"><i class="fa fa-money" aria-hidden="true"></i> <b></b></span>
           <button class="close-button" id="close-tower-info" aria-label="关闭建筑详情">✕</button>
         </div>
         <div class="tower-info-body">
@@ -6415,6 +6508,10 @@ ${gameControls}
           <p id="tower-skill-description-container"><span id="tower-skill-description"></span> <span id="tower-skill-upgrade-cost"></span></p>
         </section>
         <section id="tower-growth" aria-label="建筑进化"></section>
+        <section id="upgrade-preview" aria-label="升级收益预览" hidden>
+          <header><strong>升级预览</strong><span>按当前增益计算</span></header>
+          <div class="upgrade-comparison"></div>
+        </section>
         <section id="aim-panel" aria-label="索敌设置">
           <div class="aim-caption"><strong>索敌优先级</strong><span id="aim-status" role="status"></span></div>
           <div class="aim-options">
@@ -6454,6 +6551,11 @@ ${gameControls}
 const CORE_SHIELD_CAP = 100;
 const BOSS_CORE_DAMAGE = 200;
 const CAMPAIGN_WAVES=50;
+const auraStartPercent={beacon:16,amplifier:14};
+function auraDescription(type){
+  const stat=type==='beacon'?'攻速':'伤害',base=auraStartPercent[type];
+  return `范围内其他建筑${stat}初始提升${base}%（技能期间${base*2}%），随等级成长，同类只取最强`;
+}
 const gameData = {
   // 游戏状态
   gameState: 'menu', // menu, difficulty, admin-password, admin, encyclopedia, game, game-over, victory, achievements, stats
@@ -6641,8 +6743,8 @@ const gameData = {
     { id: 'prism', name: '光棱塔', range: 7, damage: 38, fireRate: 0.8, price: editionCost(110, 1100), special: '光棱反射，激光可以在敌人之间反射，最多反射5次，每次反射伤害递减20%' },
     { id: 'poison', name: '毒气炮', range: 6, damage: 38, fireRate: 1.1, price: editionCost(75, 750), special: '中毒5秒，最多10层。每层每秒12点，随建筑伤害成长。命中后2秒受到双倍伤害' },
     { id: 'shockwave', name: '震荡炮', range: 5, damage: 72, fireRate: 2.5, price: editionCost(85, 850), special: '命中单体并眩晕周围1.5格的敌人1.5秒，Boss眩晕时间减半，机械士兵免疫眩晕' },
-    { id: 'beacon', name: '速率信标', range: 4, damage: 0, fireRate: 2, price: editionCost(90, 900), special: '为范围内其他建筑提供攻速光环，基础提升18%，随等级成长，不能攻击' },
-    { id: 'amplifier', name: '增幅棱镜', range: 4, damage: 0, fireRate: 2, price: editionCost(110, 1100), special: '为范围内其他建筑提供伤害光环，基础提升16%，随等级成长，不能攻击' },
+    { id: 'beacon', name: '速率信标', range: 4, damage: 0, fireRate: 2, price: editionCost(90, 900), special: auraDescription('beacon') },
+    { id: 'amplifier', name: '增幅棱镜', range: 4, damage: 0, fireRate: 2, price: editionCost(110, 1100), special: auraDescription('amplifier') },
     { id: 'bastion', name: '护卫穹顶', range: 4, damage: 0, fireRate: 2, price: editionCost(105, 1050), special: '为范围内其他建筑提供减伤光环，基础减少18%受击伤害，随等级成长，不能攻击' }
   ],
 
@@ -6873,12 +6975,21 @@ function expandRoute(points) {
 }
 
 function makeMap(name, color, ...lanes) {
-  const routes = lanes.map(expandRoute);
-  const cores = [...new Map(routes.map(route => {
-    const core = route.at(-1);
-    return [core.x + ',' + core.y, core];
-  })).values()];
-  return {name, color, cores, gridSize: {width: 18, height: 12}, path: routes[0] || [], routes, blockedCells: new Set()};
+  return mapFromRoutes(name,color,lanes.map(expandRoute));
+}
+
+function mapFromRoutes(name, color, routes) {
+  const entries=routeEndpoints(routes,0),cores=routeEndpoints(routes,-1);
+  return {name, color, entries, cores, gridSize: {width: 18, height: 12}, path: routes[0] || [], routes, blockedCells: new Set()};
+}
+
+function routeEndpoints(routes,index){
+  const unique=new Map();
+  for(const route of routes){
+    const p=route.at(index);
+    unique.set(p.x+','+p.y,p);
+  }
+  return [...unique.values()];
 }
 
 const mapConfigs = {
@@ -6946,12 +7057,19 @@ for (const [id,[name,color,description,...lanes]] of Object.entries(extraMaps)) 
 }
 
 // 按顺序配对两端，较少的一侧轮流复用，避免改变每波出怪总数。
-function branchedMap(length,entries,cores) {
+function routeScaffold(length,entries,cores) {
   const choose=list=>list[Math.floor(Math.random()*list.length)];
   const offsets=[[],[0],[-4,2],[-4,0,4],[-4,-2,2,4],[-4,-2,0,2,4]];
-  const center=choose([4,5,6,7]);
+  // 两个方向都从可达的行列范围取样。超长图需要较宽的主干区。
+  const verticalAxis=length<=65 && Math.random()<.46;
+  const width=verticalAxis?12:18, height=verticalAxis?18:12;
+  const center=cores===1&&length>=20?Math.floor(Math.random()*height):
+    4+Math.floor(Math.random()*(height-8));
   const flipX=Math.random()<.5, flipY=Math.random()<.5;
-  const point=(x,y)=>[flipX?17-x:x,flipY?11-y:y];
+  const point=(x,y)=>{
+    if(verticalAxis)[x,y]=[y,x];
+    return [flipX?17-x:x,flipY?11-y:y];
+  };
   const count=Math.max(entries,cores);
   const pairs=Array.from({length:count},(_,i)=>[
     offsets[entries][Math.floor((i+.5)*entries/count)],
@@ -6966,7 +7084,7 @@ function branchedMap(length,entries,cores) {
       function walk(x,y,left){
         const key=x+','+y;
         if(!left)return x===0 && y===target && !!path.push(point(x,y));
-        if(x<1||x>17||y<0||y>11||x+Math.abs(y-target)>left||
+        if(x<1||x>=width||y<0||y>=height||x+Math.abs(y-target)>left||
           used.has(key)||(path.length && blocked.has(key)))return false;
         path.push(point(x,y));used.add(key);
         const dy=y<target?1:-1;
@@ -6979,17 +7097,23 @@ function branchedMap(length,entries,cores) {
     return makeMap('随机地图','#ff995f',...lanes);
   }
   // 每列只走一个方向。最短走法直达终点行，最长走法交替触及上下边界。
+  // 单核心可以直接抵达，也可在靠边两列转向。先扣除这一段，再分配主干长度。
+  const exits=[];
+  const reach=Math.min(6,length-9);
+  for(let i=0;i<height;i++)if(Math.abs(i-center)<=reach)exits.push(i);
+  const goal=cores===1?choose(exits):center;
+  const tail=cores===1?Math.abs(goal-center):4;
   function possible(cols,row,end,left) {
     if(!cols)return row===end && left===0;
     const direct=Math.abs(row-end);
-    const max=(cols-1)*11+(cols%2?direct:Math.abs(11-row-end));
+    const max=(cols-1)*(height-1)+(cols%2?direct:Math.abs(height-1-row-end));
     return left>=direct && left<=max && (left-direct)%2===0;
   }
   const options=[];
   for(let extra=4;extra<=8;extra++) {
-    for(let join=4;join<=17-extra;join++){
-      const vertical=length-1-join-extra-4;
-      for(let end=4;end<=7;end++){
+    for(let join=4;join<width-extra;join++){
+      const vertical=length-1-join-extra-tail;
+      for(let end=4;end<height-4;end++){
         if(possible(join-3,center,end,vertical))options.push({extra,join,vertical,end});
       }
     }
@@ -7000,7 +7124,7 @@ function branchedMap(length,entries,cores) {
   for(let x=3;x<join;x++){
     trunk.push(point(x,row));
     const choices=[];
-    for(let next=0;next<12;next++){
+    for(let next=0;next<height;next++){
       if(possible(join-x-1,next,end,left-Math.abs(next-row)))choices.push(next);
     }
     const next=choose(choices);
@@ -7010,10 +7134,15 @@ function branchedMap(length,entries,cores) {
   }
   trunk.push(point(join,end));
   trunk.reverse();
+  const exitColumn=Math.random()<.5?1:2;
   const lanes=pairs.map(([u,v])=>{
     const turn=join+extra-Math.abs(u);
     const route=[point(turn,end+u),point(turn,end),...trunk,point(2,center)];
-    // 任意出口距汇合点均为六步，核心位于地图边界。
+    if(cores===1){
+      route.push(point(exitColumn,center),point(exitColumn,goal),point(0,goal));
+      return route;
+    }
+    // 多核路线的任意出口距汇合点均为六步，核心位于地图边界。
     if(!v)route.push(point(2,center+2),point(1,center+2),point(1,center));
     else if(Math.abs(v)===2)route.push(point(2,center+v*1.5),point(1,center+v*1.5),point(1,center+v));
     else route.push(point(2,center+v));
@@ -7023,11 +7152,121 @@ function branchedMap(length,entries,cores) {
   return makeMap('随机地图','#ff995f',...lanes);
 }
 
+// 在不同位置分流，再从汇合格反向生长等长支路。共用入口的路线整组修改，
+// 其余路线和保留段均标为不可用，所以任何一次尝试都不会截断其他入口。
+const routeNeighbors=Array.from({length:216},(_,i)=>
+  [i%18?i-1:-1,i%18<17?i+1:-1,i-18,i+18].filter(j=>j>=0&&j<216));
+function growEntrance(group,others,attempts){
+  const reserved=new Uint8Array(216);
+  const main=group[0];
+  const peers=[...new Set(others.map(l=>l[0]))];
+  let limit=Math.min(main.length-2,26);
+  for(let i=1;i<=limit;i++)if(group.some(l=>l[i]!==main[i])){limit=i-1;break}
+  if(!limit)return false;
+  const fixed=new Uint8Array(216);
+  for(const lane of others)for(const p of lane)fixed[p]=1;
+  let best=null,bestScore=-Infinity;
+  for(let attempt=0;attempt<attempts;attempt++){
+    const depth=1+Math.floor(Math.random()*Math.min(limit,[5,12,26][attempt%3]));
+    reserved.set(fixed);
+    for(const lane of group)for(let i=depth;i<lane.length;i++)reserved[lane[i]]=1;
+    const arm=[];
+    let at=main[depth],dir=at-main[depth+1],bends=0,crowd=0;
+    for(let i=0;i<depth;i++){
+      let pick=-1,high=-Infinity,touch=0;
+      for(const step of routeNeighbors[at]){
+        if(reserved[step])continue;
+        let near=-1;
+        for(const adj of routeNeighbors[step])near+=reserved[adj];
+        const merit=Math.random()*3+(step-at===dir?1.25:0)-near*1.9;
+        if(merit>high){high=merit;pick=step;touch=near}
+      }
+      if(pick<0)break;
+      if(dir!==pick-at)bends++;
+      dir=pick-at;at=pick;reserved[at]=1;arm.push(at);crowd+=touch;
+    }
+    if(arm.length!==depth||at===main[0])continue;
+    const x=at%18,y=Math.floor(at/18);
+    let gap=8;
+    for(const p of peers)gap=Math.min(gap,Math.hypot(p%18-x,Math.floor(p/18)-y));
+    if(gap<2)continue;
+    if(peers.length===1&&(peers[0]%18===x||Math.floor(peers[0]/18)===y))continue;
+    if(peers.length>1){
+      const dx=peers[0]%18-x,dy=Math.floor(peers[0]/18)-y;
+      if(peers.every(p=>(p%18-x)*dy===(Math.floor(p/18)-y)*dx))continue;
+    }
+    const score=Math.random()*4+gap*.85+Math.min(depth,12)*.21-bends*.52-crowd*1.2;
+    if(score>bestScore){best=arm;bestScore=score}
+  }
+  if(!best)return false;
+  for(const lane of group)for(let i=0;i<best.length;i++)lane[i]=best[best.length-i-1];
+  return true;
+}
+
+// 从外围核心向棋盘另一侧铺设长路线，给最后几排预留分叉空间。
+// 折返点随行变化。剩余容量允许时隔行留出建塔带。
+function borderSpine(length){
+  const transpose=Math.random()<.5,w=transpose?12:18,h=transpose?18:12;
+  const flipX=Math.random()<.5,flipY=Math.random()<.5;
+  const margin=transpose?2:3,minRow=w-2*margin;
+  const inset=()=>Math.floor(Math.random()*(margin+1));
+  const lane=[];
+  let x=inset(),y=0,dir=1;
+  function add(){
+    const a=flipX?w-1-x:x,b=flipY?h-1-y:y;
+    lane.push(transpose?18*a+b:18*b+a);
+  }
+  add();
+  while(lane.length<length){
+    const turn=dir>0?w-1-inset():inset();
+    while(x!==turn&&lane.length<length){x+=dir;add()}
+    const need=Math.ceil((length-lane.length)/minRow);
+    const gap=y+2+need<=h-3&&Math.random()<.56?2:1;
+    for(let i=0;i<gap&&lane.length<length;i++){y++;add()}
+    dir=-dir;
+  }
+  return lane.reverse();
+}
+
+function branchedMap(length,entries,cores) {
+  const cells=route=>route.map(p=>18*p.y+p.x);
+  const assemble=lanes=>mapFromRoutes('随机地图','#ff995f',
+    lanes.map(lane=>lane.map(i=>({x:i%18,y:Math.floor(i/18)}))));
+  // 单核图还可以从一条完整的横向或纵向主路生长出其余入口。
+  // 空地不足时，改用预留了所有端点的骨架，避免无限重试。
+  if(cores===1&&Math.random()<.76){
+    const tree=[length>=28&&Math.random()<.62?borderSpine(length):cells(singleRouteMap(length).path)];
+    while(tree.length<entries){
+      const next=tree[Math.floor(Math.random()*tree.length)].slice();
+      if(!growEntrance([next],tree,28))break;
+      tree.push(next);
+    }
+    if(tree.length===entries)return assemble(tree);
+  }
+  const base=routeScaffold(length,entries,cores);
+  const lanes=base.routes.map(cells);
+  const groups=new Map();
+  for(const lane of lanes){
+    if(!groups.has(lane[0]))groups.set(lane[0],[]);
+    groups.get(lane[0]).push(lane);
+  }
+  const order=[...groups.values()];
+  for(let i=order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  for(const group of order)growEntrance(group,lanes.filter(l=>!group.includes(l)),14);
+  return assemble(lanes);
+}
+
 // 单入口地图保留横向和纵向两类折返。
 function generateRandomMap(length, entries = 1, cores = 1) {
   if (!Number.isInteger(length) || length < 10 || length > 114) throw RangeError('路径长度须为 10–114 格');
   for(const n of [entries,cores])if(!Number.isInteger(n)||n<1||n>5)throw RangeError('入口和核心数量须为 1–5');
-  if (entries>1 || cores>1) return branchedMap(length,entries,cores);
+  return entries>1||cores>1 ? branchedMap(length,entries,cores) : singleRouteMap(length);
+}
+
+function singleRouteMap(length) {
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const vertical = Math.random() < 0.5;
   const width = vertical ? 12 : 18;
@@ -7097,9 +7336,12 @@ function routeLayoutScore(map,style) {
       if((a.x-b.x)!==(b.x-c.x)||(a.y-b.y)!==(b.y-c.y))turns++;
     }
   }
-  const starts=map.routes.map(r=>r[0]),cores=map.cores;
+  const starts=map.entries,cores=map.cores;
   const pairGap=(list)=>list.length<2?8:Math.min(...list.flatMap((a,i)=>list.slice(i+1).map(b=>Math.hypot(a.x-b.x,a.y-b.y))));
   const startGap=pairGap(starts),coreGap=pairGap(cores);
+  let span=0;
+  for(const a of starts)for(const b of starts)span+=Math.hypot(a.x-b.x,a.y-b.y);
+  span/=Math.max(1,starts.length*(starts.length-1));
   const maxTraffic=Math.max(...traffic),usable=216-occupied.size;
   let localCoverage=0;
   for(let k=0;k<216;k++)if(!traffic[k]) {
@@ -7113,19 +7355,40 @@ function routeLayoutScore(map,style) {
   // 入口和核心必须有呼吸空间，避免第一眼看起来像一条直线。
   const endpointPenalty=Math.max(0,2-startGap)*8+Math.max(0,2-coreGap)*8;
   if(style==='cluster') return localCoverage*1.6+maxTraffic*2+turns*.08+usable*.03-endpointPenalty;
-  if(style==='spread') return usable*.22+startGap*1.5+coreGap*1.5+turns*.08-localCoverage*.85-maxTraffic*1.8-endpointPenalty;
-  return usable*.1+turns*.12+startGap+coreGap-localCoverage*.15-maxTraffic*.35-endpointPenalty;
+  if(style==='spread') return usable*.22+span*2.5+startGap*1.5+coreGap*1.5+turns*.08-localCoverage*.85-maxTraffic*1.8-endpointPenalty;
+  return usable*.1+span*.75+turns*.12+startGap+coreGap-localCoverage*.15-maxTraffic*.35-endpointPenalty;
+}
+
+// 两两间距不受端点编号、整体平移和镜像影响，换图时优先排除同形入口。
+function entryShape(map){
+  const distances=[];
+  map.entries.forEach((a,i)=>{
+    for(let j=0;j<i;j++){
+      const b=map.entries[j];
+      distances.push((a.x-b.x)**2+(a.y-b.y)**2);
+    }
+  });
+  return distances.sort((a,b)=>a-b).join(',');
+}
+
+// 区分横向铺开、纵向分布和四周散开，避免长图连续把入口挤在同一条窄带里。
+function entryAxis(map){
+  const xs=map.entries.map(p=>p.x),ys=map.entries.map(p=>p.y);
+  const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
+  return width>height*1.3?'horizontal':height>width*1.3?'vertical':'mixed';
 }
 
 // 在满足相同端点数和长度的候选中，按建造空间、端点分散和路线形状选图。
 function chooseRouteLayout(length,entries,cores,style,previous) {
   let best,merit=-Infinity;
-  const signature=previous && JSON.stringify(previous.routes);
-  const attempts=style==='any'?6:18;
+  const shape=entries>1&&previous?.entries?.length===entries?entryShape(previous):null;
+  const axis=shape&&entries>=4&&style==='any'?entryAxis(previous):null;
+  const signature=entries===1&&previous&&JSON.stringify(previous.routes);
+  const attempts=style==='any'?(entries>=4?9:6):18;
   for(let i=0;i<attempts;i++) {
     const map=generateRandomMap(length,entries,cores);
-    if(signature===JSON.stringify(map.routes) && (best || i<4))continue;
-    const score=routeLayoutScore(map,style);
+    const same=shape!==null?shape===entryShape(map):signature&&signature===JSON.stringify(map.routes);
+    const score=routeLayoutScore(map,style)-(same?10000:0)-(axis&&axis===entryAxis(map)?11:0);
     if(score>merit){best=map;merit=score}
   }
   return best;
@@ -7159,8 +7422,6 @@ const baseTowerHealth = 2000;
   const skills={storm:'10秒内风暴炮伤害翻倍，击退距离不变',ice:'10秒内命中冻结0.8格内最多3个目标2秒',rocket:'每座火箭炮同时发射5枚火箭弹',
     magnetic:'10秒内减速提升至45%，牵引距离提升至1.6格',prism:'10秒内最多折射4次，伤害提升50%',
     poison:'10秒内毒层伤害翻倍，扩散至0.75格内最多2个额外目标'};
-  info.beacon='范围内建筑攻速提升18%，技能期间提升36%';
-  info.amplifier='范围内建筑伤害提升16%，技能期间提升32%';
   info.bastion='邻塔减伤18%至28%，技能期间36%至50%，同类只取最强';
   for (const t of gameData.towerTypes) if (info[t.id]) t.special=info[t.id];
   skills.beacon='10秒内信标攻速光环翻倍';
@@ -7578,7 +7839,7 @@ function refreshQuickBuild(reset=false){
     btn.classList.toggle('over-budget',!voucher&&gameData.money<t.price);
     label.textContent=t.name;
     cost.textContent=voucher?'免费 Lv.'+voucher.level:t.price+' 金币';
-    btn.append(unitArt.icon('tower',type,voucher?.level||1),label,cost);
+    btn.append(unitArt.icon('tower',type,voucher?.level||1,operations.skin(type)),label,cost);
     btn.onclick=()=>towerSelection.querySelector('[data-id="'+type+'"]').click();
     row.append(btn);
   }
@@ -8494,7 +8755,7 @@ function setupMapPages() {
   for(const card of cards) {
     const map=mapConfigs[card.dataset.map];
     const badge=document.createElement('span');
-    badge.textContent=card===random?'入口与核心可调':map.routes.length+' 路 · '+map.cores.length+' 核';
+    badge.textContent=card===random?'入口与核心可调':map.entries.length+' 入口 · '+map.cores.length+' 核';
     card.querySelector('h3').append(badge);
     card.tabIndex=0;
     card.setAttribute('role','button');
@@ -8622,7 +8883,7 @@ function changeGameState(state) {
         drawPreview(document.getElementById('mission-preview'),mission);
         if(mission.rotation)atlas.mark(document.getElementById('mission-preview').getContext('2d'),mission,20,1,true);
         document.getElementById('mission-name').textContent = mission.name;
-        document.getElementById('mission-cores').textContent = mission.cores.length + ' 个核心'+(mission.rotation?' · 每 '+mission.rotation+' 波换线':'');
+        document.getElementById('mission-cores').textContent = mission.entries.length+' 入口 · '+mission.cores.length+' 核心'+(mission.rotation?' · 每 '+mission.rotation+' 波换线':'');
         refreshMissionStats();
         break;
       case 'admin-password':
@@ -9000,6 +9261,7 @@ function updateEncyclopedia() {
         <p><strong>释放条件:</strong> 无冷却 · 最高20级</p>
         <p><strong>升级起价:</strong> ${playerUpgradeCost(skill,1)} 金币</p>
       `;
+      item.insertAdjacentHTML('afterbegin',playerArt.icon(skill.id));
       playerSkillsEncyclopedia.appendChild(item);
     });
   }
@@ -9139,16 +9401,27 @@ function playerUpgradeCost(skill, level=skill.level) {
   return Math.max(1,Math.round(skill.upgradeCostBase*factor[skill.id]*(1+.35*n+.08*n*n)));
 }
 
+// 选点预览、技能说明与实际命中判定共用半径，升级时同步变化。
+function playerTargetRadius(skill) {
+  switch(skill.id){
+    case 'sky':return 1.5;
+    case 'ice':return 4+skill.level-1;
+    case 'wind':
+    case 'earth':return 6+skill.level-1;
+    default:return 0;
+  }
+}
+
 function playerDescription(skill) {
   const n=skill.level-1, boost=1+n*.25;
   const hit=playerDamageTable[skill.id] ? playerDamage(skill) : 0;
   switch (skill.id) {
     case 'force': return '所有炮塔伤害提升'+Math.round(100*boost)+'%，持续10秒';
-    case 'sky': return '选择3个落点，每次对周围1.5格造成'+hit+'点伤害';
-    case 'earth': return '对周围'+(6+n)+'格造成'+hit+'点伤害，击退非Boss目标'+(6+n)+'格';
+    case 'sky': return '选择3个落点，每次对周围'+playerTargetRadius(skill)+'格造成'+hit+'点伤害';
+    case 'earth': return '对周围'+playerTargetRadius(skill)+'格造成'+hit+'点伤害，击退非Boss目标'+(6+n)+'格';
     case 'water': return '恢复核心'+Math.round(40*boost)+'点生命，提供'+Math.round(20*boost)+'点护盾';
-    case 'wind': return '牵引'+(6+n)+'格内的怪物，造成'+hit+'点伤害';
-    case 'ice': return '冻结'+(4+n)+'格内的怪物'+(4+n)+'秒，期间无法移动和攻击';
+    case 'wind': return '牵引'+playerTargetRadius(skill)+'格内的怪物，造成'+hit+'点伤害';
+    case 'ice': return '冻结'+playerTargetRadius(skill)+'格内的怪物'+(4+n)+'秒，期间无法移动和攻击';
     case 'life': return '依次对'+(6+n)+'个目标各造成'+hit+'点真实伤害';
     case 'ultimate': return '波浪横扫全场，每个目标只受一次'+hit+'点伤害，核心获得'+(50*boost)+'点护盾';
   }
@@ -9180,7 +9453,8 @@ function showAbilityTip(card,skill,player) {
   activeAbility=card;
   card.setAttribute('aria-describedby',tip.id);
   tip.hidden=false;
-  tip.textContent=player ? playerDescription(skill) : skill.description;
+  tip.textContent=player ? playerDescription(skill) :
+    (gameData.towerTypes.find(t=>t.id===skill.id)?.name||'建筑')+' · '+skill.description;
   if (player && playerDamageTable[skill.id] && skill.level<playerLevelCap) {
     const line=document.createElement('small');
     line.textContent='下一级伤害 '+playerDamage({...skill,level:skill.level+1}).toLocaleString()+' · 无尽随波次成长';
@@ -9196,21 +9470,25 @@ function showAbilityTip(card,skill,player) {
 
 function skillCard(el,skill,cooldown,upgradeCost,key) {
   const player = key===undefined;
-  const icons = {force:'bolt',sky:'star',earth:'globe',water:'tint',wind:'bullseye',ice:'snowflake-o',life:'heartbeat',ultimate:'sun-o'};
   const remaining = Math.ceil((player ? gameData.playerSkillCooldowns : gameData.skillCooldowns)[skill.id] || 0);
   const max = skill.level >= (player ? playerLevelCap : 5);
   el.classList.add('ability');
   el.innerHTML = `
     <header><h3>${skill.name}</h3>${key && !isMobileVersion ? '<kbd>'+key.toUpperCase()+'</kbd>' : ''}
-      <span>Lv.${skill.level}</span></header>
-    <p class="skill-cooldown-info">${player ? skill.cost+' 技能点 · ' : ''}冷却 ${+cooldown.toFixed(1)} 秒</p>
+      <span class="skill-level">Lv.${skill.level}</span></header>
+    <p class="skill-cooldown-info">${player ? skill.cost+' 技能点' : '冷却 '+(+cooldown.toFixed(1))+' 秒'}</p>
     <footer><p class="skill-upgrade-cost">${max?'已满级':'升级 '+upgradeCost+' 金币'}</p>
     <button class="skill-upgrade-button" data-skill-id="${skill.id}" aria-label="升级${skill.name}" ${max?'disabled':''}>${max?'✓':'+'}</button></footer>
     <button class="${player?'skill-use-button':'skill-activate-button'}" data-skill-id="${skill.id}" ${remaining>0?'disabled':''}>${remaining>0?'冷却中 ('+remaining+'s)':player?'使用技能':'激活技能'}</button>`;
-  if (player) el.querySelector('.skill-cooldown-info').textContent=skill.cost+' 技能点';
   const header = el.querySelector('header');
-  if (player) header.insertAdjacentHTML('afterbegin','<i class="fa fa-'+icons[skill.id]+'"></i>');
-  else header.prepend(unitArt.icon('tower',skill.id));
+  if (player) {
+    el.style.setProperty('--skill-tone',playerArt.tones[skill.id]);
+    header.insertAdjacentHTML('afterbegin',playerArt.icon(skill.id));
+    header.append(el.querySelector('.skill-cooldown-info'));
+  } else {
+    header.prepend(battleUI.skillIcon(skill.id));
+    header.append(el.querySelector('.skill-cooldown-info'));
+  }
   const show=()=>showAbilityTip(el,skill,player);
   header.tabIndex=0;
   header.setAttribute('role','button');
@@ -9461,7 +9739,7 @@ function updateSkillUpgradeCostDisplay() {
 
     const skillDiv = document.getElementById(`skill-${skill.id}`);
     if (skillDiv) {
-      const levelSpan = skillDiv.querySelector('header span');
+      const levelSpan = skillDiv.querySelector('.skill-level');
       if (levelSpan) {
         levelSpan.textContent = `Lv.${skill.level}`;
       }
@@ -9660,7 +9938,7 @@ function showNewPlayerGuide(){
   }
   try{
     if(gameData.currentWave<=1 && !localStorage.getItem(key)){
-      sessionNotice(isMobileVersion?'点建筑选塔，再点空地 · 暂停查看引导':'选塔后点击空地 · 暂停查看新手引导');
+      sessionNotice(isMobileVersion?'点建筑选塔，再点空地 · 暂停查看引导':'选塔后点击空地 · 暂停查看新手引导','intro');
       localStorage.setItem(key,'done');
     }
   }catch{}
@@ -10381,7 +10659,7 @@ function generateTowerSelection() {
     }
     const rank=gameData.draft?.ranks[tower.id];
     if(rank)role.textContent+=' · 射程 +'+(.4*rank).toFixed(1);
-    towerOption.prepend(unitArt.icon('tower',tower.id));
+    battleUI.shopModel(towerOption,tower.id,1);
     towerOption.addEventListener('click', () => {
       clearBuildChoice();
       towerOption.classList.add('selected');
@@ -10443,7 +10721,8 @@ function generateSkillSelection() {
     actions.append(skillOption.querySelector('.skill-activate-button'),toggle);
     skillOption.append(actions);
     skillOption.querySelector('.skill-activate-button').addEventListener('click', () => {
-      activateSkill(skill.id);
+      if(skillOption.dataset.state==='unbuilt')battleUI.chooseFromSkill(skill.id);
+      else activateSkill(skill.id);
     });
 
     skillOption.querySelector('.skill-upgrade-button').addEventListener('click', (e) => {
@@ -10696,10 +10975,13 @@ function updateSkillSelection() {
   const skillSelection = document.getElementById('skill-selection');
   if (!skillSelection) return;
 
-  const built=new Set(),ready=new Set();
+  const built=new Set(),ready=new Set(),silenced=new Set();
   for(const t of gameData.towers)if(t.health>0){
     built.add(t.type);
-    if(!t.isFrozen)ready.add(t.type);
+    if(!t.isFrozen){
+      if(t.silenceUntil>gameData.skillClock)silenced.add(t.type);
+      else ready.add(t.type);
+    }
   }
   const signature=[...built].join('/');
   if(skillSelection.dataset.roster!==signature){
@@ -10714,7 +10996,7 @@ function updateSkillSelection() {
 
     const cooldown = gameData.skillCooldowns[skillId] || 0;
     const cooldownRemaining = Math.max(0, Math.ceil(cooldown));
-    const status=ready.has(skillId)?'':built.has(skillId)?'冻结中':'未建造';
+    const status=ready.has(skillId)?'':silenced.has(skillId)?'干扰中':built.has(skillId)?'冻结中':'未建造';
     const displayKey = [skill.level, skill.cooldown, skill.upgradeCostBase, cooldownRemaining,status].join('/');
     if (option.dataset.displayKey === displayKey) return;
     option.dataset.displayKey = displayKey;
@@ -10725,7 +11007,7 @@ function updateSkillSelection() {
 
     const cooldownInfo = option.querySelector('.skill-cooldown-info');
     if (cooldownInfo) {
-      option.querySelector('header span').textContent = 'Lv.' + skill.level;
+      option.querySelector('.skill-level').textContent = 'Lv.' + skill.level;
       cooldownInfo.textContent = `冷却 ${+actualCooldown.toFixed(1)} 秒`;
     }
 
@@ -10742,8 +11024,7 @@ function updateSkillSelection() {
 
     const activateButton = option.querySelector('.skill-activate-button');
     if (activateButton) {
-      activateButton.disabled = isOnCooldown || !!status;
-      activateButton.textContent = status || (isOnCooldown ? `冷却 ${cooldownRemaining}s` : '激活技能');
+      battleUI.skillState(option,activateButton,skill,status,cooldownRemaining,actualCooldown);
     }
 
     const upgradeButton = option.querySelector('.skill-upgrade-button');
@@ -10884,6 +11165,7 @@ function updateVoucherLabels(){
     text.textContent=list.length?'免费 ×'+list.length+' · Lv.'+list[0].level:text.dataset.price;
     const type=gameData.towerTypes.find(t=>t.id===el.dataset.id);
     const stats=list.length?levelStats(type,list[0].level):type;
+    battleUI.shopModel(el,type.id,list[0]?.level||1);
     const lines=el.querySelectorAll('p');
     lines[1].textContent=supportLabel(type.id,list[0]?.level)||'伤害: '+stats.damage;
     lines[2].textContent='攻击间隔: '+stats.fireRate+' 秒';
@@ -11667,7 +11949,7 @@ function executeSkySkill(gridX, gridY) {
   const skill = gameData.playerSkills.find(s => s.id === 'sky');
   if (!skill) return;
 
-  const damage = playerDamage(skill);
+  const damage = playerDamage(skill),radius=playerTargetRadius(skill);
 
   // 对3x3区域造成伤害
   const batch={dead:[],cells:new Set()};
@@ -11677,14 +11959,14 @@ function executeSkySkill(gridX, gridY) {
     const dy = monster.position.y - gridY;
     const distance = Math.sqrt(dx * dx + dy * dy);
 
-    if (distance < 1.5) {
-      strikeGroup(batch,monster,damage,'#F59E0B',true);
+    if (distance < radius) {
+      strikeGroup(batch,monster,damage,playerArt.tones.sky,true);
     }
   }
   finishStrikes(batch);
 
   // 创建陨石效果
-  playerCast('sky',gridX,gridY,1.5,.72);
+  playerCast('sky',gridX,gridY,radius,.72);
 
   // 增加已选择数量
   gameData.skySkillSelections++;
@@ -11694,9 +11976,9 @@ function executeSkySkill(gridX, gridY) {
     gameData.isSkySkillActive = false;
     updatePauseVisibility();
     gameData.skySkillSelections = 0;
-    showFloatingText(gridX, gridY, '天之降诞！', '#F59E0B', 2);
+    showFloatingText(gridX, gridY, '天之降诞！', playerArt.tones.sky, 2);
   } else {
-    showFloatingText(gridX, gridY, `陨石落下！剩余${3 - gameData.skySkillSelections}次`, '#F59E0B', 2);
+    showFloatingText(gridX, gridY, `陨石落下！剩余${3 - gameData.skySkillSelections}次`, playerArt.tones.sky, 2);
   }
 }
 
@@ -11706,7 +11988,7 @@ function executeWindSkill(gridX, gridY) {
   if (!skill) return;
 
   const damage = playerDamage(skill);
-  const pullRange = 6 + (skill.level - 1) * 1; // 增加聚集范围
+  const pullRange = playerTargetRadius(skill);
 
   // 将一定范围内的怪物聚集到目标点
   const batch={dead:[],cells:new Set()};
@@ -11726,7 +12008,7 @@ function executeWindSkill(gridX, gridY) {
       monster.position.x += pullStrength ? (dx / distance) * pullStrength + offsetX * 0.15 : 0;
       monster.position.y += pullStrength ? (dy / distance) * pullStrength + offsetY * 0.15 : 0;
 
-      strikeGroup(batch,monster,damage,'#06B6D4');
+      strikeGroup(batch,monster,damage,playerArt.tones.wind);
     }
   }
   finishStrikes(batch);
@@ -11738,7 +12020,7 @@ function executeWindSkill(gridX, gridY) {
   gameData.isWindSkillActive = false;
   updatePauseVisibility();
 
-  showFloatingText(gridX, gridY, '风之涌动！', '#06B6D4', 2);
+  showFloatingText(gridX, gridY, '风之涌动！', playerArt.tones.wind, 2);
 }
 
 // 确保位置在地图边界内
@@ -11796,7 +12078,7 @@ function executeEarthSkill(gridX, gridY) {
   const skill = gameData.playerSkills.find(s => s.id === 'earth');
   if (!skill) return;
 
-  const pushRange = 6 + (skill.level - 1) * 1; // 增加击退范围
+  const pushRange = playerTargetRadius(skill);
   const pushDistance = 6 + (skill.level - 1) * 1; // 大幅增强击退距离
   const damage = playerDamage(skill);
 
@@ -11842,7 +12124,7 @@ function executeEarthSkill(gridX, gridY) {
         }
       }
 
-      strikeGroup(batch,monster,damage,'#8B5CF6');
+      strikeGroup(batch,monster,damage,playerArt.tones.earth);
     }
   }
   finishStrikes(batch);
@@ -11854,7 +12136,7 @@ function executeEarthSkill(gridX, gridY) {
   gameData.isEarthSkillActive = false;
   updatePauseVisibility();
 
-  showFloatingText(gridX, gridY, '地之觉醒！', '#8B5CF6', 2);
+  showFloatingText(gridX, gridY, '地之觉醒！', playerArt.tones.earth, 2);
 }
 
 // 执行冰之固结技能
@@ -11863,7 +12145,7 @@ function executeIceSkill(gridX, gridY) {
   if (!skill) return;
 
   const freezeDuration = 4 + (skill.level - 1) * 1;
-  const freezeRange = 4 + (skill.level - 1) * 1; // 冻结范围
+  const freezeRange = playerTargetRadius(skill);
 
   // 对一定范围内的怪物进行冻结
   for (let i = gameData.monsters.length - 1; i >= 0; i--) {
@@ -11886,7 +12168,7 @@ function executeIceSkill(gridX, gridY) {
   gameData.isIceSkillActive = false;
   updatePauseVisibility();
 
-  showFloatingText(gridX, gridY, '冰之固结！', '#60A5FA', 2);
+  showFloatingText(gridX, gridY, '冰之固结！', playerArt.tones.ice, 2);
 }
 
 // 按真实时间播放，每次施法只记录位置与范围，无需为每个粒子建立对象。
@@ -12226,11 +12508,12 @@ function setAim(event) {
 // 显示炮塔信息
 function showTowerInfo(tower) {
   const header=document.querySelector('.tower-info-header');
-  const model=[tower.type,tower.level,gameData.towerSkins.currentSkin,tower.branch,tower.mastery].join('-');
+  const skin=operations.skin(tower.type);
+  const model=[tower.type,tower.level,skin,tower.branch,tower.mastery].join('-');
   if (header.dataset.model!==model) {
     header.dataset.model=model;
     header.querySelector('.unit-icon')?.remove();
-    header.prepend(unitArt.icon('tower',tower.type,tower.level,undefined,tower));
+    header.prepend(unitArt.icon('tower',tower.type,tower.level,skin,tower));
   }
   // 存储当前选中的炮塔（用于查看信息）
   if (gameData.selectedTowerForInfo !== tower) {
@@ -12287,7 +12570,7 @@ function showTowerInfo(tower) {
     skillDescriptionSpan.textContent = skill.description;
     const skillUpgradeCost = Math.floor(skill.upgradeCostBase * Math.pow(1.5, skill.level - 1));
     if (skillUpgradeCostSpan) {
-      skillUpgradeCostSpan.textContent = `(升级: ${skillUpgradeCost} 金币)`;
+      skillUpgradeCostSpan.textContent = skill.level>=5?'已满级':`升级 ${skillUpgradeCost} 金币`;
     }
   } else {
     skillLevelContainer.style.display = 'none';
@@ -12319,6 +12602,7 @@ function showTowerInfo(tower) {
   }
   // 计算出售金额
   const sellAmountValue = towerRefund(tower);
+  battleUI.upgradePreview(tower,upgradeCostValue,upgrade10CostValue);
   sellAmount.textContent = sellAmountValue;
   document.getElementById('sell-tower').setAttribute('aria-label','出售，获得 '+sellAmountValue+' 金币');
 
@@ -12583,19 +12867,19 @@ function executePlayerSkill(skill) {
       gameData.forceMultiplier = 1 + effectMultiplier;
       gameData.forceUntil = gameData.skillClock + 10000;
       playerCast('force',0,0,1,.95);
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '力之涌现！伤害提升！', '#EF4444', 2);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '力之涌现！伤害提升！', playerArt.tones[skill.id], 2);
       break;
 
     case 'sky':
       gameData.isSkySkillActive = true;
       updatePauseVisibility();
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择陨石落点！', '#F59E0B', 3);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择陨石落点！', playerArt.tones[skill.id], 3);
       break;
 
     case 'earth':
       gameData.isEarthSkillActive = true;
       updatePauseVisibility();
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择地震中心！', '#8B5CF6', 3);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择地震中心！', playerArt.tones[skill.id], 3);
       break;
 
     case 'water': {
@@ -12606,20 +12890,20 @@ function executePlayerSkill(skill) {
       updateGameInfo();
       for (const core of mapCores()) playerCast('water',core.x,core.y,1.35,1);
       showFloatingText(mapCores()[0].x, mapCores()[0].y, `+${Math.floor(healAmount)}`, '#10B981', 2);
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '水之生灵！', '#3B82F6', 2);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '水之生灵！', playerArt.tones[skill.id], 2);
       break;
     }
 
     case 'wind':
       gameData.isWindSkillActive = true;
       updatePauseVisibility();
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择聚怪点！', '#06B6D4', 3);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择聚怪点！', playerArt.tones[skill.id], 3);
       break;
 
     case 'ice':
       gameData.isIceSkillActive = true;
       updatePauseVisibility();
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择冻结范围！', '#60A5FA', 3);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '点击地图选择冻结范围！', playerArt.tones[skill.id], 3);
       break;
 
     case 'life': {
@@ -12636,7 +12920,7 @@ function executePlayerSkill(skill) {
         delay += 200; // 每个光柱之间间隔200ms
       }
 
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '命之主宰！', '#A855F7', 2);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '命之主宰！', playerArt.tones[skill.id], 2);
       break;
     }
 
@@ -12648,7 +12932,7 @@ function executePlayerSkill(skill) {
       updateGameInfo();
       createUltimateEffect(ultimateDamage);
       showFloatingText(mapCores()[0].x, mapCores()[0].y, `+${Math.floor(gained)}🛡️`, '#3B82F6', 2);
-      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '终极信任！', '#DC2626', 2);
+      showFloatingText(gameData.gridSize.width / 2, gameData.gridSize.height / 2, '终极信任！', playerArt.tones[skill.id], 2);
       break;
     }
   }
@@ -13568,7 +13852,8 @@ function auraBonus(type,level=1,active=false){
   const n=Math.min(49,Math.max(0,level-1));
   const boost=active?2:1;
   if(type==='bastion')return Math.min(.5,(.18+.10*n/49)*boost);
-  if(type==='beacon'||type==='amplifier')return ((type==='beacon' ? .18 : .16)+.004*n)*boost;
+  // 前 20 次升级每级补回 0.1 个百分点，21 级起沿用原有曲线。
+  if(type==='beacon'||type==='amplifier')return (auraStartPercent[type]*10+4*n+Math.min(n,20))*boost/1000;
   return 0;
 }
 
@@ -15665,9 +15950,655 @@ function updateFloatingTexts() {
 
 </script>
   <script>
+// 固定建筑的正面略向上倾斜，坐标原点在格子中心。一格 64 单位，保留下缘给实战等级。
+// 每个组合只在首次生成缓存图时创建材质。所有小型附件共用机身的左右挂点。
+const stationArt=(()=>{
+  const ink='#070f1f',white='#f0fbff';
+  // 每套材质给出受光边、面漆、背光面、承重件和五种设备的能源色。
+  const materials={
+    default:  ['#d9efff','#7598ba','#385775','#1d314b','#44e2ab','#ffd269','#bc91ff','#62bcff','#b28afb'],
+    gold:     ['#fff1bc','#e1ae51','#93592d','#433147','#54e7b4','#ffe8a1','#5bdec4','#84dedc','#cb93ee'],
+    neon:     ['#7ef9eb','#445584','#363162','#171932','#50f4c6','#ffe174','#ff74ce','#51e5fc','#ab94ff'],
+    crystal:  ['#f2fcff','#a6d8f6','#5b84bb','#34436d','#8fffe5','#fff4b8','#cbabff','#7ce7ff','#dba9eb'],
+    shadow:   ['#cfa5e6','#734163','#442445','#26182f','#75deb1','#ff996c','#ee83ce','#c388ed','#ff78ae'],
+    rainbow:  ['#fff5df','#b2b8de','#656db5','#3c3762','#5ff5c1','#ffd56d','#ed96f3','#71ddff','#b28cf7'],
+    cyber:    ['#afeacb','#527579','#25404a','#112430','#83f38a','#e8fa76','#72f4d6','#68d9fc','#90b0ff'],
+    dragon:   ['#ffdc8e','#b74942','#742d34','#372137','#6ae0af','#ffd684','#ff9362','#70ddce','#ec8e71'],
+    phoenix:  ['#fff1bd','#ef8538','#b24528','#632038','#a6f5c1','#ffe491','#ffae77','#ffd369','#ff8988'],
+    galaxy:   ['#b6cdff','#515ec2','#323374','#1b2048','#72e5ef','#ffe296','#a89bff','#71abff','#aca6ff'],
+    mech:     ['#eff2e4','#8898a9','#465465','#262c38','#65e5b2','#ffca55','#e7ae68','#7ec7ef','#ffc465'],
+    elemental:['#cdf6c6','#4f9e87','#28605b','#203d40','#83efad','#ffd689','#92e9d5','#65daca','#88dfaf']
+  };
+  const energyIndex={repair:4,beacon:5,amplifier:6,bastion:7,magnetic:8};
+  function render(p,type,tier,skin,build,compact){
+    const {c,path,line,disk,mirror}=p;
+    const palette=materials[skin]||materials.default;
+    const [rim,paint,shade,body]=palette;
+    // 为羽尖、晶体尖端和抗锯齿边缘各留出空间，紧密排布也不会伸进邻格。
+    c.scale(.964,.972);
+    const light=palette[energyIndex[type]],gold='#ffcf73';
+    const branch=build?.branch,mastery=build?.mastery;
+    const effect=frontier.masteryById[mastery]?.effect||mastery;
+    const high=tier>=4,elite=tier===5;
+    const trim=skin==='neon'?'#ff77cf':skin==='dragon'||skin==='mech'?gold:rim;
+    function grad(top,bottom,...stops){
+      const g=c.createLinearGradient(0,top,0,bottom);
+      stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s));
+      return g;
+    }
+    function glass(x,y,r,...stops){
+      const g=c.createRadialGradient(x,y,0,x,y,r);
+      stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s));
+      return g;
+    }
+    function oval(x,y,w,h,fill,stroke,width=1.5){
+      c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);
+      if(fill){c.fillStyle=fill;c.fill()}
+      if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}
+    }
+    function at(x,y,sx,sy,fn){
+      c.save();c.translate(x,y);c.scale(sx,sy);fn();c.restore();
+    }
+    function star(x,y,r,tint){
+      at(x,y,r,r,()=>path('M0 -1.28Q.12 -.13 .92 0Q.1 .13 0 1.28Q-.11 .12 -.92 0Q-.12 -.13 0 -1.28Z',tint,null));
+    }
+    function lens(x,y,r,tint=light){
+      disk(x,y,r,glass(x,y-r*.45,r*1.6,white,tint,shade),ink,1.5);
+      oval(x,y-r*.36,r*.54,r*.26,'#ffffffbf');
+    }
+    function vane(d,tint,shine,w=1.9){
+      path(d,tint,ink,w);if(shine)line(shine,rim,1.35);
+    }
+    const plating=grad(-22,15,rim,paint,shade),steel=grad(-8,23,rim,paint,shade,body);
+    const signal=grad(-18,10,white,light,shade);
+    const organic=['phoenix','elemental','dragon','shadow'].includes(skin);
+    // 前部的承台和两只落地支脚。不同设备的宽度、坡面和上下层分开处理。
+    function foundation(){
+      const width=({repair:1,beacon:.79,amplifier:.87,bastion:1.03,magnetic:.93})[type];
+      oval(0,19,28*width,8,'#030b16aa');
+      at(0,0,width,1,()=>{
+        if(organic||skin==='galaxy'){
+          path('M-27 8Q0 -8 27 8V15Q26 26 0 26Q-26 26 -27 15Z',grad(7,26,paint,body,ink),ink,2.1);
+          oval(0,9,27,8,steel,ink,1.5);
+        }else{
+          path('M-28 9L-19 1H19L28 9V18L19 25H-19L-28 18Z',grad(8,25,shade,body,ink),ink,2.2);
+          path('M-28 9L-18 0H18L28 9L18 18H-18Z',steel,ink,1.5);
+        }
+        mirror(()=>{
+          path('M12 16L25 7L29 12V18L19 25H11Z',grad(9,24,paint,shade,body),ink,1.8);
+          path('M13 16L25 7L29 12L18 20L11 20Z',paint,null);
+          line('M13 16L24 8',rim,1.6);
+          if(tier)line('M16 21L26 14',trim,2.1);
+          else line('M18 21L23 17',light,1.9);
+        });
+        path('M-16 14H16L11 21H-11Z',body,ink,1.8);
+        if(tier>=3){
+          for(let i=-2;i<=2;i++)line('M'+(i*4)+' 16v2',elite?gold:light,2);
+        }else line('M-7 17H7',light,2);
+      });
+    }
+
+    // 主题件从设备的后部伸出，挂点随泵舱、天线、晶体托架、穹顶和磁轭改变。
+    function silhouette(){
+      const [x,y,s]=({repair:[17,-8,.9],beacon:[11,-1,1.09],amplifier:[15,-5,.99],bastion:[17,-6,.91],magnetic:[17,-7,.9]})[type];
+      mirror(()=>at(x,y,s,s,()=>{
+        switch(skin){
+          case 'gold':
+            vane('M0 13L-4 0L1 -16L8 -23L8 -11L15 -15L11 3Z',grad(-23,9,'#fff0a2','#db9642','#6b3825'),'M1 -14L7 -21V-12');
+            path('M3 5L7 -8L13 -12L10 -1Z','#ffe28a',null);
+            break;
+          case 'neon':
+            vane('M-4 11L-3 -6L6 -18L13 -15L13 3L5 11Z',body,'M1 -8L6 -15L11 -13');
+            line('M10 -11V1L5 6','#fa6ec4',2.5);
+            break;
+          case 'crystal':
+            path('M-5 6L-3 -15L6 -24L11 -10L6 5Z','#719dd7',rim,1.2);
+            path('M-3 -15L6 -24L4 -9L-4 2Z','#d6f6ff',null);
+            path('M2 9L6 -6L15 -12L14 -1L8 11Z','#7dc6ee',ink,1.5);
+            path('M6 -6L15 -12L10 0L4 5Z','#dbfaff',null);
+            break;
+          case 'shadow':
+            path('M-7 8Q7 -1 10 -23L15 -11L12 -2L16 -5L12 8L1 13Z',grad(-19,9,'#a182dd',shade,body),ink,2);
+            path('M2 3L10 -18L11 -9Z','#b883f1',null);
+            break;
+          case 'rainbow':
+            path('M-5 10Q-2 -16 11 -20L15 -15L12 1L4 12Z',body,ink,2);
+            line('M0 2Q6 -16 11 -17','#ff92a4',3);
+            line('M4 4Q8 -11 12 -12','#ffd77f',3);
+            line('M7 6L12 -6','#66f1d4',3);
+            break;
+          case 'cyber':
+            path('M-3 8V-15H3V-20H9V-8H14V7L6 13Z',grad(-21,9,paint,body),ink,1.8);
+            line('M6 -16V-6L11 -1V5','#a0f39c',2);
+            disk(6,-16,1.9,'#e1ffb1',null);
+            break;
+          case 'dragon':
+            path('M-3 3Q10 -8 10 -24Q17 -14 10 -4L16 -7L12 3L5 8Z',grad(-23,5,'#fff2bd','#edaf56','#9f4930'),ink,1.9);
+            path('M-3 10L4 -3L14 -1L7 12Z',paint,ink,1.7);
+            line('M1 6L5 0L11 1',gold,1.8);
+            break;
+          case 'phoenix':
+            path('M-4 13Q-6 -2 12 -23Q15 -13 9 -6L16 -12Q16 -3 10 2L15 0Q12 10 1 14Z',grad(-22,11,'#fff291','#ff963b','#a12f32'),ink,1.6);
+            path('M1 10Q1 -4 11 -18Q10 -7 6 -1L12 -5Z','#ffdd75',null);
+            break;
+          case 'galaxy':
+            path('M-2 7Q14 -6 5 -19Q21 -10 10 7Z',grad(-18,9,'#a2baff','#6460ba',body),ink,1.8);
+            star(10,-17,3.9,'#ffdfa1');disk(14,-7,1.6,'#8de3ff',null);
+            break;
+          case 'mech':
+            vane('M-4 7V-14L2 -19H10L15 -11V7L9 12Z',plating,'M0 -15L3 -17H9L13 -11');
+            path('M4 -10H13V4H4Z',body,ink,1.2);
+            for(let y=-7;y<=1;y+=4)line('M6 '+y+'h5',y===-7?gold:paint,1.8);
+            break;
+          case 'elemental':
+            path('M-4 9Q-7 -10 11 -22Q15 -5 5 3Q10 -3 16 -4Q15 8 1 12Z',grad(-19,10,'#b8ec90','#49af80','#18726c'),ink,1.7);
+            line('M0 6Q6 -4 9 -16M5 4L12 0','#d1ee9b',1.6);
+            break;
+        }
+      }));
+    }
+
+    // 支脚与机身咬合，受光面延续各主题的材质。避免在中央图案外叠完整的装饰圈。
+    function feet(){
+      const w=type==='beacon'?.81:type==='amplifier'?.87:type==='magnetic'?.93:1;
+      mirror(()=>at(0,0,w,1,()=>{
+        switch(skin){
+          case 'gold':
+            path('M9 18L18 15L28 6L30 13L24 22L12 26Z',grad(8,25,'#fff1b4',paint,shade),ink,1.7);
+            path('M12 21L23 15L28 10L24 19L14 23Z','#fff3bb',null);
+            path('M20 20L24 15L25 19L21 22Z','#347d78',ink,1);
+            break;
+          case 'neon':
+            path('M10 18H18L29 7V17L21 25H13Z',body,ink,1.6);
+            line('M14 22H20L27 15','#f467c2',2.6);
+            line('M12 18H17L26 9','#62e3ec',1.9);
+            break;
+          case 'crystal':
+            path('M9 17L21 12L29 7L30 18L15 26Z','#649acf',ink,1.6);
+            path('M11 17L28 9L20 20Z','#d5f9ff',null);
+            path('M20 20L28 9L29 17L15 24Z','#8ed9ef',null);
+            break;
+          case 'shadow':
+            path('M8 17L18 16L30 5Q27 21 12 27L16 21Z',grad(9,26,'#8f74c0',shade,body),ink,1.75);
+            line('M15 22L23 17L27 12','#cf8aeb',1.8);
+            break;
+          case 'rainbow':
+            path('M8 15L16 14L28 5L30 14Q25 25 12 25Z','#e6efff',ink,1.6);
+            line('M12 18L18 17L27 10','#f879a1',2.4);
+            line('M13 21L20 19L27 14','#ffc557',2.4);
+            line('M14 24L22 21L27 18','#45cdbb',2.4);
+            break;
+          case 'cyber':
+            path('M10 15H22V9H29V20H24V25H12Z',shade,ink,1.8);
+            line('M12 18H25V13M16 22H21','#a4f294',2);
+            break;
+          case 'dragon':
+            path('M9 17Q20 15 30 6Q31 16 25 20L28 19Q23 26 11 26Z',grad(6,27,'#fdac54',paint,shade),ink,1.8);
+            line('M13 23Q22 21 27 14M14 18L22 15',gold,2);
+            break;
+          case 'phoenix':
+            path('M9 18Q20 18 30 2L30 13L25 18L29 17Q22 27 11 25Z',grad(9,25,'#fff09b','#ff9746',shade),ink,1.7);
+            path('M13 23Q24 19 28 10Q25 22 13 23Z','#ffe5a3',null);
+            break;
+          case 'galaxy':
+            path('M9 18Q25 15 29 5Q33 22 11 25Z',grad(7,23,'#8d89ef',shade),ink,1.7);
+            line('M9 21Q27 20 30 10','#e1be82',1.5);
+            lens(23,17,3.3,'#bba3ff');
+            break;
+          case 'mech':
+            path('M12 15L23 9H30V19L24 25H12Z',steel,ink,2);
+            path('M14 17L27 13V17L21 22H14Z',gold,ink,1.3);
+            line('M18 16L21 21M23 14L25 18',body,2.5);
+            break;
+          case 'elemental':
+            path('M10 23Q14 9 30 7Q29 25 10 25Z',grad(8,25,'#bdea8c','#50b487','#20766c'),ink,1.6);
+            line('M12 23Q21 20 27 11M19 19L18 15','#d1efaa',1.5);
+            break;
+        }
+      }));
+    }
+
+    function repair(){
+      // 双液压罐、上盖和突出的白瓷维修舱。十字是嵌入舱盖的液晶窗。
+      mirror(()=>{
+        line('M6 -15Q7 -23 15 -21L20 -15',ink,6);
+        line('M6 -15Q7 -23 15 -21L20 -15',paint,3);
+        at(19,-3,1,1,()=>{
+          path('M-6 -12Q0 -17 6 -12V12L3 16H-4L-6 11Z',body,ink,2);
+          path('M-4 -8H4V9L1 12H-3Z',grad(-9,11,white,light,'#1a756c'),ink,1.4);
+          line('M-2 -6V6','#edfff6a8',1.9);
+          path('M-6 -13L-3 -16H3L6 -13V-8H-6Z',plating,ink,1.7);
+          line('M-3 -14H3',trim,1.8);
+          if(tier>=1)line('M-5 4H5',body,2.5);
+          if(tier>=3)line('M-5 -3H5',body,2.5);
+        });
+      });
+      path('M-16 -10L-10 -20H10L16 -10V9L10 16H-10L-16 9Z',grad(-16,15,paint,shade,body),ink,2.1);
+      path('M-16 -10L-10 -20H10L16 -10L10 -6H-10Z',grad(-20,-6,rim,paint),ink,1.45);
+      line('M-7 -17H7',body,2.1);
+      if(tier>=2)line('M-4 -17H4',elite?gold:light,2);
+      const face=skin==='shadow'||skin==='neon'||skin==='cyber'||skin==='galaxy'
+        ?grad(-12,12,paint,shade,body):grad(-12,13,'#fffdf1',rim,paint);
+      if(branch==='restore'){
+        disk(0,0,15,grad(-14,14,rim,shade,body),ink,2.1);
+        disk(0,0,12.4,grad(-13,13,'#e6fff5','#abefe2','#51978c'),light,1.7);
+        mirror(()=>path('M10 -11L15 -18L20 -12L14 -5Z',plating,ink,1.6));
+      }else{
+        path('M-10 -12H10L14 -7V6L9 12H-9L-14 6V-7Z',face,ink,1.9);
+        line('M-12 -6L-9 -10H9L12 -6',rim,1.7);
+        if(branch==='service')mirror(()=>{
+          path('M9 -14L12 -24H17L18 -5L15 7L11 3Z',body,ink,1.6);
+          line('M14 -20V-7',light,2.7);
+        });
+      }
+      const cross='M-3.4 -9H3.4V-4H9V3H3.4V9H-3.4V3H-9V-4H-3.4Z';
+      path(cross,grad(-9,11,light,'#20be94','#087d71'),'#103846',1.8);
+      line('M-2 -7H2M-7 -2H-3M7 -2H3','#c5fff3',1.3);
+      if(branch==='service')line('M-6 10H6',light,1.6);
+      if(tier>=1){
+        path('M-12 -16L-8 -25H8L12 -16L8 -13H-8Z',plating,ink,1.8);
+        path('M-6 -22H6L8 -17H-8Z',body,null);
+        line('M-4 -19H4',light,1.9);
+        mirror(()=>{
+          path('M12 7L18 2H24L22 10L15 14L10 11Z',steel,ink,1.6);
+          line('M15 10L20 6',trim,2);
+        });
+      }
+      if(tier>=3)mirror(()=>{
+        path('M12 -11L18 -17L24 -12L16 -5Z',steel,ink,1.6);
+        line('M15 -10L19 -13',light,2.2);
+      });
+    }
+
+    function beacon(){
+      // 通信桅杆上部留出负空间。发射单元、斜撑和两侧天线分别有独立的光照。
+      const fork=branch==='reach'||(!branch&&tier>=3);
+      mirror(()=>{
+        path('M5 11L12 0L14 -11L20 -15L22 -5L17 9L11 14Z',grad(-15,13,rim,paint,body),ink,2);
+        path('M12 6L17 -10L20 -11L17 3Z',body,null);
+        line('M15 3L18 -7',light,2);
+        const wave=skin==='mech'||skin==='cyber'?'M13 -24L18 -19V-13L15 -10':'M13 -24Q21 -17 14 -10';
+        line(wave,ink,4.8);line(wave,light,2.7);
+        if(branch==='armor'){
+          path('M10 2L10 -12L20 -27L26 -19L23 -5L16 7Z',plating,ink,2.1);
+          path('M14 -6L20 -21L23 -17L20 -8Z',body,null);
+          line('M20 -15L17 -8',rim,2);
+        }else if(branch==='aura'){
+          path('M9 -7L10 -18L16 -25L20 -17L15 -5Z',signal,ink,2.2);
+          line('M14 -12L16 -21',light,2.4);
+        }else if(fork){
+          line('M18 -28Q29 -17 21 -8',ink,4.4);
+          line('M18 -28Q29 -17 21 -8',trim,2.4);
+        }
+      });
+      path('M-14 12L-9 -1L-3 -18H3L9 -1L14 12L9 16H-9Z',grad(-14,14,rim,paint,shade),ink,2);
+      path('M-8 11L0 -10L8 11Z',body,ink,1.6);
+      line('M0 -9V6',light,2.7);
+      mirror(()=>line('M4 -7L11 10',rim,1.6));
+      path('M-9 -10L-6 -15H6L9 -10L5 -6H-5Z',steel,ink,1.7);
+      line('M-5 -9H5',light,2.2);
+      if(branch==='armor'){
+        path('M-11 -10L-13 -21L-6 -28H6L13 -21L11 -10Z',plating,ink,2.2);
+        path('M-10 -20H10L7 -13H-7Z',body,ink,1.8);
+        line('M-6 -17H6',light,3);
+        line('M-5 -25H5',trim,2.2);
+      }else if(branch==='aura'||(!branch&&['crystal','shadow','elemental'].includes(skin))){
+        path('M0 -29L8 -19L5 -12H-5L-8 -19Z',grad(-29,-12,white,light,paint),ink,2);
+        path('M0 -28L4 -19L0 -14L-4 -19Z',white,null);
+      }else if(skin==='phoenix'||skin==='dragon'){
+        path('M0 -30Q1 -24 6 -23L7 -26Q14 -11 0 -10Q-14 -11 -7 -26L-6 -23Q-1 -24 0 -30Z',grad(-29,-11,white,light,paint),ink,1.9);
+        path('M0 -24Q8 -15 0 -13Q-8 -15 0 -24Z','#fff1ac',null);
+      }else if(skin==='mech'||skin==='cyber'){
+        path('M-10 -14V-22L-5 -27H5L10 -22V-14L6 -11H-6Z',plating,ink,2);
+        path('M-7 -21H7V-15H-7Z',body,ink,1.6);
+        for(const x of [-4,0,4])line('M'+x+' -20v4',light,2);
+      }else{
+        disk(0,-19,9,plating,ink,2);
+        lens(0,-19,6.7);
+      }
+      if(tier>=1){
+        mirror(()=>{
+          path('M7 10L15 -4L20 1L16 12L9 16Z',steel,ink,1.8);
+          line('M11 10L16 3',trim,2.5);
+        });
+        path('M-11 9L-6 5H6L11 9L8 14H-8Z',steel,ink,1.6);
+        line('M-5 10H5',light,2.5);
+      }
+      if(tier>=3){
+        path('M-9 10L-5 -5H5L9 10L0 15Z',plating,ink,2);
+        path('M-4 8L0 -2L4 8L0 11Z',light,ink,1.5);
+      }
+    }
+
+    function amplifier(){
+      // 悬浮主晶体不与下方的能量槽相连。两翼是朝内收拢的托臂。
+      const frost=skin==='crystal'||skin==='elemental',broad=skin==='mech'||skin==='cyber';
+      oval(0,11,19,6,body,ink,2);
+      oval(0,10,13.5,3.7,grad(6,14,shade,light,body),light,1.4);
+      mirror(()=>{
+        vane('M7 13L15 1L17 -12L23 -15L24 -1L19 11L13 16Z',steel,'M9 12L17 1L19 -10');
+        path('M17 6L20 -9L23 -11L22 0Z',light,null);
+        if(tier>=1){
+          path('M14 -10L20 -23L26 -11L20 -2Z',grad(-23,-2,white,light,shade),ink,1.9);
+          path('M20 -20L23 -10L20 -6Z',white,null);
+          path('M10 10L16 2L24 0L19 10L12 14Z',plating,ink,1.7);
+        }
+      });
+      const gem=()=>{
+        const hue=skin==='rainbow'?'#96e6fb':light;
+        path('M0 -29L14 -14L11 -5L0 6L-11 -5L-14 -14Z',grad(-30,6,white,light,shade),ink,2.4);
+        mirror(()=>{
+          path('M0 -27L12 -14L5 -12Z',grad(-27,-12,white,hue,paint),null);
+          path('M12 -14L10 -6L0 4L5 -12Z',grad(-14,4,light,shade,body),null);
+          path('M5 -12L12 -14L10 -6Z','#ffffff42',null);
+          line('M0 4L5 -12L12 -14',light,1.15);
+        });
+        path('M0 -27L5 -12L0 4L-5 -12Z',grad(-26,5,light,white,hue,shade),null);
+        path('M0 -21L3 -13L0 -7L-3 -13Z',white,null);
+        line('M-11 -15L0 -27L11 -15','#fffaffaa',1.25);
+      };
+      if(branch==='armor'){
+        path('M-14 -17L-8 -26H8L14 -17L12 -4L0 6L-12 -4Z',plating,ink,2.1);
+        path('M0 -24L10 -15L7 -6L0 1L-7 -6L-10 -15Z',signal,body,2);
+        path('M0 -22L4 -13L0 -3L-4 -13Z',white,null);
+        mirror(()=>line('M9 -23L13 -16L10 -6',rim,2.2));
+      }else if(branch==='aura'){
+        mirror(()=>at(12,-3,.48,.68,gem));
+        at(0,-2,.81,.99,gem);
+      }else{
+        at(0,-1,branch==='reach'?.8:broad?1.09:frost?.91:1,branch==='reach'?1:broad?.87:.97,gem);
+        if(branch==='reach')mirror(()=>line('M9 -24L15 -15L12 -8',trim,1.9));
+      }
+      if(tier>=3)mirror(()=>{
+        star(12,-22,2.5,trim);
+        path('M3 11L11 3L19 2L14 12L6 15Z',steel,ink,1.5);
+        line('M8 11L15 6',light,2.3);
+      });
+    }
+
+    function bastion(){
+      // 护盾本身构成上半部轮廓，边缘折射和经线保持在玻璃内部。
+      const shield=glass(0,-17,32,'#ebfcff',light,shade,body);
+      path('M-22 5C-22 -30 22 -30 22 5Q0 15 -22 5Z',shield,ink,2.5);
+      path('M-20 3C-20 -28 20 -28 20 3Q0 12 -20 3Z',null,light,1.45);
+      path('M-17 -6Q0 -19 17 -6Q15 -13 9 -16Q0 -22 -9 -16Q-15 -13 -17 -6Z','#ffffff45',null);
+      line('M-11 -15Q0 -22 11 -15','#e7ffffcc',2.2);
+      mirror(()=>{
+        line('M4 -19Q14 -14 14 4',light,1.3);
+        if(tier>=1)line('M9 -5L15 -8L20 -5M13 4L15 -1L9 -5','#d9ffff8a',1);
+      });
+      path('M0 -12L8 -9V-3Q8 3 0 7Q-8 3 -8 -3V-9Z',grad(-12,7,white,light,paint),ink,1.4);
+      path('M0 -9L5 -7V-3Q5 0 0 4Q-5 0 -5 -3V-7Z',body,null);
+      line('M0 -7V1',light,1.7);
+      path('M-24 1Q0 12 24 1L26 9Q0 23 -26 9Z',steel,ink,2);
+      line('M-22 5Q0 14 22 5',light,2.3);
+      mirror(()=>{
+        path('M15 9L20 -6L26 -4L29 10L22 17H15Z',grad(-5,16,rim,paint,shade),ink,2);
+        path('M19 8L22 -1L25 1L26 8L22 12H18Z',body,null);
+        line('M22 3V8',light,2.3);
+      });
+      if(tier>=1)mirror(()=>{
+        path('M10 -19L15 -22L24 -13L26 -2L21 3L17 -2L17 -10Z',plating,ink,1.9);
+        line('M15 -17L21 -10L22 -4',trim,2.2);
+      });
+      if(branch==='armor'){
+        mirror(()=>{
+          path('M1 -22Q18 -23 23 -7L17 2L10 -3L8 -12L1 -14Z',plating,ink,1.8);
+          line('M5 -19L12 -16L18 -9',trim,2.4);
+          path('M7 4L14 -3L20 3L13 10L4 11Z',steel,ink,1.6);
+        });
+      }else if(branch==='aura'){
+        mirror(()=>{
+          path('M9 -8L13 -14L19 -13L22 -6L18 -1H12Z',shade,light,1.6);
+          lens(15,-7,3.7);
+        });
+        path('M-7 -16L0 -27L7 -16L0 -10Z',signal,ink,1.8);
+      }else if(branch==='reach'){
+        line('M-19 -15Q0 -33 19 -15',ink,4.6);
+        line('M-19 -15Q0 -33 19 -15',light,2.2);
+        disk(0,-24,3,trim,ink,1.2);
+      }
+      if(tier>=3){
+        path('M-16 5L-9 7L0 12L9 7L16 5L13 14L0 18L-13 14Z',steel,ink,1.8);
+        line('M-11 10L0 15L11 10',trim,2.2);
+      }
+    }
+
+    function magnetic(){
+      // 粗磁轭、独立磁极和渐变绕组。静止时保留两极之间的暗部。
+      const coil=skin==='neon'?'#ee77c7':skin==='crystal'?'#a4edff':skin==='cyber'?'#8dfcc2':
+        skin==='galaxy'||skin==='shadow'?'#bb99fe':'#e59554';
+      path('M-24 -9H-11V0Q0 12 11 0V-9H24V6Q20 19 0 19Q-20 19 -24 6Z',grad(-11,18,rim,paint,shade,body),ink,2.5);
+      path('M-24 3L-15 8Q0 17 15 8L24 3L21 11Q0 26 -21 11Z',body,ink,1.6);
+      line('M-19 8Q0 21 19 8',light,2);
+      mirror(()=>{
+        path('M9 -20L13 -24H21L25 -18V1L18 7H10Z',grad(-23,5,rim,paint,shade),ink,2);
+        path('M9 -18L5 -15V-7L10 -5L16 -10V-18Z',grad(-18,-6,white,light,shade),ink,1.8);
+        path('M9 -18L13 -23H21L24 -18L17 -14H10Z',plating,ink,1.55);
+        line('M13 -20H20',trim,1.8);
+        path('M11 -9L25 -13V1L14 6L11 4Z',body,ink,1.5);
+        for(let n=0;n<(tier>=1?4:3);n++){
+          const y=-6+n*(tier>=1?3.25:4.5);
+          line('M13 '+y+'l10 -3',coil,2.6);
+          line('M16 '+(y-.9)+'l3 -.9',trim,1.4);
+        }
+        if(tier>=1){
+          path('M7 -13L7 -22L12 -27H22L26 -20L20 -15L13 -11Z',grad(-26,-12,rim,paint,shade),ink,1.9);
+          path('M9 -21L13 -25H20L23 -21L18 -19H9Z',body,null);
+          line('M12 -22H19',light,2.6);
+        }
+      });
+      if(branch==='stalk'){
+        mirror(()=>path('M21 -18L14 -26L3 -21L11 -12L7 -17L15 -14Z',plating,ink,1.8));
+        path('M0 -13L6 -5L0 2L-6 -5Z',signal,ink,1.8);
+      }else if(branch==='reach'){
+        mirror(()=>{
+          path('M6 -10L6 -24L11 -27L15 -12Z',grad(-26,-10,rim,paint,body),ink,1.6);
+          line('M9 -22V-14',light,2.3);
+        });
+        lens(0,-2,4.6);
+      }else{
+        if(branch==='cadence')mirror(()=>{
+          path('M5 -12L5 -24L10 -27L13 -15Z',body,ink,2);
+          for(const y of [-21,-17,-13])line('M6 '+y+'h6',coil,2.5);
+        });
+        if(branch==='cadence'){
+          mirror(()=>{
+            path('M3 -7L7 -12L12 -9L11 1L6 5L3 1Z',steel,ink,1.8);
+            line('M7 -8V-1',coil,3);
+          });
+          lens(0,0,5.3);
+        }else lens(0,-5,4.8);
+      }
+      if(tier>=1){
+        path('M-10 7Q0 13 10 7L8 16L0 19L-8 16Z',steel,ink,1.8);
+        line('M-5 13H5',trim,2.4);
+      }
+      if(tier>=3){
+        mirror(()=>{
+          path('M7 4L14 2L19 6L15 13L8 12Z',plating,ink,1.7);
+          line('M11 8H15',light,2.3);
+        });
+        disk(0,branch==='cadence'?0:-5,7.1,null,light,1.9);
+      }
+    }
+
+    // 20 级分支改变后部设备的结构，30 级加强支架。未进化的同级塔保留通用支架。
+    function equipment(){
+      if(tier<2)return;
+      const rail=tier>=3?trim:paint;
+      mirror(()=>{
+        switch(branch){
+          case 'reach':
+            line('M14 1L24 -10V-26',ink,5.5);
+            line('M14 1L24 -10V-26',rail,2.7);
+            path('M18 -18L24 -23L28 -21V-15L22 -10Z',plating,ink,1.6);
+            lens(24,-25,4.5);
+            if(tier>=3)line('M22 -18L26 -20',body,2);
+            break;
+          case 'aura':
+            path('M11 -4L12 -23L16 -30L22 -23L19 -6Z',plating,ink,2);
+            path('M13 -19L16 -27L20 -22L18 -12Z',light,null);
+            path('M18 -6L24 -22L29 -16L26 -6Z',signal,ink,2);
+            break;
+          case 'armor':
+            path('M13 -13L13 -21L20 -26L29 -16L28 5L18 7Z',plating,ink,2.2);
+            path('M17 -19L20 -22L26 -15L25 -5L19 -8Z',body,null);
+            line('M20 -17L23 -13V-9',rail,2.4);
+            break;
+          case 'service':
+            path('M5 -10V-24L8 -29H17L21 -24V-12Z',plating,ink,2);
+            path('M9 -25H17V-15H9Z',body,ink,1.6);
+            line('M12 -23V-17M16 -23V-17',light,2.1);
+            break;
+          case 'restore':
+            line('M4 -12Q9 -31 21 -24Q29 -19 24 -5',ink,8);
+            line('M4 -12Q9 -31 21 -24Q29 -19 24 -5',rail,4.5);
+            disk(17,-23,6.3,body,ink,1.8);
+            line('M17 -26V-20M14 -23H20',light,2.7);
+            break;
+          case 'cadence':
+            path('M7 -18L8 -29H21L25 -22L19 -13Z',plating,ink,1.8);
+            for(let i=0;i<3;i++)line('M'+(11+4*i)+' -26v6',body,2.3);
+            break;
+          case 'stalk':
+            path('M16 -11L20 -24L29 -29L27 -6L22 1Z',plating,ink,2);
+            path('M22 -21L27 -26L25 -12Z',light,null);
+            break;
+          default:
+            path('M11 -9L15 -23L21 -22L27 -11L25 2Z',steel,ink,2);
+            line('M17 -20L21 -16',trim,2.5);
+        }
+        if(tier>=3){
+          path('M21 0L27 -12L30 -7V8L24 14L20 10Z',steel,ink,1.7);
+          line('M27 -4V6',rail,2.5);
+        }
+      });
+    }
+
+    // 专精替换对应的测距天线、聚焦镜、能量舱、泵管或装甲。保留脚座上的主题件。
+    function specialization(){
+      if(!high)return;
+      const ice='#94e9ff',warm='#ffd073';
+      const w=type==='beacon'?.93:1;
+      mirror(()=>at(0,0,w,1,()=>{
+        switch(effect){
+          case 'range':case 'relay':
+            path('M13 14L21 6L23 -13L29 -21L30 -3L24 9Z',grad(-20,11,rim,paint,body),ink,2.1);
+            line('M16 12L25 4L27 -13',ice,2.5);
+            lens(27,-17,3.3,ice);
+            break;
+          case 'damage':
+            path('M12 11L20 -6H28L30 5L19 15Z',steel,ink,2);
+            disk(22,4,7.2,body,ink,1.9);
+            disk(22,4,5.6,shade,warm,1.8);
+            lens(22,4,3.5,warm);
+            break;
+          case 'aura':case 'reserve':
+            path('M13 12L15 3L26 -10L30 -3L26 8L18 15Z',grad(-9,15,rim,shade,body),ink,1.9);
+            path('M17 9L19 3L26 -5L26 3L20 10Z',grad(-5,10,white,light,warm),ink,1.3);
+            line('M16 14L22 12L26 8',warm,1.9);
+            break;
+          case 'durability':case 'reinforced':
+            path('M10 10L17 -5L29 -4V9L20 17L12 16Z',grad(-5,17,rim,paint,shade),ink,2.2);
+            path('M15 10L19 0H26V6L20 12Z',body,null);
+            line('M17 9L21 3H25',rim,2.3);
+            break;
+          case 'repair':case 'medic':
+            line('M11 13Q28 18 27 1V-9',ink,7);
+            line('M11 13Q28 18 27 1V-9',rim,4.2);
+            path('M15 -10L20 -13L26 -8V5L20 9L15 4Z',body,ink,1.6);
+            path('M17 -7H24V3L20 6L17 3Z',grad(-7,6,'#bbffdb',light,'#16836f'),null);
+            line('M18 -3H23',white,1.5);
+            break;
+          case 'tempo':
+            path('M12 8L17 -5L29 -9V6L21 15L13 15Z',steel,ink,2.1);
+            for(let i=0;i<3;i++){
+              const d='M'+(16+i*1.6)+' '+(10-5*i)+'l8 -5';
+              line(d,ink,4.7);line(d,warm,2.5);
+            }
+            break;
+          case 'control':case 'link':
+            path('M10 12L21 3L27 -13L30 -6L27 6L19 15Z',plating,ink,2.1);
+            line('M16 12L24 5L28 -6',ice,2.5);
+            disk(25,3,4,body,ice,1.8);
+            line('M5 -15Q1 -12 4 -9',ice,1.7);
+            break;
+          case 'execute':
+            path('M12 6Q27 4 29 -14Q35 10 16 17Z',grad(-10,16,white,paint,shade),ink,2.2);
+            line('M17 11Q25 8 28 1',warm,2.4);
+            break;
+          case 'opening':
+            path('M10 9L16 1L25 -3L30 4L23 14L13 15Z',steel,ink,2.1);
+            path('M15 9L24 2L27 6L20 11Z',warm,ink,1.5);
+            line('M10 -3L6 1L10 5',warm,2.2);
+            break;
+          default:
+            path('M12 12L20 1L27 0L24 10L17 16Z',plating,ink,2);
+            line('M17 10L22 5',ice,2.6);
+        }
+        if(elite){
+          path('M6 19L14 13L22 15L15 21L9 23Z',grad(13,24,'#fff8c6','#e5ac49','#7f4829'),ink,1.7);
+          line('M10 19L15 16',body,1.7);
+        }
+      }));
+    }
+
+    // 外部装甲在满级可能盖住后方轮廓，保留镶嵌在主机上的主题识别点。
+    function finish(){
+      if(skin==='galaxy'){
+        const [y,r]=({repair:[7,17],beacon:[-17,13],amplifier:[-8,15],bastion:[4,22],magnetic:[4,14]})[type];
+        at(0,y,r/16,1,()=>{
+          line('M-13 -3C-22 1 -13 4 0 4C13 4 22 1 13 -3','#201d46b8',2.5);
+          line('M-13 -3C-22 1 -13 4 0 4C13 4 22 1 13 -3','#f4cf8e',1.25);
+          mirror(()=>star(15,1,2.4,white));
+        });
+      }else if(skin==='dragon'){
+        const y=type==='repair'?-14:type==='magnetic'?-18:-15;
+        mirror(()=>at(0,y,1,1,()=>{
+          path('M8 3Q14 -2 19 -9L18 -4L23 -8Q21 1 12 6Z',grad(-8,5,'#fff0b8','#f6b954','#af5228'),ink,1.5);
+          line('M13 3L18 -1','#fff0ac',1.2);
+        }));
+      }else if(skin==='rainbow'){
+        const y=type==='repair'?-16:type==='beacon'?-7:type==='magnetic'?9:type==='amplifier'?8:6;
+        at(0,y,1,1,()=>{
+          line('M-11 -2Q0 3 11 -2',ink,5);
+          line('M-10 -2Q0 2 10 -2','#ff90ac',2);
+          line('M-10 0Q0 4 10 0','#78f2e2',1.8);
+        });
+      }else if(skin==='elemental'){
+        mirror(()=>{
+          path('M8 12Q12 1 19 3Q18 12 8 12Z',grad(3,12,'#bfea93','#39a78a'),ink,1.45);
+          line('M10 11L16 6','#d0efae',1.3);
+        });
+      }else if(skin==='mech'&&high){
+        mirror(()=>{
+          path('M14 -11L19 -16L24 -12L18 -7Z',gold,ink,1.5);
+          line('M17 -13L21 -10',body,2.5);
+        });
+      }
+    }
+
+    silhouette();
+    foundation();
+    equipment();
+    c.save();
+    if(compact){c.translate(0,-4.2);c.scale(1,.9)}
+    ({repair,beacon,amplifier,bastion,magnetic})[type]();
+    c.restore();
+    feet();
+    specialization();
+    if(!compact)finish();
+  }
+  return render;
+})();
+
+</script>
+  <script>
 // 图案以中心为原点，64 单位一格。底盘固定，炮头的正 X 轴是射击方向。
 const unitArt = (() => {
   const cache = new Map(), previewCache = new Map();
+  const stationary = type => supportTowers.has(type) || type==='magnetic';
   const ink = '#060e1d', steel = '#475d79', rim = '#9eb6ce', white = '#f1fcff';
   const towerPaint = {
     capacitor:'#dda650',glaive:'#3cc4b4',energy:'#398aff', rapid:'#0dd59d', ice:'#5fd5ff', pierce:'#9268ff', laser:'#fb518f',
@@ -15706,16 +16637,14 @@ const unitArt = (() => {
     c.lineJoin = c.lineCap = 'round';
     const matte=kind!=='enemy';
     const pen = brushes(c, matte ? adjustColorBrightness(color||rim,-8) : color||rim,matte);
-    if (kind==='base') {
+    if (kind==='station'||kind==='station-small') {
+      stationArt(pen,type,tier,skin,build,kind==='station-small');
+    } else if (kind==='base') {
       chassis(pen);
       if (skin!=='default') {skinFrame(pen,skin);skinTexture(pen,skin,0,type)} 
     } else if (kind==='head') {
       c.save();
-      if(tier) {
-        // 支援建筑采用贴合底座的环形/护罩装甲，避免炮塔式侧甲在无炮口建筑上显得像悬挂零件。
-        if(['repair','beacon','amplifier','bastion'].includes(type)) supportArmor(pen,tier,skin,type);
-        else rankArmor(pen,tier,skin);
-      }
+      if(tier)rankArmor(pen,tier,skin);
       if(type==='capacitor'||type==='glaive')specialHead(pen,type,tier,skin,build);
       else if(build?.branch)evolvedHead(pen,type,tier,build);
       else turret(pen,type,tier);
@@ -15726,7 +16655,7 @@ const unitArt = (() => {
     }
     else if(form)champion(pen,form,build.twinSide??build.echo);
     else {enemy(pen,type);enemyBadge(pen,type);} 
-    if(matte){
+    if(kind==='base'||kind==='head'){
       c.save();c.globalCompositeOperation='source-atop';c.fillStyle='rgba(12,27,46,.12)';c.fillRect(-40,-40,80,80);c.restore();
     }
     canvas.addEventListener('contextlost', () => {if(store.get(key)?.canvas===canvas)store.delete(key)});
@@ -15759,43 +16688,6 @@ const unitArt = (() => {
       if(tier===5)path('M8 -4L18 -7L15 1L10 3Z',paint);
       c.restore();
     }
-  }
-
-  function supportArmor(p,tier,skin,type) {
-    const {c,path,line,disk,metal,dark,paint,bright,color}=p;
-    const accent=['gold','crystal','rainbow','phoenix'].includes(skin) ? bright : paint;
-    const level=tier>=5?3:tier>=3?2:1;
-    c.save();
-    c.lineJoin='round';
-    if(type==='repair') {
-      path('M-23 -12L-17 -19H17L23 -12L17 -5H-17Z',dark,ink,2);
-      line('M-17 -13H17M-13 -8H13',accent,2.4);
-      for(let i=0;i<level;i++) disk(-12+i*12,17,3.1,accent,ink,1.4);
-      if(tier>=4) line('M-8 12H8',bright,2);
-    } else if(type==='beacon') {
-      path('M-19 -13L-11 -20H11L19 -13L14 -7H-14Z',dark,ink,2);
-      for(let i=0;i<level;i++) {
-        const y=11+i*5;
-        line('M-14 '+y+'H14',accent,2.2);
-      }
-      if(tier>=4) { disk(0,17,3.5,bright,ink,1.4); line('M0 11V23',accent,2); }
-    } else if(type==='amplifier') {
-      path('M-22 -10L-14 -19H14L22 -10L14 -3H-14Z',dark,ink,2);
-      for(let i=0;i<level;i++) {
-        const x=-10+i*10;
-        path('M'+x+' 11L'+(x+4)+' 6L'+(x+8)+' 11L'+(x+4)+' 16Z',accent,ink,1.4);
-      }
-      if(tier>=4) line('M-16 21H16',bright,2.2);
-    } else {
-      path('M-23 -12L-15 -20H15L23 -12L17 -4H-17Z',dark,ink,2);
-      line('M-17 -11H17',accent,2.4);
-      for(let i=0;i<level;i++) {
-        const x=-12+i*12;
-        path('M'+x+' 10L'+(x+6)+' 4L'+(x+12)+' 10L'+(x+6)+' 18Z',metal,accent,1.5);
-      }
-      if(tier>=4) line('M-12 22H12',bright,2);
-    }
-    c.restore();
   }
 
   function brushes(c, color, matte) {
@@ -15969,9 +16861,8 @@ const unitArt = (() => {
     pierce:[14,12,-.18], laser:[19,11,.3], rocket:[-17,12,Math.PI],
     electro:[16,12,.4], titan:[-7,19,0], sniper:[-17,11,Math.PI],
     'anti-air':[17,15,-.25], howitzer:[10,18,0],
-    repair:[0,22,-Math.PI/2], storm:[-18,9,Math.PI], magnetic:[21,8,0],
-    prism:[-12,15,-2.3], poison:[-16,12,Math.PI], shockwave:[-18,10,2.8],
-    beacon:[0,20,-Math.PI/2], amplifier:[0,20,-Math.PI/2], bastion:[0,20,-Math.PI/2]
+    storm:[-18,9,Math.PI],
+    prism:[-12,15,-2.3], poison:[-16,12,Math.PI], shockwave:[-18,10,2.8]
   };
   function fittings(p,type,skin) {
     const {c,path,line,disk,paint,metal,dark}=p;
@@ -16031,20 +16922,6 @@ const unitArt = (() => {
     function rail(d,w,fill=metal) {line(d,ink,w+3);line(d,fill,w)}
     const hot=t===5?'#ffe58c':bright;
     switch(type) {
-      case 'beacon':
-        radial(3,0,()=>{
-          for(let j=0;j<t;j++)line('M-6 '+(-14-3*j)+'l6 -3 6 3',hot,2);
-        });
-        if(t>=3)disk(0,0,10,null,metal,3);
-        break;
-      case 'amplifier':
-        radial(t+1,0,()=>path('M-4 -21L0 -31L4 -21L0 -17Z',paint,hot,1.6));
-        if(t>=4)disk(0,0,15,null,hot,2);
-        break;
-      case 'bastion':
-        radial(t+2,0,()=>path('M-8 -20L-6 -27H6L8 -20Z',metal,hot,2));
-        if(t>=3)line('M-12 2V8L0 18L12 8V2',hot,3);
-        break;
       case 'hunter':
         pair(()=>{
           rail('M-17 -13L-9 -19H8L'+(14+t*3)+' -9',4,paint);
@@ -16160,17 +17037,6 @@ const unitArt = (() => {
         if(t>=3)disk(-3,0,13,null,hot,3);
         if(t===5)radial(4,-3,()=>path('M11 -13L15 -25L23 -16Z',hot));
         break;
-      case 'repair':
-        for(let i=0;i<(t>=3?2:1);i++){
-          c.save();if(i)c.scale(-1,1);
-          rail('M-12 14L-24 7L-26 -10',8,metal);
-          disk(-24,7,6,paint);disk(-24,7,2.5,white,null);
-          if(t>=2)rail('M-32 -19L-26 -10L-17 -18',5,hot);
-          if(t>=4){rail('M-17 13L-10 24H0',7,metal);glow(-9,23,4)}
-          c.restore();
-        }
-        if(t===5){path('M-12 -17L-16 -28L-5 -23L0 -31L5 -23L16 -28L12 -17Z',hot);glow(0,-22,3)}
-        break;
       case 'storm':
         radial(3+t,-5,()=>{
           path('M-3 -10Q-22 -23 1 -26Q-9 -19 5 -10Z',paint);
@@ -16179,17 +17045,6 @@ const unitArt = (() => {
         if(t>=3)disk(-5,0,11,dark,hot,3);
         glow(-5,0,t>=4?8:5);
         if(t===5)line('M18 -18Q35 0 18 18',white,4);
-        break;
-      case 'magnetic':
-        p.mirror(()=>{
-          for(let i=0;i<Math.min(t,4);i++){
-            c.save();c.translate(14,8-i*6);
-            rail('M-7 0L8 -2',3,hot);c.restore();
-          }
-          if(t>=3)path('M7 -14V-23H21V-14Z',metal);
-          if(t===5){path('M8 -21L3 -29H22L24 -20Z',paint);glow(14,-24,4)}
-        });
-        if(t>=2)glow(0,-6,6);
         break;
       case 'prism':
         radial(t+2,-3,()=>{
@@ -16225,8 +17080,8 @@ const unitArt = (() => {
   function evolvedHead(p,type,tier,build){
     const {c,path,line,disk,glow,paint,metal,dark,color,bright}=p;
     const b=build.branch;
-    const heavy=b==='siege'||b==='armor'||b==='restore';
-    const twin=['cadence','swarm','aura','service'].includes(b);
+    const heavy=b==='siege';
+    const twin=b==='cadence'||b==='swarm';
     function pair(fn){for(const side of [1,-1]){c.save();c.scale(1,side);fn();c.restore()}}
     function rotor(n,fn){c.save();for(let i=0;i<n;i++){fn(i);c.rotate(Math.PI*2/n)}c.restore()}
     function rail(y,end,width){
@@ -16281,25 +17136,6 @@ const unitArt = (() => {
         path('M-21 -11H15L35 0L15 11H-21L-28 16V-16Z',metal);
         path('M9 -11H19L37 0L19 11H9Z',paint);line('M-12 -9V9M-4 -9V9',dark,4);
       }
-    }else if(['beacon','amplifier','bastion','repair'].includes(type)){
-      disk(0,0,21,dark,ink,3);
-      if(b==='aura'||b==='thaw')rotor(6,()=>path('M-6 -16L-4 -30L6 -24L5 -15Z',paint));
-      if(b==='armor'||b==='restore')rotor(4,()=>path('M-12 -16L-10 -26H10L12 -16Z',metal));
-      if(b==='service')rotor(3,()=>{line('M0 -10V-25',metal,5);disk(0,-25,5,color)});
-      disk(0,0,16,paint,ink,2);
-      if(type==='beacon'){
-        rotor(3,()=>path('M1 -5L-11 -19L-6 -25L9 -13L6 -6Z',metal));
-        disk(0,0,7,ink,bright,2);glow(0,0,3);
-      }else if(type==='amplifier'){
-        rotor(3,()=>path('M0 -23L8 -8L0 -2L-8 -8Z',dark,white,1.6));disk(0,0,4,white);
-      }else if(type==='bastion'){
-        path('M0 -15L14 -8V4L0 18L-14 4V-8Z',dark,white,2);line('M0 -9V10M-8 -3H8',bright,4);
-      }else if(type==='repair'){
-        path('M-5 -14H5V-5H14V5H5V14H-5V5H-14V-5H-5Z',white);
-      }else{
-        path('M-12 8Q-17 -3 -2 -21L1 -6L9 -12Q19 6 5 13Q-3 17 -12 8Z','#ff843b');
-        path('M-5 10L0 -4L5 8L1 12Z','#fff3ae',null);
-      }
     }else{
       const long=['sniper','hunter','pierce'].includes(type);
       const core=()=>{
@@ -16321,17 +17157,12 @@ const unitArt = (() => {
           line('M-4 -13L-13 2H-4L-8 13L5 -2H-4L-1 -13',white,3);
           line('M11 -6L18 4L23 -3L31 6',bright,3);
         }
-      }else if(['storm','shockwave','magnetic'].includes(type)){
-        if(type==='magnetic'){
-          path('M29 -19H-7Q-31 0 -7 19H29V8H-3Q-13 0 -3 -8H29Z',paint);
-          line('M22 -17V-10M22 10V17',white,6);glow(1,0,4);
-        }else{
-          core();c.save();c.translate(-6,0);
-          if(type==='storm')rotor(4,()=>path('M-2 -6Q-18 -19 1 -22L7 -16Q-4 -17 4 -7Z',paint));
-          else rotor(6,()=>line('M0 -11V-16',metal,4));
-          c.restore();
-          for(const x of (type==='storm'?[16,24]:[13,21,29]))line('M'+x+' -15q11 15 0 30',bright,3.5);
-        }
+      }else if(type==='storm'||type==='shockwave'){
+        core();c.save();c.translate(-6,0);
+        if(type==='storm')rotor(4,()=>path('M-2 -6Q-18 -19 1 -22L7 -16Q-4 -17 4 -7Z',paint));
+        else rotor(6,()=>line('M0 -11V-16',metal,4));
+        c.restore();
+        for(const x of (type==='storm'?[16,24]:[13,21,29]))line('M'+x+' -15q11 15 0 30',bright,3.5);
       }else if(type==='poison'){
         muzzle(0,30,12);pair(()=>{disk(-7,-9,10,dark);disk(-7,-9,6,paint,ink,1);disk(-9,-11,2,white,null)});
         path('M18 -5L33 -10V10L18 5Z',paint);
@@ -16419,32 +17250,6 @@ const unitArt = (() => {
         path('M-14 -10L-27 -16L-24 -8L-37 -12L-32 -3L-38 0L-32 3L-37 12L-24 8L-27 16L-14 10Z','#b34a30');
         path('M-29 0Q-18 -4 -22 -9Q-10 -3 -15 5L-22 9L-21 4Z','#ffcd77',null);
         break;
-      case 'aura':
-        disk(-24,0,13,dark);disk(-24,0,9,paint,trim,2);disk(-24,0,5,ink);
-        line('M-28 0H-20M-24 -4V4',bright,2.6);
-        pair(()=>conduit('M-26 -12L-23 -17H-12',bright,2.5));
-        break;
-      case 'armor':
-        pair(()=>path('M-36 0V-13L-29 -21L-18 -18L-21 -9L-15 0Z',metal));
-        path('M-34 -8L-28 -13L-21 -8V8L-28 13L-34 8Z',dark);
-        line('M-30 -7L-26 -4V4L-30 7',trim,3);
-        break;
-      case 'service':
-        pair(()=>{
-          conduit('M-12 -12L-26 -17L-33 -8',metal,6);
-          disk(-26,-17,4,paint);path('M-36 -10L-37 -3L-31 -6L-25 -4L-28 -11Z',trim);
-        });
-        break;
-      case 'restore':
-        path('M-35 -13L-28 -18H-19V18H-28L-35 13Z',dark);
-        path('M-32 -10H-21V10H-32Z','#66cba9');
-        line('M-27 -6V6M-31 0H-23',white,2.8);
-        break;
-      case 'thaw':
-        disk(-25,0,12,'#24435c',metal,3);
-        c.translate(-25,0);
-        for(let i=0;i<6;i++){line('M0 0V-8M-3 -6L0 -4L3 -6','#a8edff',2);c.rotate(Math.PI/3)}
-        break;
     }
     c.restore();
     if(!mastery)return;
@@ -16505,52 +17310,12 @@ const unitArt = (() => {
           path('M-10 -17L-5 -26L4 -27L10 -18Z',paint);
           disk(0,-22,2.5,dark,trim,1.3);
           break;
-        case 'aura':
-          path('M-12 -18Q0 -38 16 -17Q1 -12 -12 -18Z',dark);
-          line('M-7 -20Q1 -29 10 -19',bright,2.8);
-          if(max)line('M-10 -26Q0 -37 13 -25',metal,3);
-          break;
-        case 'durability':
-          path('M-17 -18L-12 -28L2 -33L17 -27L21 -18L4 -15Z',metal);
-          path('M-11 -22L2 -28L15 -22L3 -19Z',paint,ink,1.6);
-          if(max)line('M-8 -29L2 -33L12 -29',trim,2.5);
-          break;
-        case 'repair':
-          conduit('M-11 -18V-25H12L16 -18',metal,4);
-          path('M-6 -29H9V-19H-6Z',dark);
-          line('M-2 -24H5','#77d7b6',3);
-          if(max)for(const x of [-8,11])disk(x,-24,3,metal,ink,1.5);
-          break;
         case 'link':
           // 闭合的双节点导轨，与先发制人的向前刀翼区分。
           path('M-17 -19L-11 -31H10L20 -23L14 -17L6 -21H-6L-10 -16Z',dark);
           conduit('M-11 -22L-7 -27H7L14 -22','#78dcca',3);
           for(const x of [-12,14]){disk(x,-22,5,metal);disk(x,-22,2.7,'#8bf7dc',ink,1)}
           if(max)path('M-6 -29L0 -36L6 -29L0 -25Z','#91e5d1');
-          break;
-        case 'relay':
-          conduit('M-13 -16L-4 -26H8',metal,5);
-          path('M-6 -34Q13 -36 19 -18Q-2 -16 -6 -34Z',paint);
-          line('M-2 -31L14 -21',trim,2.5);
-          disk(13,-32,4,'#96ece4');
-          if(max)line('M18 -33Q23 -31 23 -26',trim,2.6);
-          break;
-        case 'reinforced':
-          path('M-21 -20L-13 -32H14L24 -24L18 -16L5 -20H-8L-14 -16Z',metal);
-          path('M-11 -29H12L17 -24H-14Z',dark,ink,1.5);
-          for(const x of [-8,0,8])disk(x,-26,1.7,trim,null);
-          if(max)path('M-11 -31L-7 -37H9L13 -31Z',paint,ink,2);
-          break;
-        case 'medic':
-          path('M-17 -23L-5 -30H13L23 -22L13 -16H-4Z',dark);
-          line('M-10 -23H-4L0 -30L4 -17L8 -23H15','#91f2cd',3);
-          if(max)path('M-7 -30L0 -37L11 -31Z',metal);
-          break;
-        case 'reserve':
-          path('M-17 -20V-28L-11 -33H13L20 -27V-20L13 -16H-11Z',metal);
-          path('M-11 -30H12V-20H-11Z',dark,ink,1.5);
-          for(const x of [-7,0,7])line('M'+x+' -27v4','#80e6ad',4);
-          if(max)line('M-6 -35H8',trim,3);
           break;
       }
     });
@@ -16675,30 +17440,6 @@ const unitArt = (() => {
       path('M-18 -6L-7 -12H5L11 -6V6L4 12H-7L-18 6Z',dark);
     }
     switch(type) {
-      case 'repair':
-        disk(0,0,20,paint);
-        path('M-6 -15H6V-6H15V6H6V15H-6V6H-15V-6H-6Z',white,'#095e4c',2);
-        break;
-      case 'beacon':
-        disk(0,0,20,dark,bright,2);
-        for(let i=0;i<3;i++){c.save();c.rotate(i*2*Math.PI/3);path('M-4 -5L0 -27L4 -5Z',paint);c.restore()}
-        disk(0,0,7,white,bright,2);
-        break;
-      case 'amplifier':
-        disk(0,0,20,dark,bright,2);
-        path('M-16 12L0 -22L16 12Z',paint,bright,2);
-        path('M-7 7L0 -10L7 7Z',white,null);
-        break;
-      case 'bastion':
-        disk(0,0,20,dark,bright,2);
-        path('M-16 -10L0 -20L16 -10V6L0 20L-16 6Z',paint,bright,2);
-        line('M0 -12V12M-10 0H10',white,3);
-        break;
-      case 'magnetic':
-        disk(0,0,18,dark);
-        path('M-20 -14H-8V4Q0 16 8 4V-14H20V4C20 29 -20 29 -20 4Z',paint);
-        line('M-14 -16V-9M14 -16V-9',white,10); glow(0,-5,4);
-        break;
       case 'hunter':
         barrel(0,34,8);
         fins('M-20 -6L-12 -17L5 -18L25 -8L4 -11L-4 -3Z');
@@ -16953,21 +17694,25 @@ const unitArt = (() => {
   }
 
   function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=gameData.towerSkins.currentSkin,build=null) {
+    const growth=level===50?1:(level%10)/10;
+    if(stationary(type)){
+      // 固定建筑整座缓存，朝向和后坐力不参与绘制。覆盖范围小图使用格子单位。
+      const compact=size>1&&size<27;
+      stamp(c,compact?'station-small':'station',type,x,y,size*(.965+.035*growth),Math.floor(level/10),skin,build);
+      return;
+    }
     stamp(c,'base',type,x,y,size,0,skin);
     if(level>1){
       c.save();c.beginPath();
-      c.arc(x,y,size*.422,.13*Math.PI,(.13+.72*(level===50?1:(level%10)/10))*Math.PI);
+      c.arc(x,y,size*.422,.13*Math.PI,(.13+.72*growth)*Math.PI);
       c.strokeStyle='#0a162a';c.lineWidth=size*.072;c.stroke();
       c.strokeStyle=level===50?'#d3ad65':'#8caec2';c.lineWidth=size*.036;c.stroke();c.restore();
     }
     c.save();
     c.translate(x,y);
     c.rotate(angle);
-    {
-      const growth=level===50?1:(level%10)/10;
-      const scale=.925+.075*growth+.012*Math.floor(level/10);
-      c.scale(scale,scale);
-    }
+    const scale=.925+.075*growth+.012*Math.floor(level/10);
+    c.scale(scale,scale);
     stamp(c,'head',type,-recoil,0,size,Math.floor(level/10),skin,build);
     c.restore();
   }
@@ -16979,10 +17724,305 @@ const unitArt = (() => {
     canvas.setAttribute('aria-hidden','true');
     const c = canvas.getContext('2d');
     if(kind==='enemy') stamp(c,kind,type,56,56,96,0,skin,build);
-    else drawTower(c,type,56,56,94,['repair','magnetic'].includes(type)?0:-Math.PI/6,0,level,skin,build);
+    else drawTower(c,type,56,56,94,-Math.PI/6,0,level,skin,build);
     return canvas;
   }
-  return {stamp,drawTower,icon,enemyPaint};
+  return {stamp,drawTower,icon,enemyPaint,stationary};
+})();
+
+</script>
+  <script>
+// 技能栏、图鉴、瞄准和战场使用同一组色板。图标采用 48 单位矢量坐标，随面板缩放。
+const playerArt=(()=>{
+  const tones={
+    force:'#ffc567',sky:'#ff9268',earth:'#efb37a',water:'#58e6b7',
+    wind:'#5de2e7',ice:'#90caff',life:'#c7a2ff',ultimate:'#ff92ae'
+  };
+  const symbols={
+    force:`<path fill="#d77c2c" d="M5 28l9-12h7l-8 12-1 9zm38-8-9 12h-7l8-12 1-9z"/>
+      <path fill="currentColor" d="M24 5h12L25 21h10L14 44l5-17H9z"/>
+      <path fill="#fff1bb" d="M24 5h7L18 23h8L14 44l5-17H9z"/>`,
+    sky:`<path fill="#dc562f" d="M8 27Q11 20 41 7L30 20l13-7Q33 34 25 40L12 41 6 34Z"/>
+      <path fill="#ffb053" d="M8 28L30 15l-7 11 12-6-12 18-10 2-6-6Z"/>
+      <path fill="#fff1bd" d="M8 30l6-7 10 1 3 8-6 7H12Z"/>
+      <path fill="#ff7841" d="M12 31l4-5 6 2 1 6-6 2-5-2Z"/>
+      <path stroke="#ffe2a6" stroke-width="2" d="M9 18L24 8M30 38l9-10"/>`,
+    earth:`<path fill="#a8623e" d="M5 31l8-16 10-7 1 12-5 7 5 13-14-2zm22-20 9 6 7 15-6 6-9 2-4-12 6-6Z"/>
+      <path fill="currentColor" d="M5 31l8-16 10-7-7 16zm22-20 9 6 7 15-11-8zm-3 17 8-4 5 14Z"/>
+      <path fill="#fff1bc" d="M24 4l4 16-5 6 4 17-9-16 5-8z"/>
+      <path fill="#e7894a" d="M4 14l1-5 6 1-2 5zm33-5 4-2 3 6-5 1Z"/>`,
+    water:`<path fill="#156875" stroke="currentColor" stroke-width="2.2" d="M7 13l17-7 17 7q1 21-17 30Q6 34 7 13Z"/>
+      <path fill="#39caae" d="M24 10v29Q10 31 11 16Z"/>
+      <path fill="#e2fff7" d="M24 12c-4 6-9 11-9 15a9 9 0 0018 0c0-4-5-9-9-15Z"/>
+      <path fill="#16857f" d="M22 21h4v4h4v4h-4v4h-4v-4h-4v-4h4Z"/>`,
+    wind:[0,120,240].map(a=>`<g transform="rotate(${a} 24 24)">
+      <path fill="currentColor" d="M5 27C2 10 25 0 36 11 24 8 18 14 18 21q-2 7 5 10C14 31 10 21 16 14Q8 18 5 27Z"/>
+      <path fill="#dcfffd" d="M9 15Q19 2 33 10Q18 7 9 15Z"/></g>`).join('')+
+      '<circle cx="24" cy="24" r="3" fill="#dfffff"/>',
+    ice:[0,60,120,180,240,300].map(a=>`<g transform="rotate(${a} 24 24)">
+      <path fill="currentColor" d="M24 3l2 4-1 5 5-3v4l-5 3 2 7-3 2-3-2 2-7-5-3V9l5 3-1-5Z"/>
+      <path fill="#f5ffff" d="M24 3v20l-2-5Z"/></g>`).join('')+
+      '<path fill="#428fdd" stroke="#edffff" stroke-width="2" d="M24 16l7 4v8l-7 4-7-4v-8Z"/><path fill="#e7ffff" d="M24 19l3 5-3 5-3-5Z"/>',
+    life:`<path fill="none" stroke="#a47ae8" stroke-width="2.5" d="M14 13L5 23l10 11m19-21 9 10-10 11M12 23h24"/>
+      <path fill="currentColor" d="M21 6h6v6l11-2-7 8-2 16-5 10-5-10-2-16-7-8 11 2Z"/>
+      <path fill="#faf2ff" d="M24 5l3 10-3 27-3-27Z"/>
+      <path fill="#7c4bb1" d="M24 11l4 5-4 5-4-5Z"/>`,
+    ultimate:`<circle cx="24" cy="24" r="14" stroke="#e95c83" stroke-width="2" fill="none"/>
+      <path fill="currentColor" d="M3 10l16 9 2 12L8 25l8 1-9-6 8 2zm42 0-16 9-2 12 13-6-8 1 9-6-8 2Z"/>
+      <path fill="#ffbd76" d="M24 2l5 16 11 6-11 5-5 17-5-17-11-5 11-6Z"/>
+      <path fill="#fff0ce" d="M24 8l3 13 8 3-8 3-3 13-3-13-8-3 8-3Z"/>
+      <path fill="#e84871" d="M24 17l3 7-3 7-3-7Z"/>`
+  };
+  function icon(id){
+    return `<svg class="skill-glyph skill-glyph-${id}" viewBox="0 0 48 48" aria-hidden="true" focusable="false"
+      style="color:${tones[id]}" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="currentColor" opacity=".08" d="M0 0h48v15L0 39Z"/>${symbols[id]}</svg>`;
+  }
+  const tau=Math.PI*2;
+  // 只在棋盘内绘制。手机缩放和侧栏折叠时沿用渲染器当前使用的格子尺寸。
+  function board(c){
+    const {gridOffset,gridSize,cellSize}=gameData;
+    c.save();c.translate(gridOffset.x,gridOffset.y);c.scale(cellSize,cellSize);
+    c.beginPath();c.rect(0,0,gridSize.width,gridSize.height);c.clip();
+    c.lineCap='round';c.lineJoin='round';c.setLineDash([]);
+    c.globalCompositeOperation='source-over';
+  }
+  function aim(c,cell){
+    const g=gameData;
+    const id=g.isSkySkillActive?'sky':g.isWindSkillActive?'wind':
+      g.isEarthSkillActive?'earth':g.isIceSkillActive?'ice':null;
+    if(!id)return false;
+    const radius=playerTargetRadius(g.playerSkills.find(s=>s.id===id));
+    const color=tones[id],thin=Math.max(.038,1.25/g.cellSize);
+    board(c);c.translate(cell.x+.5,cell.y+.5);
+    c.beginPath();c.arc(0,0,radius,0,tau);
+    c.fillStyle=color+'18';c.fill();c.strokeStyle='#081529aa';c.lineWidth=thin*2;c.stroke();
+    c.strokeStyle=color;c.lineWidth=thin;c.setLineDash([.24,.14]);c.stroke();c.setLineDash([]);
+    c.beginPath();
+    for(let i=0;i<4;i++){
+      c.rotate(tau/4);c.moveTo(.22,0);c.lineTo(.52,0);c.moveTo(.34,.09);c.lineTo(.24,0);c.lineTo(.34,-.09);
+    }
+    c.moveTo(.12,0);c.arc(0,0,.12,0,tau);
+    c.strokeStyle='#081529';c.lineWidth=thin*3;c.stroke();c.strokeStyle=color;c.lineWidth=thin*1.45;c.stroke();
+    if(id==='sky'){
+      // 三个落点用实心刻度指示剩余次数，边缘选格时将刻度翻到棋盘内。
+      for(let i=0;i<3;i++){
+        c.beginPath();c.arc((i-1)*.29,cell.y===0?.76:-.76,.095,0,tau);
+        c.fillStyle=i<3-g.skySkillSelections?'#ffd391':'#26364a';c.fill();
+        c.lineWidth=thin*.75;c.strokeStyle='#ffe1b3';c.stroke();
+      }
+    }
+    c.restore();return true;
+  }
+
+  // 特效只读取一次施法记录，在当前帧按时间重建轨迹。避免向战斗队列塞入装饰粒子。
+  function cast(c,e){
+    const g=gameData,kind=e.type==='ultimate_wave'?'ultimate':e.kind;
+    const t=Math.min(1,Math.max(0,1-e.lifetime/e.maxLifetime));
+    if(t>=1)return;
+    const quiet=g.displaySettings.reduceFlash;
+    const simple=quiet||g.gameSpeed>=8||g.displaySettings.particleQuality==='low'||frontier.detail()<2;
+    const u=1-(1-t)**3,fade=(quiet?.58:1)*Math.min(1,(1-t)*(kind==='ultimate'?8:2.7));
+    const r=e.radius,color=tones[kind],thin=Math.max(.032,1/g.cellSize);
+    function stroke(ink,width,alpha=1){
+      c.globalAlpha=alpha*fade;c.strokeStyle=ink;c.lineWidth=Math.max(thin,width);c.stroke();
+    }
+    function fill(ink,alpha=1){
+      c.globalAlpha=alpha*fade;c.fillStyle=ink;c.fill();
+    }
+    function ring(d,ink,width,alpha=1,a=0,b=tau){
+      c.beginPath();c.arc(0,0,d,a,b);stroke(ink,width,alpha);
+    }
+    function shard(x,y,w,h,ink,alpha=1){
+      c.beginPath();c.moveTo(x,y-h);c.lineTo(x+w,y);c.lineTo(x,y+h);c.lineTo(x-w,y);c.closePath();
+      fill(ink,alpha);
+    }
+    board(c);
+    c.translate(e.x+.5,e.y+.5);
+    switch(kind){
+      case 'force': {
+        // 全体强化只在实际塔位画上升箭羽，合成一个路径完成描边。
+        c.beginPath();
+        for(const {position:{x,y}} of g.towers){
+          const top=y===0?-.16:y-.24-.52*u;
+          c.moveTo(x-.24,top+.06);c.lineTo(x,top-.13);c.lineTo(x+.24,top+.06);
+          if(!simple){
+            c.moveTo(x-.20,top+.24);c.lineTo(x,top+.08);c.lineTo(x+.20,top+.24);
+          }
+        }
+        stroke('#6e3518',.17,.82);stroke('#ffb32e',.106);stroke('#fff3c4',.044);
+        if(!simple){
+          c.beginPath();
+          for(const {position:{x,y}} of g.towers){
+            for(const s of [-1,1]){
+              c.moveTo(x+.35*s,y+.28-u*.18);c.lineTo(x+.35*s,y-.12-u*.24);
+            }
+          }
+          stroke(color,.044,.72);
+        }
+        break;
+      }
+      case 'sky': {
+        // 先掠过一条带亮芯的火尾，再让碎片沿落点向外弹开。
+        const hit=Math.max(0,(t-.21)/.79),d=Math.sqrt(hit);
+        ring(r,color,.045,.56);
+        if(t<.58){
+          const lean=e.x>g.gridSize.width-3?-.62:.62;
+          c.save();c.rotate(e.y<2?Math.PI-lean:lean);
+          c.translate(0,-4.1*Math.max(0,1-t/.21)**1.4);
+          const tail=3.9*(1-t/.58),a=1-hit*1.8;
+          c.beginPath();c.moveTo(-.37,.06);c.quadraticCurveTo(-.43,-.64,.12,-tail);
+          c.lineTo(.18,-tail*.4);c.lineTo(.52,-tail*.76);c.lineTo(.34,.08);c.closePath();
+          fill('#ec5430',a*.8);
+          c.beginPath();c.moveTo(-.23,.02);c.lineTo(.02,-tail*.79);c.lineTo(.24,.05);c.closePath();fill('#ffbc52',a);
+          c.beginPath();c.moveTo(-.27,-.19);c.lineTo(-.06,-.36);c.lineTo(.24,-.18);
+          c.lineTo(.30,.09);c.lineTo(.04,.30);c.lineTo(-.22,.2);c.closePath();
+          fill('#ff9042',a);stroke('#ffebad',.078,a);shard(-.06,-.06,.12,.17,'#fff0b1',a);
+          c.restore();
+        }
+        if(hit>0){
+          ring(r*d,'#fc6b39',.2*(1-d),.8);ring(r*d*.91,'#ffe2a1',.055,.92);
+          const count=simple?7:15;
+          for(let i=0;i<count;i++){
+            c.rotate(tau/count);
+            const dist=d*(1.05+.5*Math.cos(i*2.3));
+            c.beginPath();c.moveTo(dist*.7,0);c.lineTo(dist+.15,.07);c.lineTo(dist,.015);c.lineTo(dist,-.072);
+            fill(i%3?'#ffc15e':'#ff8858',.94);
+          }
+        }
+        break;
+      }
+      case 'earth': {
+        const n=simple?6:10,reach=r*(1-(1-t)**2);
+        ring(reach,'#e6a263',.072,.58);
+        c.beginPath();
+        for(let i=0;i<n;i++){
+          c.rotate(tau/n);
+          const d=reach*(.82+.14*Math.cos(i*7)),side=i%2?1:-1;
+          c.moveTo(.08,0);c.lineTo(d*.24,.08*side);c.lineTo(d*.31,-.13*side);
+          c.lineTo(d*.48,.14*side);c.lineTo(d*.58,-.08*side);c.lineTo(d*.8,.11*side);c.lineTo(d,0);
+          if(!simple){c.moveTo(d*.48,.14*side);c.lineTo(d*.54,.34*side);c.lineTo(d*.68,.44*side)}
+        }
+        stroke('#421f23',.174,.88);stroke('#fa8942',.085,.95);stroke('#ffe5ae',.034,.92);
+        for(let i=0;i<n;i++){
+          c.rotate(tau/n);
+          const x=reach*(.58+.21*Math.sin(7*i)),y=.25*Math.sin(t*Math.PI);
+          const z=(.10+(i%3)*.055)*Math.sin(t*Math.PI);
+          c.beginPath();c.moveTo(x-z,y);c.lineTo(x,y-z);c.lineTo(x+z,y-.4*z);
+          c.lineTo(x+.58*z,y+z);c.lineTo(x-.64*z,y+.8*z);c.closePath();fill('#945237');stroke(color,.038);
+          c.beginPath();c.moveTo(x-z,y);c.lineTo(x,y-z);c.lineTo(x+z,y-.4*z);c.lineTo(x,y+.27*z);fill('#f1b16c');
+        }
+        break;
+      }
+      case 'wind': {
+        // 宽度渐收的弧带和向心的尖端表现牵引方向。
+        const count=simple?3:5,d=r*(1-.79*t),reach=Math.min(d,8);
+        c.rotate(t*4.2);
+        for(let i=0;i<count;i++){
+          c.rotate(tau/count);
+          c.beginPath();c.moveTo(d,0);
+          c.bezierCurveTo(d*.66,-.45*reach,-.12*d,-.52*reach,.12,-.12);
+          c.bezierCurveTo(.1*d,-.42*reach,.61*d,-.36*reach,d,0);c.closePath();
+          fill('#26c4c9',.38);stroke('#8cefe5',.027,.62);
+          // 箭头沿弧带中线移动，用曲线切线确定朝向。
+          const a=(t*1.6+i/count)%1,b=1-a;
+          const x=d*(b*b*b+1.905*b*b*a-.03*b*a*a)+.12*a*a*a;
+          const y=-reach*(1.215*b*b*a+1.41*b*a*a)-.12*a*a*a;
+          const dx=d*(-.365*b*b-1.29*b*a+.01*a*a)+.12*a*a;
+          const dy=reach*(-.405*b*b-.13*b*a+.47*a*a)-.12*a*a;
+          c.save();c.translate(x,y);c.rotate(Math.atan2(-dy,-dx));
+          c.beginPath();c.moveTo(.19,-.095);c.lineTo(-.16,0);c.lineTo(.19,.095);c.lineTo(.08,0);
+          fill('#cbfff1',.94);c.restore();
+        }
+        for(let i=0;i<3;i++)ring(.23+(1-t)*.34,color,.095,.86,t*2+i*tau/3,t*2+i*tau/3+1.55);
+        break;
+      }
+      case 'ice': {
+        const d=r*Math.sqrt(u),arm=Math.min(d,5.1);
+        ring(d,'#85cdff',.054,.62);
+        c.rotate(-Math.PI/6);
+        c.beginPath();
+        for(let i=0;i<6;i++){
+          c.rotate(tau/6);c.moveTo(.1,0);c.lineTo(arm,0);
+          for(let j=simple?2:1;j<=2;j++){
+            const p=arm*(.18+j*.245);
+            c.moveTo(p+arm*.14,-arm*.13);c.lineTo(p,0);c.lineTo(p+arm*.14,arm*.13);
+          }
+        }
+        stroke('#4a9dec',.135,.46);stroke('#e0fdff',.042,.88);
+        for(let i=0;i<6;i++){
+          c.rotate(tau/6);const p=.3+.2*u;
+          c.beginPath();c.moveTo(.08,0);c.lineTo(p,-.13);c.lineTo(p+.29,0);c.lineTo(p,.13);c.closePath();
+          fill('#5eabff',.88);stroke('#d6faff',.032,.94);
+          c.beginPath();c.moveTo(.08,0);c.lineTo(p,-.13);c.lineTo(p+.29,0);fill('#d9fbff');
+          if(!simple){
+            const drift=arm*(.58+.2*Math.sin(i*8));
+            shard(drift,.41+.3*u,.064,.16,'#dffcff',.87);
+            shard(arm*.85,-.32,.054,.115,'#88d9ff');
+          }
+        }
+        shard(0,0,.15,.19,'#f3ffff');
+        break;
+      }
+      case 'water': {
+        const d=.48+.62*u;
+        ring(.56+.79*t,'#70e5fd',.05,.69);
+        c.beginPath();c.moveTo(0,-d);c.lineTo(.82*d,-.64*d);
+        c.quadraticCurveTo(.86*d,.53*d,0,d);c.quadraticCurveTo(-.86*d,.53*d,-.82*d,-.64*d);c.closePath();
+        fill('#1fc1b9',.16);stroke('#4ad8bc',.11,.68);stroke('#c9fff3',.042,.95);
+        c.beginPath();
+        for(const s of [-1,1]){
+          const x=s*(.57+.49*u),y=.32-.68*t;
+          c.moveTo(x-.12,y);c.lineTo(x+.12,y);c.moveTo(x,y-.12);c.lineTo(x,y+.12);
+        }
+        stroke('#94ffcc',.081);
+        if(!simple)for(let i=0;i<3;i++)ring(.68+.47*u,'#b4ffec',.062,.82,i*tau/3+t*2,i*tau/3+t*2+.75);
+        break;
+      }
+      case 'life': {
+        // 判决落剑跟随每次实际命中，透明光柱在目标上方收束。
+        if(e.y<1.8)c.rotate(e.x>g.gridSize.width/2?-Math.PI/2:Math.PI/2);
+        const a=1-t,w=.25*a+.05;
+        c.beginPath();c.moveTo(-w*1.45,-4.4);c.lineTo(w*1.45,-4.4);c.lineTo(.08,.12);c.lineTo(-.08,.12);c.closePath();
+        if(!simple){
+          const grad=c.createLinearGradient(0,-4.4,0,0);
+          grad.addColorStop(0,'#a86bff00');grad.addColorStop(1,'#c18aff');
+          fill(grad,.48);
+        }
+        c.beginPath();c.moveTo(0,-2.45*a);c.lineTo(0,.04);stroke('#bf80ff',.15*a,.83);stroke('#fff1ff',.048,.94);
+        const y=-1.2-.85*a;
+        c.beginPath();c.moveTo(-.33,y-.09);c.lineTo(0,y);c.lineTo(.33,y-.09);stroke('#e7c6ff',.082,.96);
+        shard(0,y,.085,.21,'#fff6ff');
+        ring(r*(.5+.67*u),color,.053,.92);
+        for(let i=0;i<4;i++){c.rotate(tau/4);shard(r*(.52+.67*u),0,.14,.065,'#efdfff')}
+        break;
+      }
+      case 'ultimate': {
+        // 三道波的前缘跟随结算位置，弧带仅向后拖尾。
+        const h=g.gridSize.height,wave=e.wave||0;
+        c.translate((e.targetX-e.x)*t,-.5);
+        const ink=['#ff976f','#ff6f93','#cf8cff'][wave]||color;
+        const pulse=.65+.18*Math.sin(t*8+wave);
+        c.beginPath();c.moveTo(-.25,0);
+        c.bezierCurveTo(.14,h*.27,.14,h*.73,-.25,h);
+        c.bezierCurveTo(-pulse*1.4,h*.75,-pulse*1.4,h*.25,-.25,0);
+        fill(ink,.23);
+        c.beginPath();c.moveTo(-.25,0);c.bezierCurveTo(.14,h*.27,.14,h*.73,-.25,h);
+        stroke(ink,.26,.52);stroke('#ffefd2',.06,.98);
+        for(let i=0;i<h;i+=simple?2:1){
+          const y=i+.5,w=.55+.55*Math.sin(i*4+t*14)+.57;
+          c.beginPath();c.moveTo(-.22,y-.08);c.lineTo(-w,y);c.lineTo(-.22,y+.08);c.closePath();fill(ink,.56);
+          if(!simple)shard(-w,y,.17,.045,'#ffe1a6',.94);
+        }
+        c.translate(-.04,h*.5);
+        shard(0,0,.46,1.28,ink,.82);shard(0,0,.84,.17,'#ffc988');
+        shard(0,0,.22,.84,'#fff4ce');shard(0,0,.095,.27,ink);
+        break;
+      }
+    }
+    c.restore();
+  }
+  return {icon,tones,aim,cast};
 })();
 
 </script>
@@ -17461,7 +18501,9 @@ function renderTowers() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const font = Math.max(8,Math.round(size*.27));
-  ctx.font = 'bold '+font+'px Arial';
+  const stationFont=Math.max(7,Math.round(size*.235));
+  const gunFace='bold '+font+'px Arial',stationFace='bold '+stationFont+'px Arial';
+  ctx.font = gunFace;
   for (const tower of gameData.towers) {
     const x = gameData.gridOffset.x + (tower.position.x + .5)*size;
     const y = gameData.gridOffset.y + (tower.position.y + .5)*size;
@@ -17504,15 +18546,20 @@ function renderTowers() {
       ctx.fillStyle = tower.guardTime > 0 ? '#60eaff' : tower.health < tower.maxHealth*.3 ? '#ff6b61' : '#ffad53';
       ctx.fillRect(x-size*.35,y-size*.46,size*.7*tower.health/tower.maxHealth,2);
     }
-    // 把等级放在底座一角，避开向左下方开火的炮管。
+    // 固定建筑的等级沿中轴落在底座上，带炮管的建筑将其放到远离炮口的一角。
     const label = String(tower.level);
-    const width = font*(.62*label.length+.62);
-    const side = Math.cos(angle)<-.2 && Math.sin(angle)>.3 ? 1 : -1;
-    const bx=x+side*(size*.47-width/2), by=y+size*.47-font*.54;
+    const fixed=unitArt.stationary(tower.type);
+    const width = fixed?stationFont*(.58*label.length+.46):font*(.62*label.length+.62);
+    const side = fixed ? 0 : Math.cos(angle)<-.2 && Math.sin(angle)>.3 ? 1 : -1;
+    const bx=x+side*(size*.47-width/2), by=fixed?y+size*.485-stationFont*.5:y+size*.47-font*.54;
     ctx.fillStyle='#08111fee';
-    ctx.fillRect(bx-width/2,by-font*.57,width,font*1.14);
+    if(fixed){
+      ctx.font=stationFace;
+      ctx.beginPath();ctx.roundRect(bx-width/2,by-stationFont*.5,width,stationFont,stationFont*.22);ctx.fill();
+    }else ctx.fillRect(bx-width/2,by-font*.57,width,font*1.14);
     ctx.fillStyle=tower.level>=10?'#ffdf88':'#f0f6ff';
-    ctx.fillText(label,bx,by+.6);
+    ctx.fillText(label,bx,by+(fixed?0:.6));
+    if(fixed)ctx.font=gunFace;
     if (gameData.selectedTowerForInfo === tower) {
       ctx.strokeStyle = 'rgba(59,130,246,.5)';
       ctx.lineWidth = 2;
@@ -17858,7 +18905,7 @@ function decorateAmmo(c,f,style,skin,paint) {
   for(const side of [1,-1]) {
     c.save(); f.save();
     c.scale(1,side); f.scale(1,side);
-    const ink=skin==='elemental' && side<0 ? light : main;
+    const ink=main;
     c.strokeStyle='#09152b'; c.lineWidth=4; c.stroke(fin);
     c.fillStyle=ink; c.fill(fin);
     c.strokeStyle=light; c.lineWidth=1.8; c.stroke(fin);
@@ -17919,6 +18966,59 @@ function evolveAmmo(c,f,branch,mastery,shell){
     }
     c.restore();f.restore();
   }
+}
+// 回旋刃使用径向装饰，避免主题翼饰和分支尾翼叠在同一条轴线上。
+// 每个装饰都按四向复制，弹体无论自身旋转到哪个角度都保持平衡。
+function decorateGlaive(c,skin,style,branch,mastery,shell,tier){
+  const [accent,light]=style||[shell,'#ffffff'];
+  const tau=Math.PI*2,dark='#09152b';
+  const poly=(fill,points,border)=>{
+    c.beginPath();c.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+    c.closePath();c.fillStyle=fill;c.fill();
+    if(border){c.lineWidth=2;c.strokeStyle=border;c.stroke()}
+  };
+  const ring=(r,stroke,w)=>{c.beginPath();c.arc(0,0,r,0,tau);c.lineWidth=w;c.strokeStyle=stroke;c.stroke()};
+  const disc=(x,y,r,fill)=>{c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=fill;c.fill()};
+  c.save();
+  ring(14,accent,2);ring(18,light,1);ring(22,dark,2);
+  const rainbow=['#5eead4','#facc15','#fb7185','#a78bfa'];
+  for(let i=0;i<4;i++){
+    c.save();c.rotate(i*tau/4);
+    const col=skin==='rainbow'?rainbow[i]:accent;
+    if(skin==='crystal')poly(light,[14,-4,26,0,14,4],dark);
+    else if(skin==='cyber'||skin==='mech'){
+      c.fillStyle=col;c.fillRect(15,-5,11,10);c.fillStyle=dark;c.fillRect(18,-3,8,6);
+    }else if(skin==='galaxy'){
+      disc(23,0,3,light);disc(27,0,1.2,col);
+    }else if(skin==='shadow'){
+      poly(col,[14,-3,22,-7,29,0,22,7,14,3],dark);
+    }else if(skin==='phoenix'||skin==='dragon'){
+      poly(col,[14,-3,25,-8,31,0,25,8,14,3],dark);
+    }else if(skin==='elemental'){
+      poly(col,[14,-3,22,-6,29,0,22,6,14,3],dark);ring(25,light,1.5);
+    }else{
+      poly(col,[14,-4,26,0,14,4],dark);
+    }
+    c.restore();
+  }
+  if(branch){
+    const branchColor={cadence:'#87dce3',siege:'#e5b179',stalk:'#f4917d',reach:'#a3ddf6',swarm:'#ff7bd8',ember:'#ff8b49'}[branch]||accent;
+    for(let i=0;i<4;i++){
+      c.save();c.rotate(i*tau/4);
+      if(branch==='cadence')poly(branchColor,[20,-2,29,-3,32,0,29,3,20,2],dark);
+      else if(branch==='siege')poly(branchColor,[19,-4,30,-6,34,0,30,6,19,4],dark);
+      else if(branch==='stalk')poly(branchColor,[18,-3,34,-7,29,0,34,7,18,3],dark);
+      else if(branch==='reach')poly(branchColor,[19,-2,35,0,19,2],dark);
+      else if(branch==='swarm')disc(27,0,4,branchColor);
+      else poly(branchColor,[19,-3,29,0,19,3],dark);
+      c.restore();
+    }
+  }
+  if(mastery==='link')ring(27,'#82ebd3',2);
+  if(mastery==='opening')ring(27,'#ffe3a1',2);
+  if(tier>=2)ring(30,tier>=4?'#b8e9ee':shell,1.5);
+  c.restore();
 }
 function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null) {
   if (kind==='hostile') skin='default';
@@ -17998,10 +19098,10 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
     disc(6,0,13,dark);disc(6,0,10,shell);disc(7,0,5,'#fff5ce');
     for(let i=0;i<=tier;i++){c.save();c.translate(-i*4,0);ring(17,shell,2,2.32,3.96);c.restore()}
   } else if(kind==='glaive') {
-    c.save();const blades=2+Math.min(3,Math.ceil(tier/2));
+    c.save();const blades=4+2*Math.floor(tier/2);
     for(let i=0;i<blades;i++){
-      poly(metal,[-7,-3,-10,-22,5,-32,24,-29,2,-20,6,-4],dark);
-      poly(shell,[-5,-5,-6,-21,12,-29,-1,-18,3,-5]);c.rotate(tau/blades);
+      poly(metal,[-8,-4,-12,-27,0,-34,12,-27,8,-4],dark);
+      poly(shell,[-5,-5,-7,-24,0,-29,7,-24,5,-5]);c.rotate(tau/blades);
     }
     c.restore();disc(0,0,10+tier,dark);ring(7+tier,shell,3);disc(0,0,4,'#dffaf5');
   } else if(kind==='hunter') {
@@ -18031,30 +19131,31 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
     poly('#fff3ba',[10,-12,21,-7,26,-1,10,-4]);
   } else if(kind==='poison') {
     disc(0,0,20,dark);disc(0,0,17,shell);disc(2,1,13,'#adff48');
-    for(const [x,y,r] of [[-4,-7,4],[7,2,3],[-23,12,5],[-30,-5,3],[16,-14,5]]) {
+    for(const [x,y,r] of [[-4,-7,4],[-4,7,4],[7,-4,3],[7,4,3],[-23,-12,5],[-23,12,5],[-30,-5,3],[-30,5,3],[16,-14,5],[16,14,5]]) {
       disc(x,y,r,'#b0ff6d');disc(x-1,y-1,r*.55,'#fff');
     }
   } else {
     disc(0,0,17,shell);disc(0,0,11,color);disc(1,-2,7,'#fff');
     if(kind==='electro'){
-      ring(19,dark,5);
+        ring(19,dark,5);
       for(let i=0;i<4;i++){
-        ring(21,color,4,0,.8);
-        poly('#fff7b5',[16,1,26,0,22,6,34,3,19,11,21,5]);c.rotate(tau/4);
+        ring(21,color,4,-.55,.55);
+        poly('#fff7b5',[15,-3,28,-2,20,0,28,2,15,3,19,0]);c.rotate(tau/4);
       }
     } else if(kind==='shockwave'){
       for(const r of [22,30,38])ring(r,r===30?'#fff':color,3,-.93,.93);
     } else if(kind==='storm'){
-      for(let i=0;i<3;i++){c.rotate(tau/3);ring(22,color,5,.18,1.75);ring(30,'#b6ffff',2,-.12,1.05)}
+      ring(22,color,5);ring(30,'#b6ffff',2);
+      for(let i=0;i<6;i++){c.save();c.rotate(i*tau/6);poly('#b6ffff',[18,-2,28,-1,31,0,28,1,18,2]);c.restore()}
     } else ring(20,'#e2fcff',2);
   }
   const f=surface(96,48);
   const trail=f.createLinearGradient(-48,0,48,0);
   trail.addColorStop(0,color+'00');trail.addColorStop(.72,color+'b0');trail.addColorStop(1,'#fffce5');
   f.fillStyle=trail;f.beginPath();f.moveTo(48,-10);
-  f.bezierCurveTo(25,-18,4,-3,-48,0);f.bezierCurveTo(-6,4,27,17,48,10);f.fill();
+  f.bezierCurveTo(15,-9,-18,-4,-48,0);f.bezierCurveTo(-18,4,15,9,48,10);f.fill();
   f.fillStyle='#fffde4';f.beginPath();f.moveTo(48,-5);f.lineTo(3,0);f.lineTo(48,5);f.fill();
-  if (ammoStyles[skin]) {
+  if (ammoStyles[skin] && kind!=='glaive') {
     // 回旋刃的主题装饰位于轮心，蓄能弹的翼饰收向尾部，露出电芯和级别标志。
     c.save();
     if(kind==='glaive')c.scale(.6,.6);
@@ -18068,15 +19169,16 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
     poly('#fff7dc',[1,-7,-5,1,0,1,-1,7,5,-1,1,-1]);c.restore();
   }
   if(kind==='glaive'){
-    c.save();const n=2+Math.min(3,Math.ceil(tier/2));
+    c.save();const n=4+2*Math.floor(tier/2);
     for(let i=0;i<n;i++){
-      if(tier>=2)poly(tier===5?'#ffdb8d':shell,[3,-31,23,-29,10,-25],dark);
-      if(tier>=4)poly('#b8e9ee',[-9,-21,-13,-29,-4,-24]);
+      if(tier>=2)poly(tier===5?'#ffdb8d':shell,[0,-31,8,-25,0,-21,-8,-25],dark);
+      if(tier>=4)poly('#b8e9ee',[-7,-22,-5,-30,0,-25,5,-30,7,-22]);
       c.rotate(tau/n);
     }
     disc(0,0,11,dark);ring(8,shell,3);disc(0,0,4,'#dffaf5');c.restore();
+    decorateGlaive(c,skin,ammoStyles[skin],evolved,build?.mastery,shell,tier);
   }
-  if(evolved)evolveAmmo(c,f,evolved,build.mastery,shell);
+  if(evolved&&kind!=='glaive')evolveAmmo(c,f,evolved,build.mastery,shell);
   const sprite={body:c.canvas,trail:f.canvas,missile};
   // 保留原有的 256 项上限，避免高波战斗不断生成贴图，同时让首领弹在换皮肤检查时保持稳定引用。
   if(ammoSprites.size>=256)ammoSprites.delete(ammoSprites.keys().next().value);
@@ -18185,169 +19287,6 @@ function renderExplosions() {
   });
 }
 
-// 技能特效在棋盘坐标中绘制，低画质和高倍速下减少装饰线条。
-function renderPlayerCast(e) {
-  const t = Math.max(0, Math.min(1, 1-e.lifetime/e.maxLifetime));
-  const u = 1-(1-t)**3;
-  const simple = gameData.gameSpeed >= 8 || gameData.displaySettings.particleQuality === 'low';
-  const tau = Math.PI*2;
-  const r = e.radius;
-  const size = gameData.cellSize;
-  const fade = Math.min(1,(1-t)*2.4);
-  const ring = (radius,color,width=.05,alpha=1,start=0,end=tau)=>{
-    ctx.beginPath();
-    ctx.arc(0,0,radius,start,end);
-    ctx.globalAlpha=fade*alpha;
-    ctx.lineWidth=width;
-    ctx.strokeStyle=color;
-    ctx.stroke();
-  };
-  const stroke = (color,width,alpha=1)=>{
-    ctx.strokeStyle=color;
-    ctx.lineWidth=width;
-    ctx.globalAlpha=fade*alpha;
-    ctx.stroke();
-  };
-  const beam = (color,height,width)=>{
-    const gradient = ctx.createLinearGradient(0,0,0,-height);
-    gradient.addColorStop(0,color);
-    gradient.addColorStop(1,color+'00');
-    ctx.globalAlpha = fade;
-    ctx.fillStyle=gradient;
-    ctx.fillRect(-width/2,-height,width,height);
-    ctx.fillStyle='#ffffff';
-    ctx.fillRect(-width/10,-height*.55,width/5,height*.55);
-  };
-  ctx.save();
-  ctx.translate(gameData.gridOffset.x,gameData.gridOffset.y);
-  ctx.scale(size,size);
-  ctx.translate(e.x+.5,e.y+.5);
-  ctx.globalCompositeOperation='lighter';
-  ctx.lineCap='round';
-  switch (e.kind) {
-    case 'sky': {
-      ring(r,'#ff903a',.04,.65);
-      ctx.save();
-      ctx.rotate(.48);
-      const fall = Math.max(0,1-5*t);
-      ctx.translate(0,-fall*4);
-      beam('#ff7636',3.3*(1-t),.42*(1-t));
-      ring(.17,'#ffd26b',.28);
-      ctx.restore();
-      const splash = Math.max(0,(t-.18)/.82);
-      if (splash>0) {
-        ring(r*Math.sqrt(splash),'#ffb141',.16*(1-splash));
-        ctx.beginPath();
-        const count=simple?8:18;
-        for (let i=0;i<count;i++) {
-          ctx.rotate(tau/count);
-          const d=Math.sqrt(splash)*(r+.24*Math.sin(i*17));
-          ctx.moveTo(d*.58,0);ctx.lineTo(d,0);
-        }
-        stroke('#ffcf72',.06);
-      }
-      break;
-    }
-    case 'wind': {
-      const count=simple?3:6;
-      ctx.rotate(t*4);
-      for(let i=0;i<count;i++) {
-        ctx.rotate(tau/count);
-        ctx.beginPath();
-        ctx.moveTo(r*(1-.6*t),0);
-        ctx.quadraticCurveTo(.25*r,-r*.32,.1,0);
-        stroke('#47e6e4',.055,.65);
-        const d=r*(1-t)**2;
-        ctx.beginPath();ctx.moveTo(d+.25,-.12);ctx.lineTo(d,0);ctx.lineTo(d+.22,.16);
-        stroke('#affff5',.065);
-      }
-      ring(.25+.55*(1-t),'#78ffef',.075);
-      break;
-    }
-    case 'earth': {
-      ring(r*u,'#ffc073',.08,.8);
-      ring(r*u*.77,'#ff8053',.04,.65);
-      const count=simple?7:13;
-      ctx.beginPath();
-      for(let i=0;i<count;i++) {
-        ctx.rotate(tau/count);
-        const d=r*u*(.82+.16*Math.cos(4*i));
-        ctx.moveTo(.2,0);ctx.lineTo(d*.42,.17);ctx.lineTo(d*.59,-.1);
-        ctx.lineTo(d*.72,.14);ctx.lineTo(d,0);
-      }
-      stroke('#ff8349',.13,.28);
-      stroke('#ffe1a0',.038,.9);
-      break;
-    }
-    case 'ice': {
-      ring(r,'#95eaff',.035,.52);
-      ring(r*u,'#5cd3ff',.08);
-      ctx.rotate(.4*t);
-      ctx.beginPath();
-      for(let i=0;i<6;i++) {
-        ctx.rotate(tau/6);
-        const d=r*u;
-        ctx.moveTo(0,0);ctx.lineTo(d,0);
-        for(const branch of (simple?[.68]:[.42,.68])) {
-          ctx.moveTo(d*(branch+.16),d*.12);ctx.lineTo(d*branch,0);ctx.lineTo(d*(branch+.16),-d*.12);
-        }
-      }
-      stroke('#79ceff',.14,.25);
-      stroke('#dcffff',.045,.85);
-      break;
-    }
-    case 'force': {
-      ctx.beginPath();
-      for (const tower of gameData.towers) {
-        const {x,y}=tower.position;
-        const h=y-.15-u*.78;
-        ctx.moveTo(x-.22,h);ctx.lineTo(x,h-.18);ctx.lineTo(x+.22,h);
-        if (!simple) {ctx.moveTo(x-.22,h+.25);ctx.lineTo(x,h+.07);ctx.lineTo(x+.22,h+.25);}
-      }
-      stroke('#ff702e',.16,.45);
-      stroke('#ffe17e',.065);
-      break;
-    }
-    case 'water': {
-      ring(r*u,'#36f6dc',.06,.8);
-      ring(1.1-.56*u,'#82bbff',.09);
-      ctx.beginPath();
-      for(let i=0;i<6;i++) {
-        ctx.rotate(tau/6);
-        const d=.62+.43*u;
-        ctx.moveTo(d,0);ctx.lineTo(d*.5,d*.866);
-      }
-      stroke('#8ae7ff',.046);
-      ctx.beginPath();
-      ctx.moveTo(-.22,-u);ctx.lineTo(.22,-u);ctx.moveTo(0,-u-.22);ctx.lineTo(0,-u+.22);
-      stroke('#60ffae',.13);
-      break;
-    }
-    case 'life':
-      beam('#ba75ff',4.6,.58*(1-t));
-      ring(.23+r*u,'#c899ff',.06);
-      ctx.rotate(t*2);
-      ctx.beginPath();ctx.rect(-r*.6,-r*.6,r*1.2,r*1.2);
-      stroke('#fbe3ff',.045);
-      break;
-    case 'ultimate': {
-      const x=(e.targetX-e.x)*t;
-      const height=gameData.gridSize.height;
-      ctx.translate(x,-.5);
-      ctx.beginPath();ctx.moveTo(0,0);
-      for (let i=1;i<=height*2;i++) ctx.lineTo(.14*Math.sin(i*4+t*30),i/2);
-      stroke('#f23462',.94,.2);stroke('#ff334d',.32,.75);stroke('#fff1c4',.075);
-      for (let i=0;i<height;i+=simple?2:1) {
-        ctx.beginPath();
-        ctx.moveTo(-.12,i+.5);ctx.lineTo(-1.25-.6*Math.sin(i+t*18),i+.5);
-        stroke('#ff603a',.06,.72);
-      }
-      break;
-    }
-  }
-  ctx.restore();
-}
-
 // 绘制特效
 function renderEffects() {
   // 高倍速优先画最新的命中反馈，所有效果仍由战斗循环正常更新。
@@ -18452,11 +19391,11 @@ function renderEffects() {
         break;
 
       case 'player_cast':
-        renderPlayerCast(effect);
+        playerArt.cast(ctx,effect);
         break;
       case 'ultimate_wave':
         // 每道波纹独立绘制，命中由战斗逻辑统一结算。
-        if (effect.y === 0) renderPlayerCast({...effect,kind:'ultimate'});
+        if (effect.y === 0) playerArt.cast(ctx,effect);
         break;
 
       case 'energy_hit':
@@ -19254,6 +20193,7 @@ function renderSelectedCell() {
   }
 
   if (!gameData.selectedCell) return;
+  if (playerArt.aim(ctx,gameData.selectedCell)) return;
 
   const x = gameData.gridOffset.x + gameData.selectedCell.x * gameData.cellSize;
   const y = gameData.gridOffset.y + gameData.selectedCell.y * gameData.cellSize;
@@ -19266,26 +20206,36 @@ function renderSelectedCell() {
   if (isBlocked || isOnPath) {
     ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
   } else if (gameData.selectedTower && typeof gameData.selectedTower === 'string') {
-    // 检查金钱是否足够
     const towerData = gameData.towerTypes.find(t => t.id === gameData.selectedTower);
-    if (towerData && (bestVoucher(towerData.id) || gameData.money >= towerData.price)) {
-      ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)';
-
+    const voucher = towerData && bestVoucher(towerData.id);
+    const affordable = !!(towerData && (voucher || gameData.money >= towerData.price));
+    if (towerData) {
+      // 余额不足时仍显示完整预览，用橙色提示“当前不能放置”，避免红框掩盖了选择结果。
+      ctx.strokeStyle = affordable ? 'rgba(16, 185, 129, 0.8)' : 'rgba(255, 177, 107, 0.9)';
       frontier.previewLinks(ctx,towerData,gameData.selectedCell);
       ctx.save();
-      ctx.globalAlpha = .7;
+      ctx.globalAlpha = affordable ? .7 : .42;
       const size = gameData.cellSize;
-      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0,0,bestVoucher(towerData.id)?.level||1);
+      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0,0,voucher?.level||1);
       ctx.restore();
 
       // 绘制射程范围
-      ctx.strokeStyle = 'rgba(16, 185, 129, 0.3)';
+      ctx.strokeStyle = affordable ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255, 177, 107, 0.3)';
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
       ctx.arc(x + gameData.cellSize / 2, y + gameData.cellSize / 2, previewRange(towerData) * gameData.cellSize, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+      if (!affordable) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 205, 151, .95)';
+        ctx.font = `700 ${Math.max(10, gameData.cellSize * .18)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('金币不足', x + gameData.cellSize / 2, y + gameData.cellSize * .86);
+        ctx.restore();
+      }
     } else {
       ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
     }
@@ -19423,9 +20373,10 @@ function advanceActions(ms) {
   });
 }
 
-function sessionNotice(message) {
+function sessionNotice(message,kind='') {
   const el = document.getElementById('session-notice');
   if(!el)return;
+  el.dataset.kind=kind;
   el.textContent = message;
   el.hidden = false;
   clearTimeout(noticeTimeout);
@@ -19836,6 +20787,8 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     for (const key of savedFields) gameData[key] = state[key];
     comboDirty=true;
     document.getElementById('battle-intel').open=false;
+    // 旧存档仅保存各条路线，恢复时按坐标合并共用的入口。
+    map.entries=routeEndpoints(map.routes,0);
     mapConfigs[state.selectedMap] = map;
     nextLane = save.nextLane;
     for (const batch of endless) endlessQueues.add(batch);
@@ -19857,6 +20810,8 @@ function resumeSession(slot=activeSlot,snapshot=null) {
     operations.bind();
     for(const t of gameData.towers)gameData.blockedCells.add(t.position.x+','+t.position.y);
     updateSpatialGrid();
+    // 读档后仍处于暂停状态，立即按当前数值重新计算邻塔光环。
+    updateSupportAuras();
     generateTowerSelection();
     generateSkillSelection();
     renderSkillSelection();
@@ -21210,7 +22165,7 @@ const frontier=(()=>{
   function panel(t){
     const el=$('evo-panel');
     if(!el)return;
-    const sig=[t.id,t.type,t.level,t.branch,t.mastery,gameData.towerSkins.currentSkin,gameData.waveSettings.endlessMode].join('-');
+    const sig=[t.id,t.type,t.level,t.branch,t.mastery,operations.skin(t.type),gameData.waveSettings.endlessMode].join('-');
     if(el.dataset.key===sig)return;
     el.dataset.key=sig;
     const picked=[t.branch,t.mastery].filter(Boolean);
@@ -21229,7 +22184,7 @@ const frontier=(()=>{
       const [branchName,branchDesc]=branchInfo(t.type,id);
       const name=document.createElement('b'),desc=document.createElement('span');
       name.textContent=branchName;desc.textContent=branchDesc;btn.append(name,desc);
-      btn.prepend(unitArt.icon('tower',t.type,t.level,undefined,lv===20?{branch:id}:{branch:t.branch,mastery:id}));
+      btn.prepend(unitArt.icon('tower',t.type,t.level,operations.skin(t.type),lv===20?{branch:id}:{branch:t.branch,mastery:id}));
       btn.onclick=()=>{
         const tower=gameData.selectedTowerForInfo;
         if(!tower||!gameData.towers.includes(tower)||!!tower.branch!==(lv===40)||!canEvolve(tower,id))return;
@@ -21469,40 +22424,112 @@ const frontier=(()=>{
   }
   let lines=[[]];
   function editor(){
-    main.innerHTML=`<div class="op-pair"><div><canvas id="edit-map" class="op-board"></canvas><p id="edit-msg" role="status"></p></div><div class="op-controls"><h3>路线编辑器</h3>
-      <p>点任意格放入口，再点同行或同列的拐点。最后一格为核心，也可放在地图内部。每路至少 10 格，最多 5 路，可共用核心。</p>
+    main.innerHTML=`<div class="op-pair draw-editor"><div><canvas id="edit-map" class="op-board" aria-label="手绘路线，18 列 12 行"></canvas>
+      <div id="edit-counts"></div><p id="edit-msg" role="status"></p></div><div class="op-controls"><h3>路线编辑器</h3>
+      <p>任选入口，横竖连线，末格为核心。每路至少 10 格。共用入口可分流，共用核心可合流。</p>
+      <div class="edit-reuse"><div><b>共用入口</b><div id="edit-entries"></div></div><div><b>共用核心</b><div id="edit-cores"></div></div></div>
       <div class="op-line"><button id="edit-undo">撤销</button><button id="edit-new">新增路线</button><button id="edit-clear">清空</button></div>
-      <div class="op-line"><button id="edit-in">导入地图</button><button id="edit-out">导出地图</button></div>
-      <button id="edit-play">使用地图 → 选择难度</button></div></div>`;
+      <button id="edit-play">使用地图 → 选择难度</button>
+      <div class="op-line"><button id="edit-in">导入地图</button><button id="edit-out">导出地图</button></div></div></div>`;
     const canvas=$('edit-map'),note=$('edit-msg');
     canvas.width=720;canvas.height=480;
+    const letter=i=>'ABCDE'[i];
+    const unique=points=>[...new Map(points.map(p=>[p.join(),p])).values()];
+    const same=(a,b)=>a&&a[0]===b[0]&&a[1]===b[1];
+    function useStart(p){
+      if(lines.at(-1).length)newLine();
+      lines.at(-1).push([...p]);paint();
+    }
+    function connectTo(p){
+      const r=lines.at(-1),[x,y]=r.at(-1);
+      if(x===p[0]&&y===p[1])return;
+      // 对角连接只尝试两种直角拐法，均不合法时保留原稿。
+      const options=x===p[0]||y===p[1]?[[p]]:[[[p[0],y],p],[[x,p[1]],p]];
+      let reason;
+      for(const tail of options){
+        const trial=[...lines.slice(0,-1),[...r,...tail]];
+        try{mapFrom(trial)}catch(e){reason=e;continue}
+        lines=trial;paint();return;
+      }
+      throw Error(reason.message+'，请先补一个拐点');
+    }
+    function reuse(list,kind,ready,action){
+      const bar=$(kind==='entry'?'edit-entries':'edit-cores');
+      bar.replaceChildren();
+      if(!list.length){bar.textContent=kind==='entry'?'先绘制一条路线':'路线末格会成为核心';return}
+      list.forEach((p,i)=>{
+        const b=document.createElement('button'),isEntry=kind==='entry';
+        const current=!isEntry&&same(lines.at(-1).at(-1),p);
+        b.textContent=isEntry?letter(i):i+1;
+        b.setAttribute('data-reuse-'+kind,i);
+        b.title=(isEntry?'从入口 '+b.textContent+' 另画一路':current?'当前路线终点 · 核心 '+b.textContent:'连接到核心 '+b.textContent);
+        b.setAttribute('aria-label',b.title);
+        if(current)b.setAttribute('aria-current','true');
+        b.disabled=!ready||current;
+        b.onclick=()=>run(()=>action(p));
+        bar.append(b);
+      });
+    }
     function paint(){
       const c=canvas.getContext('2d');
       c.fillStyle='#081727';c.fillRect(0,0,720,480);
       c.strokeStyle='#29415c';c.lineWidth=1;
       for(let i=0;i<216;i++)c.strokeRect(i%18*40,Math.floor(i/18)*40,40,40);
       const colors=['#65dfcc','#ffba80','#9db9ff','#f59adc','#c5df80'];
+      const arrows=new Map();
       lines.forEach((points,i)=>{
         const route=points.length?expandRoute(points):[];
         for(const [j,p] of route.entries()){
           const x=p.x*40+20,y=p.y*40+20;
           c.fillStyle=colors[i];c.globalAlpha=.4;c.fillRect(x-19,y-19,38,38);c.globalAlpha=1;
-          if(!j||j===route.length-1){
-            c.beginPath();c.arc(x,y,15,0,Math.PI*2);c.fill();
-            c.fillStyle='#0a1830';c.font='bold 20px system-ui';c.textAlign='center';c.fillText(j?'核':i+1,x,y+7);
-          }
+          const back=route[j-1],next=route[j+1];
+          if(!back||!next||j%3!==1)continue;
+          const dx=next.x-back.x,dy=next.y-back.y;
+          if(dx&&dy)continue;
+          arrows.set(p.y*18+p.x,{x,y,angle:Math.atan2(dy,dx),color:colors[i]});
         }
       });
-      const r=lines.at(-1);
-      note.textContent='路线 '+lines.length+' / 5　·　'+(r.length?expandRoute(r).length:0)+' 格　·　'+(r.length?'点击下一处拐点':'点选入口');
+      for(const {x,y,angle,color} of arrows.values()){
+        c.save();c.translate(x,y);c.rotate(angle);c.lineJoin=c.lineCap='round';
+        c.beginPath();c.moveTo(-4,-7);c.lineTo(4,0);c.lineTo(-4,7);
+        c.strokeStyle='#0b1a29aa';c.lineWidth=7;c.stroke();c.strokeStyle=color;c.lineWidth=3.5;c.stroke();
+        c.restore();
+      }
+      const r=lines.at(-1),active=lines.filter(a=>a.length),n=r.length?expandRoute(r).length:0;
+      const entries=unique(active.map(a=>a[0])),cores=unique(active.filter(a=>a.length>1).map(a=>a.at(-1)));
+      // 路线着色完成后，每个共用端点只画一个标记。
+      function marker([x,y],label,entry){
+        c.save();c.translate(40*x+20,40*y+20);
+        c.beginPath();
+        if(entry)c.arc(0,0,16,0,Math.PI*2);else c.rect(-15,-15,30,30);
+        c.fillStyle=entry?'#66efe0':'#ffcb81';c.fill();
+        c.strokeStyle='#081727';c.lineWidth=2;c.stroke();
+        c.fillStyle='#0a1830';c.font='bold 21px system-ui';c.textAlign='center';c.fillText(label,0,7);
+        c.restore();
+      }
+      entries.forEach((p,i)=>marker(p,letter(i),true));
+      cores.forEach((p,i)=>marker(p,i+1,false));
+      $('edit-counts').textContent='入口 '+entries.length+'　·　核心 '+cores.length+'　·　路线 '+active.length+' / 5';
+      const from=n?letter(entries.findIndex(p=>same(p,r[0]))):'';
+      const to=r.length>1?cores.findIndex(p=>same(p,r.at(-1)))+1:'…';
+      note.textContent='第 '+lines.length+' 路 · '+(!n?'点选入口':from+' → '+to+' · '+n+' 格'+(n<10?'　还需 '+(10-n)+' 格':''));
+      $('edit-new').disabled=lines.length>=5;
+      reuse(entries,'entry',!n||(n>=10&&lines.length<5),useStart);
+      reuse(cores,'core',n>0,connectTo);
     }
     function run(fn){try{fn()}catch(e){note.textContent=e.message}}
     canvas.onclick=e=>run(()=>{
-      const {x,y}=fieldOps.cell(canvas,e),r=lines.at(-1),last=r.at(-1);
-      if(last&&last[0]===x&&last[1]===y)return;
-      expandRoute([...r,[x,y]]);r.push([x,y]);paint();
+      const {x,y}=fieldOps.cell(canvas,e),r=lines.at(-1),p=[x,y];
+      if(same(r.at(-1),p))return;
+      if(lines.some(a=>same(a[0],p)))return useStart(p);
+      if(lines.slice(0,-1).some(a=>same(a.at(-1),p))){
+        if(!r.length)throw Error('核心不能作为入口，请另选一格');
+        return connectTo(p);
+      }
+      expandRoute([...r,p]);r.push(p);paint();
     });
-    $('edit-new').onclick=()=>run(()=>{mapFrom(lines);if(lines.length>=5)throw Error('已达到 5 条路线');lines.push([]);paint()});
+    function newLine(){mapFrom(lines);if(lines.length>=5)throw Error('已达到 5 条路线');lines.push([])}
+    $('edit-new').onclick=()=>run(()=>{newLine();paint()});
     $('edit-undo').onclick=()=>{if(lines.at(-1).length)lines.at(-1).pop();else if(lines.length>1)lines.pop();paint()};
     $('edit-clear').onclick=()=>{if(confirm('清空全部路线？')){lines=[[]];paint()}};
     $('edit-out').onclick=()=>run(()=>{mapFrom(lines);fieldDownload('终极塔防-自制战区.json',{format:'td-map-1',lines})});
@@ -24149,6 +25176,8 @@ const operations=(()=>{
     $('field-choice')?.close();
   }
   function bind(){
+    // 兼容旧版本含闸门的存档。闸门不再生成，载入时静默移除旧标记。
+    if(Array.isArray(op()?.sites))op().sites=op().sites.filter(s=>s.id!=='gate'&&Object.hasOwn(keys,s.id));
     if(isolated()&&!frontier.practice&&!backup){
       backup={achievements:g.achievements,towerSkins:g.towerSkins};Object.assign(g,structuredClone(backup));
     }
@@ -24391,7 +25420,7 @@ const operations=(()=>{
     if(o.goldKills!=null&&(!Number.isSafeInteger(o.goldKills)||o.goldKills<0))return false;
     if(o.chestGold!=null&&(!Number.isSafeInteger(o.chestGold)||o.chestGold<0))return false;
     if(o.route&&(!Array.isArray(o.route)||o.mode!=='convoy'||o.route.length<2||o.route.some((p,i)=>p.x!==m.path[i]?.x||p.y!==m.path[i]?.y)))return false;
-    if(o.sites&&(!Array.isArray(o.sites)||o.sites.length>12||o.sites.some(a=>!index(a.x,18)||!index(a.y,12)||!Object.hasOwn(keys,a.id)||m.routes.some(r=>r.some(p=>p.x===a.x&&p.y===a.y)))))return false;
+    if(o.sites&&(!Array.isArray(o.sites)||o.sites.length>12||o.sites.some(a=>{const legacyGate=a.id==='gate';return !index(a.x,18)||!index(a.y,12)||(!legacyGate&&!Object.hasOwn(keys,a.id))||(!legacyGate&&m.routes.some(r=>r.some(p=>p.x===a.x&&p.y===a.y)))})))return false;
     return s.monsters.every(b=>!b.parts||Array.isArray(b.parts)&&b.parts.length===parts[b.form]?.length&&b.parts.every((p,i)=>p.label===parts[b.form][i]&&p.hp>=0&&p.hp<=p.max&&Number.isFinite(p.max)));
   }
   // 外观只读取已结算的档案，随机搭配在开战前确定，不消耗战斗随机数。
@@ -24461,7 +25490,14 @@ const operations=(()=>{
     c.restore();
   }
   function action(c,t,x,y,s,angle,v){
-    const pin=wardrobe.pins?.[t.type];if(pin){c.fillStyle=pin===2?'#ffda70':'#cedde5';c.fillRect(x-.35*s,y+.25*s,s*.15,s*.09)}
+    const fixed=unitArt.stationary(t.type);
+    const pin=wardrobe.pins?.[t.type];
+    if(pin){
+      c.fillStyle=pin===2?'#ffda70':'#cedde5';
+      c.fillRect(x-.35*s,y+.25*s,s*.15,s*.09);
+      if(fixed)c.fillRect(x+.20*s,y+.25*s,s*.15,s*.09);
+    }
+    if(fixed)return; // 维修脉冲和磁场已有独立特效，固定设施没有转向炮口。
     if(v<0||v>=1||!frontier.detail()||g.gameSpeed>=8)return;
     const k=Math.sin(Math.PI*v),id=skin(t.type);c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s);c.strokeStyle='#bbdeebaa';c.lineWidth=.035;
     c.beginPath();for(const sign of [-1,1]){const a=sign*(.15+.08*k);
@@ -24555,7 +25591,8 @@ const command=(()=>{
     document.querySelector('.mission-modifiers').hidden=$('modifier-help').hidden=fixed(key);
     const auto=$('gold-auto-toggle'),row=$('gold-auto-row'),autoNote=$('gold-auto-note');
     if(auto&&row){const visible=key==='gold';row.hidden=!visible;if(autoNote)autoNote.hidden=!visible;auto.disabled=!visible;}
-    $('lane-summary').textContent=`${m.routes.length} 条路线 · ${m.routes.length>1?'最短 ':''}${Math.min(...m.routes.map(r=>r.length-1))} 格 · `;
+    const lengths=m.routes.map(r=>r.length),shortest=Math.min(...lengths),longest=Math.max(...lengths);
+    $('lane-summary').textContent=`${m.routes.length} 条路线 · ${shortest===longest?shortest:shortest+'–'+longest} 格 · `;
   }
   function screen(state){
     if(state!=='game'){document.body.classList.remove('focus-play');const f=$('layout-prefs')?.querySelector('button');if(f)f.textContent='沉浸模式'+(isMobileVersion?'':'  ·  `')}
@@ -24622,6 +25659,139 @@ const command=(()=>{
   return {init,shop,refreshPrices,brief,screen,modes,selected,fixed,initial,name,autoBattle,pauseDefaultExpanded};
 })();
 
+
+</script>
+  <script>
+// 战斗中的建筑卡片和详情。预览只读取战局，升级计算沿用实际结算函数。
+const battleUI=(()=>{
+  const g=gameData;
+  // 每个技能有自己的剪影和高光。用一个本地 SVG 即可适应商店、技能栏和高分屏。
+  const emblems={
+    energy:['#62b7ff','M21 2L25 13L35 9L29 18L39 21L27 25L30 35L20 29L11 37L13 26L2 22L13 17L7 7L17 12Z','M20 13L14 23H20L19 29L26 18H20Z'],
+    rapid:['#52e3bb','M5 10L16 20L5 30H13L24 20L13 10Z M19 10L30 20L19 30H26L37 20L26 10Z','M4 16H9M2 20H13M4 24H9'],
+    ice:['#81e0ff','M17 6L20 2L23 6L21 16L29 10L35 11L33 17L24 20L33 23L35 29L29 30L21 24L23 34L20 38L17 34L19 24L11 30L5 29L7 23L16 20L7 17L5 11L11 10L19 16Z','M15 17L20 14L25 17V23L20 26L15 23Z'],
+    pierce:['#bb9aff','M4 31L22 13L18 10L37 3L30 22L27 18L9 36L10 30Z','M7 17L15 25M15 9L23 17M16 32L24 24'],
+    laser:['#ff779d','M3 31L23 14L30 12L27 19L9 37Z M28 10L32 3L33 9L39 12L33 14L31 20Z','M6 34L28 14M9 17L8 10L15 11M24 32L31 33L30 26'],
+    rocket:['#ff9470','M20 2L25 10V23L20 20L15 23V10Z M6 10L12 15V25L8 23L4 26V16Z M34 10L36 16V26L32 23L28 25V15Z','M20 25V36M8 28V33M32 28V33M17 13H23'],
+    electro:['#ffe075','M23 2L7 23H18L15 38L34 15H23L27 2Z','M4 15L7 10L12 7M36 23L32 30L27 33M20 9L15 19H23'],
+    titan:['#ffad73','M5 15L11 7H27L34 14L28 20H18L13 16L8 20Z M16 21L22 22L17 35L10 33Z','M9 13H26M26 24L30 29L35 30M27 32L30 36'],
+    sniper:['#b9d9eb','M19 3H21V14H19Z M19 26H21V37H19Z M3 19H14V21H3Z M26 19H37V21H26Z M20 16L24 20L20 24L16 20Z','M14 8A13 13 0 0 0 8 14M26 8A13 13 0 0 1 32 14M14 32A13 13 0 0 1 8 26M26 32A13 13 0 0 0 32 26'],
+    'anti-air':['#65d6eb','M20 3L24 9V15L37 23V27L24 23V30L29 34V37L20 34L11 37V34L16 30V23L3 27V23L16 15V9Z','M5 12L10 7L15 12M25 12L30 7L35 12'],
+    howitzer:['#ffcf6a','M17 16L11 5Q20 0 29 5L23 16Z M15 21H3Q3 31 13 36L18 25Z M25 21H37Q37 31 27 36L22 25Z','M24 20A4 4 0 1 1 16 20A4 4 0 1 1 24 20'],
+    repair:['#59e4b4','M16 7H24V15H33V24H24V33H16V24H7V15H16Z','M5 12Q7 5 13 4M35 27Q33 34 27 36M17 17H25M21 13V21'],
+    storm:['#61d8f8','M4 15Q12 1 28 6Q40 11 31 24Q34 13 25 12Q16 11 17 19Z M36 25Q28 39 12 34Q0 29 9 16Q6 27 15 28Q24 29 23 21Z','M15 21Q14 14 21 14Q28 15 26 22Q24 28 18 25Q15 23 18 20'],
+    magnetic:['#cb9bff','M4 7H13V21C13 30 27 30 27 21V7H36V21C36 41 4 41 4 21Z','M5 14H12M28 14H35M22 4L17 12H22L18 20'],
+    prism:['#e499ff','M20 4L35 31H5Z','M3 21H19L34 12M19 21H37M19 21L35 30'],
+    poison:['#a3e379','M14 4H26V8H24V15L34 30L31 35H9L6 30L16 15V8H14Z','M12 23Q15 19 21 23L28 22M15 29H16M23 15L25 17M31 9H32'],
+    shockwave:['#91a7ff','M20 12L27 20L20 28L13 20Z M8 7Q-3 20 8 33L11 30Q3 20 11 10Z M32 7Q43 20 32 33L29 30Q37 20 29 10Z','M14 12Q6 20 14 28M26 12Q34 20 26 28'],
+    beacon:['#ffcf67','M20 10L30 34H24L20 24L16 34H10Z M16 10L20 5L24 10L20 15Z','M11 5Q2 11 11 18M29 5Q38 11 29 18M15 26H25'],
+    amplifier:['#ddadff','M20 2L32 17L20 33L8 17Z','M20 4V31M10 17H30M4 25L7 31L13 35M36 25L33 31L27 35'],
+    bastion:['#77c5ff','M20 3L35 9V18Q34 29 20 37Q6 29 5 18V9Z','M20 9L29 13V18Q29 25 20 31Q11 25 11 18V13ZM20 10V28'],
+    hunter:['#ffc178','M3 18Q20 1 37 18Q20 36 3 18Z M14 30L20 34L26 30L20 38Z','M26 18A6 6 0 1 1 14 18A6 6 0 1 1 26 18M20 15V21'],
+    capacitor:['#ffcb76','M10 7H16V3H24V7H30V36H10Z','M22 10L15 23H22L19 32L26 18H19Z'],
+    glaive:['#64e6cf','M18 17Q1 15 6 4Q14 9 23 7L21 17Q25 2 36 8Q29 14 32 23L23 21Q39 25 33 36Q25 30 17 33L19 23Q15 39 4 32Q11 26 7 17Z','M24 20A4 4 0 1 1 16 20A4 4 0 1 1 24 20']
+  };
+  function skillIcon(id){
+    const [color,shape,detail]=emblems[id]||emblems.energy;
+    const box=document.createElement('span');
+    box.className='ability-emblem';box.style.setProperty('--tone',color);
+    box.setAttribute('aria-hidden','true');
+    box.innerHTML='<svg viewBox="0 0 40 40" fill="none" stroke-linejoin="round" stroke-linecap="round"><path fill="currentColor" d="'+shape+'"/><path d="'+detail+'" stroke="#091b30" stroke-width="3.9" opacity=".76"/><path d="'+detail+'" stroke="#effbff" stroke-width="1.8"/></svg>';
+    return box;
+  }
+  function shopModel(el,type,level){
+    const skin=operations.skin(type),key=skin+'/'+level;
+    if(el.dataset.previewModel===key)return;
+    el.dataset.previewModel=key;
+    const icon=unitArt.icon('tower',type,level,skin),old=el.querySelector('.unit-icon');
+    if(old)old.replaceWith(icon);else el.prepend(icon);
+  }
+  function chooseFromSkill(id){
+    const card=towerSelection.querySelector('.tower-option[data-id="'+id+'"]');
+    if(!card||selectingTarget()||g.gameState!=='game')return;
+    hideAbilityTip();
+    if(card.hidden){towerSelection.dataset.filter='all';refreshFilters(towerSelection)}
+    card.click();
+    if(!isMobileVersion){
+      const rail=document.getElementById('tower-selection-container');
+      if(rail.classList.contains('tower-selection-collapsed'))document.getElementById('tower-selection-toggle').click();
+      card.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  }
+  function skillState(option,btn,skill,status,remaining,duration){
+    const unbuilt=status==='未建造';
+    const state=unbuilt?'unbuilt':status?'blocked':remaining?'cooling':'ready';
+    option.dataset.state=state;
+    const type=g.towerTypes.find(t=>t.id===skill.id);
+    btn.disabled=state==='cooling'||state==='blocked';
+    btn.textContent=unbuilt?'去建造':status||(remaining?'冷却 '+remaining+' 秒':'释放技能');
+    btn.setAttribute('aria-label',unbuilt?'选择建造'+type.name:skill.name+' · '+btn.textContent);
+    if(unbuilt)btn.title='选择'+type.name+'，点空地后建造';
+    else btn.removeAttribute('title');
+    option.style.setProperty('--ready',Math.min(1,Math.max(0,1-remaining/Math.max(1,duration)))*100+'%');
+    const sub=option.querySelector('.skill-cooldown-info');
+    sub.textContent=type.name+' · '+Number(duration.toFixed(1))+' 秒';
+    const upgrade=option.querySelector('.skill-upgrade-button');
+    upgrade.setAttribute('aria-label',skill.level>=5?'已满级':skill.name+'升至 '+(skill.level+1)+' 级');
+  }
+  const number=(v,places=2)=>String(Number(v.toFixed(places)));
+  function projected(t,n){
+    const copy={...t};
+    if(n)upgradeBy(copy,n);
+    const isRepair=t.type==='repair',aura=supportTowers.has(t.type)&&!isRepair;
+    const damage=isRepair?'+'+Math.round(repairAmount(copy.level)):aura?
+      supportLabel(t.type,copy.level,copy.skillActive,copy).replace(/^[^0-9]+/,''):number(shotDamage(copy));
+    const rows=[[isRepair?'核心治疗':aura?({beacon:'攻速加成',amplifier:'伤害加成',bastion:'减伤'})[t.type]:'单次伤害',damage]];
+    if(isRepair)rows.push(['建筑维修',String(Math.round(40*repairAmount(copy.level)*(copy.repairMultiplier||1)*frontier.repair(copy)))]);
+    if(!aura)rows.push([isRepair?'维修间隔':'攻击间隔',number(copy.fireRate/((copy.supportHasteMultiplier||1)*frontier.rate(copy)),3)+' 秒']);
+    rows.push(['射程',number(attackRange(copy))+' 格'],['耐久上限',String(copy.maxHealth)]);
+    return {level:copy.level,rows};
+  }
+  function upgradePreview(t,cost,bulkCost){
+    const section=document.getElementById('upgrade-preview');
+    const wallet=document.querySelector('#tower-wallet b');
+    const balance=Math.floor(g.money),money=balance.toLocaleString('zh-CN');
+    if(wallet.textContent!==money)wallet.textContent=money;
+    const track=document.querySelector('.tower-health-track');
+    const health=Math.max(0,Math.min(100,Math.round(100*t.health/t.maxHealth)));
+    if(track.dataset.value!==String(health)){
+      track.dataset.value=health;track.style.setProperty('--hp',health+'%');
+      track.classList.toggle('critical',health<=30);
+    }
+    const remaining=MAX_TOWER_LEVEL-t.level;
+    for(const [id,price] of [['upgrade-tower',cost],['upgrade10-tower',bulkCost]]){
+      const action=document.getElementById(id);
+      const short=remaining>0&&price>balance;
+      action.classList.toggle('short-gold',short);
+      const hint=short?'还差 '+(price-balance)+' 金币':remaining>0?'升级后剩余 '+(balance-price)+' 金币':'已满级';
+      if(action.title!==hint)action.title=hint;
+    }
+    section.hidden=remaining<=0;
+    if(remaining<=0)return;
+    const next=[0,1];if(remaining>1)next.push(Math.min(10,remaining));
+    const columns=next.map(n=>projected(t,n));
+    const key=JSON.stringify(columns);
+    if(section.dataset.preview===key)return;
+    section.dataset.preview=key;
+    const table=document.createElement('table');
+    const head=table.createTHead().insertRow(),body=table.createTBody();
+    const label=(row,text,scope)=>{
+      const cell=document.createElement('th');cell.scope=scope;cell.textContent=text;row.append(cell);
+    };
+    label(head,'属性','col');
+    for(const col of columns)label(head,'Lv.'+col.level,'col');
+    columns[0].rows.forEach(([name,base],i)=>{
+      const row=body.insertRow();label(row,name,'row');
+      for(const col of columns){
+        const cell=row.insertCell(),value=col.rows[i][1];
+        cell.textContent=value;
+        if(value!==base)cell.className='increased';
+      }
+    });
+    section.querySelector('.upgrade-comparison').replaceChildren(table);
+  }
+  return {skillIcon,shopModel,chooseFromSkill,skillState,upgradePreview};
+})();
 
 </script>
   <script>

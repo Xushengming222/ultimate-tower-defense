@@ -851,7 +851,7 @@ function renderMonsters() {
   ctx.restore();
 }
 
-// 弹体和尾焰分开缓存，飞行中只改变方向和尾焰长度。
+// 旋转弹的弹芯和固定尾翼分开缓存。飞行时尾翼、尾焰只随航向转动。
 const ammoSprites = new Map();
 // 每套弹药的上翼、尾迹和高光。镜像下翼，保留炮种原有的弹芯。
 const ammoStyles = {
@@ -1000,6 +1000,7 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
   const hostile = kind === 'hostile';
   const nuke = kind === 'howitzer';
   const missile = nuke || hostile || kind === 'rocket' || kind === 'anti-air';
+  const rotor = kind==='electro' || kind==='storm';
   const color = hostile ? '#ff3157' : kind==='anti-air' ? '#5ed7ff' : flashColors[kind] || '#9ffaff';
   const shell = hostile ? '#ff3658' : paint || color;
   function surface(w,h) {
@@ -1105,19 +1106,32 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
     for(const [x,y,r] of [[-4,-7,4],[-4,7,4],[7,-4,3],[7,4,3],[-23,-12,5],[-23,12,5],[-30,-5,3],[-30,5,3],[16,-14,5],[16,14,5]]) {
       disc(x,y,r,'#b0ff6d');disc(x-1,y-1,r*.55,'#fff');
     }
+  } else if(rotor) {
+    // 弹芯不使用定向高光。四个磁极或六片风叶共用同一圆心和等角间距。
+    const electric=kind==='electro',count=electric?4:6;
+    const light=electric?'#fff4bd':'#c8faff';
+    disc(0,0,20,dark);
+    ring(16,shell,5);
+    ring(12,color,2);
+    disc(0,0,9,color);disc(0,0,5.5,'#fff');
+    for(let i=0;i<count;i++){
+      c.save();c.rotate(i*tau/count);
+      if(electric){
+        ring(20,dark,7,-.49,.49);
+        ring(20,color,3.5,-.49,.49);
+        poly(shell,[18,0,23,-5,31,0,23,5],dark);
+        poly(light,[20,0,23,-2.5,28,0,23,2.5]);
+      }else{
+        ring(23,color,4.5,-.33,.33);
+        ring(29,light,2,-.23,.23);
+        poly(light,[13,0,19,-2.6,25,0,19,2.6]);
+      }
+      c.restore();
+    }
   } else {
     disc(0,0,17,shell);disc(0,0,11,color);disc(1,-2,7,'#fff');
-    if(kind==='electro'){
-        ring(19,dark,5);
-      for(let i=0;i<4;i++){
-        ring(21,color,4,-.55,.55);
-        poly('#fff7b5',[15,-3,28,-2,20,0,28,2,15,3,19,0]);c.rotate(tau/4);
-      }
-    } else if(kind==='shockwave'){
+    if(kind==='shockwave'){
       for(const r of [22,30,38])ring(r,r===30?'#fff':color,3,-.93,.93);
-    } else if(kind==='storm'){
-      ring(22,color,5);ring(30,'#b6ffff',2);
-      for(let i=0;i<6;i++){c.save();c.rotate(i*tau/6);poly('#b6ffff',[18,-2,28,-1,31,0,28,1,18,2]);c.restore()}
     } else ring(20,'#e2fcff',2);
   }
   const f=surface(96,48);
@@ -1126,13 +1140,15 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
   f.fillStyle=trail;f.beginPath();f.moveTo(48,-10);
   f.bezierCurveTo(15,-9,-18,-4,-48,0);f.bezierCurveTo(-18,4,15,9,48,10);f.fill();
   f.fillStyle='#fffde4';f.beginPath();f.moveTo(48,-5);f.lineTo(3,0);f.lineTo(48,5);f.fill();
+  // 固定翼贴图只占弹心后方的半幅，皮肤、分支和旧专精的装饰都画在这里。
+  const fins=rotor && (ammoStyles[skin] || evolved) ? surface(48,64) : null;
+  const mount=fins||c;
   if (ammoStyles[skin] && kind!=='glaive') {
-    // 回旋刃的主题装饰位于轮心，蓄能弹的翼饰收向尾部，露出电芯和级别标志。
-    c.save();
-    if(kind==='glaive')c.scale(.6,.6);
-    if(kind==='capacitor'){c.translate(-9,0);c.scale(.85,.8)}
-    decorateAmmo(c,f,ammoStyles[skin],skin,paint);
-    c.restore();
+    mount.save();
+    if(fins)mount.scale(.5,.78);
+    if(kind==='capacitor'){mount.translate(-9,0);mount.scale(.85,.8)}
+    decorateAmmo(mount,f,ammoStyles[skin],skin,paint);
+    mount.restore();
   }
   if(kind==='capacitor'){
     c.save();c.translate(6,0);disc(0,0,12,dark);disc(0,0,8,shell);
@@ -1149,8 +1165,16 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
     disc(0,0,11,dark);ring(8,shell,3);disc(0,0,4,'#dffaf5');c.restore();
     decorateGlaive(c,skin,ammoStyles[skin],evolved,build?.mastery,shell,tier);
   }
-  if(evolved&&kind!=='glaive')evolveAmmo(c,f,evolved,build.mastery,shell);
-  const sprite={body:c.canvas,trail:f.canvas,missile};
+  if(evolved&&kind!=='glaive'){
+    mount.save();
+    if(fins){
+      if(evolved==='siege')mount.translate(-10,0);
+      mount.scale(.54,.78);
+    }
+    evolveAmmo(mount,f,evolved,build.mastery,shell);
+    mount.restore();
+  }
+  const sprite={body:c.canvas,trail:f.canvas,missile,fins:fins?.canvas,kind,rotor};
   // 保留原有的 256 项上限，避免高波战斗不断生成贴图，同时让首领弹在换皮肤检查时保持稳定引用。
   if(ammoSprites.size>=256)ammoSprites.delete(ammoSprites.keys().next().value);
   ammoSprites.set(key,sprite);
@@ -1160,13 +1184,21 @@ function ammoSprite(kind, paint, skin=gameData.towerSkins.currentSkin,build=null
 const ammoSizes = {howitzer:1.13,hostile:1,rocket:.91,'anti-air':.7,titan:.78,
   capacitor:.78,glaive:.88,hunter:.65,pierce:.67,sniper:.66,rapid:.44,shockwave:.76,electro:.76,storm:.68,energy:.52,ice:.66,poison:.64};
 
+// 调用方先对准飞行方向。自转限制在弹芯一层，绘制完立即恢复航向。
+function drawAmmoBody(c,sprite,clock=0,phase=clock*.026){
+  if(sprite.fins)c.drawImage(sprite.fins,-48,-32,48,64);
+  const spin=sprite.rotor?phase*.36:sprite.kind==='glaive'?clock*.013:0;
+  if(spin){c.save();c.rotate(spin)}
+  c.drawImage(sprite.body,-48,-40,96,80);
+  if(spin)c.restore();
+}
+
 // 同一落点的敌方齐射只合并重叠的绘制，拦截、命中与伤害仍逐发处理。
 const salvoPixels=new Set();
 function renderProjectiles() {
   const dense=gameData.projectiles.length>80;
   salvoPixels.clear();
   const {cellSize,gridOffset,towerSkins,gameSpeed,displaySettings}=gameData;
-  const colors=towerSkins.availableSkins[towerSkins.currentSkin].colors;
   for (const p of gameData.projectiles) {
     if(dense&&p.isBossRocket){
       const key=(p.target.y*18+p.target.x)*8192+Math.round(p.position.y*4)*96+Math.round(p.position.x*4);
@@ -1191,16 +1223,20 @@ function renderProjectiles() {
     if(length>0 && (sprite.missile || (displaySettings.particleQuality!=='low' && gameSpeed<8))) {
       ctx.drawImage(sprite.trail,-nozzle-length,-24,length,48);
     }
-    if(kind==='glaive')ctx.rotate(gameData.skillClock*.013);
-    else if(kind==='storm' || kind==='electro') ctx.rotate(phase*.36);
-    ctx.drawImage(sprite.body,-48,-40,96,80);
+    drawAmmoBody(ctx,sprite,gameData.skillClock,phase);
     // 轻量的弹体专属尾迹。只在常规密度下绘制，避免高波特效反过来拖慢战斗。
     if(!dense&&displaySettings.particleQuality!=='low'&&gameSpeed<8){
       const accent=flashColors[kind]||'#ffe89e';
       ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.58;ctx.strokeStyle=accent;ctx.fillStyle=accent;ctx.lineWidth=1.35;
-      if(kind==='electro'||kind==='storm'){
-        ctx.beginPath();ctx.moveTo(-18,0);ctx.lineTo(-29,-5+Math.sin(phase)*3);ctx.lineTo(-38,3-Math.cos(phase)*3);ctx.stroke();
-        ctx.globalAlpha=.4;ctx.beginPath();ctx.arc(-23,0,4+Math.sin(phase)*1.5,0,Math.PI*2);ctx.stroke();
+      if(sprite.rotor){
+        ctx.beginPath();
+        for(let side=-1;side<=1;side+=2){
+          ctx.moveTo(-20,side*4);
+          if(kind==='electro'){
+            ctx.lineTo(-31,side*8);ctx.lineTo(-29,side*4);ctx.lineTo(-43,side*3);
+          }else ctx.quadraticCurveTo(-33,side*12,-45,side*4);
+        }
+        ctx.stroke();
       }else if(kind==='poison'){
         for(let i=0;i<3;i++){const x=-18-i*8,y=Math.sin(phase+i*1.7)*5;ctx.globalAlpha=.46-i*.1;ctx.beginPath();ctx.arc(x,y,2.2-i*.35,0,Math.PI*2);ctx.fill();}
       }else if(kind==='ice'||kind==='prism'||kind==='laser'){

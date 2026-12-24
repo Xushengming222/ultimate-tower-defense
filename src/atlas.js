@@ -236,7 +236,11 @@ const atlas=(()=>{
           const x=164+(blade?286*(1-Math.abs(phase*2-1)):240*phase);
           c.save();c.translate(x,165);
           if(['laser','prism','magnetic'].includes(t.type)){c.fillStyle=color;c.fillRect(0,0,404-x,4);c.drawImage(s.trail,0,-16,404-x,32)}
-          else{if(blade)c.rotate(now*.013);else c.drawImage(s.trail,-89,-22,72,44);c.drawImage(s.body,-40,-33,80,66)}
+          else{
+            if(!blade)c.drawImage(s.trail,-89,-22,72,44);
+            c.scale(80/96,80/96);
+            drawAmmoBody(c,s,now-start);
+          }
           c.restore();
         }
         frame=requestAnimationFrame(draw);
@@ -265,7 +269,8 @@ const atlas=(()=>{
             c.fillStyle=color||'#b6ebff';c.fillRect(x-56,222,112,3);
             c.drawImage(s.trail,x-56,204,112,38);
           }else{
-            c.drawImage(s.trail,x-65,205,58,34);c.drawImage(s.body,x-19,192,72,60);
+            c.drawImage(s.trail,x-65,205,58,34);
+            c.save();c.translate(x+17,222);c.scale(.75,.75);drawAmmoBody(c,s);c.restore();
           }
         }
         c.textAlign='center';c.font='bold 22px system-ui';c.fillStyle=active?'#9cf5df':'#c7daea';

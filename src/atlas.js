@@ -197,14 +197,15 @@ const atlas=(()=>{
     if(!previewType)links.list(main);
     const type=$('model-type'),skin=$('model-skin'),canvas=main.querySelector('canvas'),c=canvas.getContext('2d');
     for(const t of g.towerTypes)type.add(new Option(t.name,t.id,false,t.id===(previewType||'rocket')));
-    for(const s of Object.values(g.towerSkins.availableSkins))skin.add(new Option(s.name,s.id,false,s.id===g.towerSkins.currentSkin));
+    for(const s of Object.values(g.towerSkins.availableSkins))skin.add(new Option(s.name,s.id,false,s.id===operations.skin(type.value)));
     let branch,mastery,level=previewType?20:50,mode=0,frame;
     const shortName=(type,id)=>frontier.branchInfo(type,id)[0].split(' · ').at(-1);
     function showStats(t){
       const base=g.towerTypes.find(o=>o.id===t.type),stats=levelStats(base,level);
       const skill=g.skills.find(s=>s.id===t.type);
       const interval=Number((stats.fireRate/frontier.buildRate(t)).toFixed(3))+' 秒';
-      const rows=[['耐久',stats.maxHealth],['范围',t.type==='repair'?'全图':(stats.range+frontier.buildRange(t))+' 格']];
+      const global=t.type==='repair'||t.type==='howitzer';
+      const rows=[['耐久',stats.maxHealth],[global?'作用范围':supportTowers.has(t.type)?'覆盖半径':'射程',global?'全图':(stats.range+frontier.buildRange(t))+' 格']];
       if(t.type==='repair'){
         rows.push(['核心治疗','+'+repairAmount(level)],['建筑维修','+'+Math.round(40*repairAmount(level)*frontier.repair(t))],['维修间隔',interval]);
       }else if(supportTowers.has(t.type)){
@@ -214,7 +215,7 @@ const atlas=(()=>{
       }else{
         const neutral={type:'normal',health:60,maxHealth:100};
         const hit=stats.damage*frontier.buildPower(t)*frontier.buildImpact(t,neutral);
-        rows.push(['基础直击',t.branch==='swarm'?Number((hit*.39).toFixed(1))+' × 3':Number(hit.toFixed(1))],['间隔',interval]);
+        rows.push(['基础直击',t.branch==='swarm'?Number((hit*.39).toFixed(1))+' × 3':Number(hit.toFixed(1))],[global?'装填间隔':'攻击间隔',interval]);
       }
       rows.push(['类型',layerLabel(t.type)]);
       if(rows.length<6)rows.push(['定位',towerRoles[t.type]]);

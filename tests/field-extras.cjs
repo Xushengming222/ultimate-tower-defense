@@ -5,7 +5,7 @@ const fs=require('node:fs');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   try{
-    for(const file of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
+    for(const file of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,
         viewport:mobile?{width:390,height:844}:{width:1440,height:900}});
@@ -67,7 +67,7 @@ const fs=require('node:fs');
         showTowerInfo(g.towers[0]);renderGame();
       });
       await shot('evolve');await press('#close-tower-info');
-      await page.evaluate(()=>{
+      await page.evaluate(async()=>{
         const g=gameData;
         const a=g.towers[0];
         const m={...g.monsters[0],position:{x:1,y:0},type:'normal',health:100,maxHealth:100};
@@ -78,12 +78,13 @@ const fs=require('node:fs');
         if(t.record.damage!==20||u.record.damage!==40)throw Error('mixed poison attribution');
         g.selectedTower=null;
         const old=g.money;
-        window.confirm=()=>false;
         fieldOps.open('group');
         document.getElementById('op-all').click();document.getElementById('op-sell').click();
+        document.querySelector('#game-confirm-dialog [data-confirm-cancel]').click();await Promise.resolve();
         if(g.towers.length!==3||g.money!==old)throw Error('cancel sell');
         const expected=old+g.towers.reduce((s,t)=>s+towerRefund(t),0);
-        window.confirm=()=>true;document.getElementById('op-sell').click();
+        document.getElementById('op-sell').click();
+        document.querySelector('#game-confirm-dialog [data-confirm-accept]').click();await Promise.resolve();
         if(g.money!==expected||g.towers.length||g.blockedCells.has('1,2'))throw Error('sell');
         document.getElementById('field-ops').close();
         changeGameState('game-over');

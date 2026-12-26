@@ -2,39 +2,163 @@
 #game-screen .ability{position:relative;overflow:hidden;border-color:#294965;background:linear-gradient(145deg,#142b43,#0e2034);transition:border-color .14s,box-shadow .14s,transform .14s}
 #game-screen .ability::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--ready,0%);background:var(--skill-tone,#65e4d0);opacity:.9;pointer-events:none}
 #game-screen .ability[data-state=ready]{border-color:#3a8d89;box-shadow:0 0 0 1px #55d9bd22}
-#game-screen .ability[data-state=unbuilt]{opacity:.72}
-#game-screen .ability[data-state=unbuilt] .skill-use-button{background:#24445a;color:#a6e6df;border-color:#3a7281}
-#game-screen .ability[data-state=blocked]{filter:saturate(.65)}
+#game-screen #skill-selection .ability{--accent:var(--skill-tone,#64dbc6);--ink:#0b2230}
+#game-screen #skill-selection .ability[data-state=unbuilt]{background:#112439;border-color:#28415a}
+#game-screen #skill-selection .ability[data-state=unbuilt] .skill-activate-button{background:#1a394f!important;color:#bde7ed!important;border:1px solid #355e74!important}
+#game-screen #skill-selection .ability[data-state=active]{border-color:#64cdbb}
+#game-screen #skill-selection .ability[data-state=active] .skill-activate-button{background:#184d49!important;color:#9ef4d4!important}
+#game-screen #skill-selection .ability[data-state=ready]{border-color:#4b948d;border-color:color-mix(in srgb,var(--skill-tone) 60%,#233b56)}
+#game-screen #skill-selection .ability:hover{border-color:var(--skill-tone)}
+#game-screen .ability.over-budget .skill-upgrade-cost{color:#f3b7aa!important}
+#game-screen .ability.over-budget .skill-upgrade-button,#game-screen #upgrade-regen.over-budget{background:#312b37!important;color:#efb9ab!important;border-color:#76525a}
+#game-screen .ability .skill-upgrade-button:disabled{height:30px!important;font-size:15px!important}
 #game-screen .ability .ability-emblem{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;background:linear-gradient(145deg,#1b3d56,#0b1829);border:1px solid #385770;box-shadow:inset 0 0 12px rgba(76,196,255,.12);border-color:color-mix(in srgb,var(--skill-tone) 55%,#26435d);box-shadow:inset 0 0 12px color-mix(in srgb,var(--skill-tone) 18%,transparent)}
 #game-screen .ability .ability-emblem svg{width:29px;height:29px;color:var(--skill-tone);filter:drop-shadow(0 0 4px rgba(76,196,255,.2));filter:drop-shadow(0 0 4px color-mix(in srgb,var(--skill-tone) 30%,transparent))}
-#game-screen .ability header{display:flex;align-items:center;gap:7px}
-#game-screen .ability header .skill-cooldown-info{margin-left:auto;font-size:11px;color:#9ec5d9;white-space:nowrap}
+#game-screen .ability header{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto auto;gap:2px 6px}
+#game-screen .ability .ability-emblem{grid-area:1/1/3/2;margin:0}
+#game-screen .ability header .skill-cooldown-info{grid-area:2/2/3/-1;margin:0;font-size:11px;color:#acccdf;line-height:1.3}
+#game-screen .skill-option .skill-level{grid-area:1/4/2/5}
+#game-screen .skill-option kbd{grid-area:1/3/2/4}
+#game-screen .skill-option h3{grid-area:1/2/2/3;text-align:left}
+#game-screen .player-skill-option header{grid-template-columns:auto minmax(0,1fr) auto}
+#game-screen .ability header:focus-visible{outline:2px solid #92e5e1;outline-offset:2px;border-radius:6px}
+#game-screen .ability footer{margin-top:auto}
 #game-screen .ability .skill-actions{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:5px;margin-top:5px}
 #game-screen .ability .skill-use-button,#game-screen .ability .skill-activate-button{min-width:0}
 #game-screen .ability .skill-auto{font-size:11px;padding:5px 3px;border-radius:7px;background:#203b52;color:#b9d3e5;border:1px solid #315570}
 #game-screen .ability .skill-auto[aria-pressed=true]{color:#9bffdd;border-color:#44a794;background:#194955}
 #tower-info-screen .tower-info-header{position:relative}
-#tower-info-screen #tower-wallet{margin-left:auto;align-self:center;color:#ffd77e;font-size:12px;white-space:nowrap}
+#tower-info-screen #tower-wallet{margin-left:auto;align-self:center;color:#ffd77e;font-size:13px;white-space:nowrap;text-align:right}
+#tower-info-screen #tower-wallet span{display:block;font-size:11px;color:#a5bbce;line-height:1.5}
 #tower-info-screen #tower-wallet b{font-variant-numeric:tabular-nums}
+#tower-info-screen .tower-info-header>div{min-width:0}
+#tower-info-screen #close-tower-info{margin-left:2px}
+#tower-info-screen #tower-growth{grid-area:1/2/2/3}
+#tower-info-screen #aim-panel{grid-column:1/-1}
+#tower-info-screen #aim-panel .aim-options{grid-template-columns:repeat(6,minmax(0,1fr))}
+#tower-info-screen .tower-info-body{grid-template-columns:repeat(2,minmax(0,1fr))}
+#tower-info-screen #tower-jump{display:none;gap:4px;padding:5px var(--unit-pad);background:#11253a;border-bottom:1px solid #293f55;flex:none}
+#tower-jump button{flex:1;min-width:0;color:#c0d9ed;background:#1b364e;border:1px solid #2f4e6b;border-radius:8px;min-height:36px;font-size:13px;font-weight:600}
+#tower-jump button.available{color:#9ff3da;background:#174440;border-color:#377869}
+#tower-jump button:is(:focus-visible,:hover){color:white;border-color:#73c7e8}
+#tower-info-screen .tower-info-button[hidden],#tower-info-screen [hidden]{display:none!important}
+#tower-info-screen .tower-info-buttons:has(#upgrade10-tower[hidden]) #upgrade-tower{grid-column:span 2}
+#tower-info-screen .tower-info-button small{font-size:11px;line-height:1.25;font-weight:500}
+#tower-info-screen .tower-info-button small:empty{display:none}
+#tower-info-screen .tower-info-button:not(.short-gold) small{color:#a5edda}
+#tower-info-screen .tower-info-button{gap:6px}
+#tower-info-screen #tower-skill-upgrade-cost{white-space:nowrap}
+#tower-info-screen .tower-profile #tower-info-range+small{font:inherit}
+#upgrade-regen span{display:inline-block;white-space:nowrap}
+#upgrade-regen span+span{font-weight:700;margin-left:3px}
 #tower-info-screen .tower-health-track{height:4px;max-width:180px;margin-top:5px;border-radius:99px;background:#0a1524;overflow:hidden}
 #tower-info-screen .tower-health-track i{display:block;width:var(--hp,100%);height:100%;background:#5de2b5;transition:width .18s}
 #tower-info-screen .tower-health-track.critical i{background:#ff766d}
-#tower-info-screen #upgrade-preview{grid-column:1/-1;border:1px solid #294963;background:#10283e;border-radius:11px;padding:10px 12px}
+#tower-info-screen #upgrade-preview{margin-top:12px;border:1px solid #294963;background:#10283e;border-radius:11px;padding:10px}
 #tower-info-screen #upgrade-preview header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#dceef7}
 #tower-info-screen #upgrade-preview header span{font-size:11px;color:#86b0c2}
 #tower-info-screen .upgrade-comparison{overflow:auto}
 #tower-info-screen .upgrade-comparison table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
-#tower-info-screen .upgrade-comparison th,#tower-info-screen .upgrade-comparison td{padding:4px 7px;border-top:1px solid #22445d;text-align:right;white-space:nowrap}
+#tower-info-screen .upgrade-comparison th,#tower-info-screen .upgrade-comparison td{padding:4px;border-top:1px solid #22445d;text-align:right;white-space:nowrap}
 #tower-info-screen .upgrade-comparison th:first-child,#tower-info-screen .upgrade-comparison td:first-child{text-align:left;color:#a9c5d5}
 #tower-info-screen .upgrade-comparison th{color:#9bead9;font-weight:700}
 #tower-info-screen .upgrade-comparison td.increased{color:#ffe08b}
 #tower-info-screen .tower-info-button.short-gold{border-color:#9a624e;color:#ffae96;background:#34263a}
+@media(max-width:700px),(max-height:645px){
+  #tower-info-screen #tower-jump{display:flex}
+}
+@media(max-width:700px){
+  #tower-info-screen .tower-info-body{grid-template-columns:minmax(0,1fr)}
+  #tower-info-screen #tower-growth{grid-area:auto}
+  #tower-info-screen #aim-panel .aim-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #tower-info-screen .tower-info-button{gap:2px}
+  #tower-info-screen .tower-info-header{gap:7px}
+  #tower-info-screen .tower-info-header .unit-icon{width:36px;height:36px}
+  #tower-info-screen .tower-info-header>div{display:block}
+  #tower-info-screen .tower-info-button:not(.short-gold) small{font-size:10px}
+  #tower-info-screen .tower-info-body{gap:12px}
+}
+@media(max-width:365px){
+  #tower-info-screen .tower-info-header .unit-icon{width:30px;height:30px}
+  #tower-info-screen .tower-level-line{font-size:11px}
+  #tower-info-screen #aim-panel .aim-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #tower-info-screen .upgrade-comparison th,#tower-info-screen .upgrade-comparison td{padding-inline:2px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  #tower-info-screen #tower-jump{padding-block:3px}
+  #tower-info-screen #tower-jump button{min-height:32px}
+  #tower-info-screen .tower-info-header .tower-health-track{display:none}
+  #tower-info-screen .tower-info-button:not(.short-gold) small{display:none}
+  #tower-info-screen .tower-info-button{min-height:40px}
+  #tower-info-screen .tower-info-buttons:has(.fire-button) .tower-info-button{font-size:12px}
+  #tower-info-screen .tower-info-button.short-gold{flex-wrap:wrap;column-gap:6px;row-gap:1px}
+}
 @media(max-width:760px){
   #game-screen .ability .ability-emblem{width:30px;height:30px}
   #game-screen .ability .ability-emblem svg{width:25px;height:25px}
-  #game-screen .ability header .skill-cooldown-info{display:block;margin-left:0;grid-column:1/-1;order:5}
-  #game-screen .ability header{flex-wrap:wrap}
   #tower-info-screen #tower-wallet{font-size:11px}
   #tower-info-screen #upgrade-preview{padding:8px}
   #tower-info-screen .upgrade-comparison table{font-size:11px}
+}
+[data-device=mobile] #game-screen .skill-option header{grid-template-columns:auto minmax(0,1fr) auto;column-gap:5px}
+[data-device=mobile] #game-screen .skill-option .skill-level{grid-area:1/3/2/4}
+[data-device=mobile] #game-screen .ability header h3{font-size:13px}
+[data-device=mobile] #game-screen .ability .skill-cooldown-info{white-space:normal;overflow-wrap:anywhere}
+[data-device=mobile] #game-screen .player-skill-option .skill-cooldown-info{grid-area:2/2/3/3}
+[data-device=mobile] #game-screen #skill-selection .skill-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(52px,38%);gap:5px}
+[data-device=mobile] #game-screen #skill-selection .skill-auto{width:100%!important;white-space:nowrap}
+[data-device=mobile] #game-screen .skill-actions .skill-activate-button{font-size:13px!important}
+[data-device=mobile] #game-screen .ability .skill-upgrade-cost{font-size:12px}
+[data-device=mobile] #game-screen .ability .skill-upgrade-button{flex-shrink:0}
+[data-device=mobile] #game-screen #point-panel{grid-template-columns:minmax(max-content,1fr) minmax(0,auto);gap:5px 7px}
+[data-device=mobile] #point-panel progress{grid-area:2/1/3/3;height:6px}
+[data-device=mobile] #point-panel strong{white-space:nowrap;font-size:13px}
+[data-device=mobile] #upgrade-regen{font-size:12px;padding:6px;line-height:1.4;text-wrap:balance}
+@media(max-width:365px),(orientation:landscape) and (max-width:700px){
+  [data-device=mobile] #game-screen .skill-option .ability-emblem{width:26px;height:26px;border-radius:7px}
+  [data-device=mobile] #game-screen .skill-option .ability-emblem svg{width:22px;height:22px}
+  [data-device=mobile] #game-screen .ability header h3{font-size:12px}
+  [data-device=mobile] #game-screen .ability header h3:after{display:none}
+  [data-device=mobile] #game-screen .skill-actions .skill-activate-button,[data-device=mobile] #game-screen #skill-selection .skill-auto{font-size:11px!important}
+  [data-device=mobile] #game-screen .ability .skill-upgrade-cost{font-size:11px;line-height:1.45}
+}
+@media(orientation:landscape) and (max-height:360px){
+  #tower-info-screen #upgrade-preview{padding:3px 7px}
+  #tower-info-screen #upgrade-preview header{margin-bottom:2px;font-size:13px}
+  #tower-info-screen .upgrade-comparison :is(th,td){padding-block:1px;line-height:1.35}
+}
+/* 地图内的敌人提示以 CSS 像素定位，高分屏和侧栏收起时均跟随可视边界。 */
+#enemy-readout{
+  --threat:#7de3d0;position:absolute;top:0;left:0;pointer-events:none;z-index:15;
+  width:min(252px,calc(100% - 12px));max-height:calc(100% - 12px);box-sizing:border-box;
+  color:#e3f2fd;background:linear-gradient(130deg,#10283afc,#08182afa);
+  border:1px solid #3b6077;border-radius:12px;box-shadow:0 7px 22px #040c1cc2;
+  padding:11px 13px;font:500 12px/1.55 system-ui,"Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;overflow:hidden;overflow-wrap:anywhere
+}
+#enemy-readout[hidden]{display:none}
+#enemy-readout[data-threat=elite]{--threat:#ffda88;border-color:#a5875b}
+#enemy-readout[data-threat=boss]{--threat:#ffab90;border-color:#b77561}
+#enemy-readout :is(div,p){display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0}
+#enemy-readout strong{color:var(--threat);font-size:15px}
+#enemy-readout b{font-weight:600;color:#a9c7df;font-size:11px;white-space:nowrap}
+#enemy-readout p{margin:6px 0 4px;font-size:13px;font-weight:700}
+#enemy-readout em{color:var(--threat);font-style:normal}
+#enemy-readout i{display:block;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--threat) var(--hp),#304053 var(--hp))}
+#enemy-readout section{display:grid;grid-template-columns:1.15fr 1fr;gap:3px 7px;margin-top:9px;color:#ccdfef}
+#enemy-readout small,#enemy-readout footer{display:block;font-size:12px;margin-top:7px}
+#enemy-readout small{color:#a6c3db;padding-top:6px;border-top:1px solid #2b4056}
+#enemy-readout footer{color:#fdd489}
+#enemy-readout :is(small,footer):empty{display:none}
+/* 计时器随遮挡一起暂停。提示始终在地图内，避开金币、快捷建造和手机横屏工具栏。 */
+@keyframes award-life{0%,90%{opacity:1}100%{opacity:0}}
+@keyframes award-still{0%,100%{opacity:1}}
+#award-toast{animation:award-life 2.6s linear both;box-sizing:border-box;overflow-wrap:anywhere}
+#game-screen .map-container #award-toast{position:absolute;z-index:18;right:10px;bottom:70px;max-width:min(282px,calc(100% - 20px))}
+[data-device=mobile] #game-screen .map-container #award-toast{bottom:8px;padding:8px 11px}
+body:has(.mobile-panel:not(.hidden),#mobile-cancel:not([hidden]),#tower-info-screen:not(.hidden),#player-skills-container:not(.hidden) #player-skills:not(.hidden),#pause-tools:not([hidden]):not(.folded),#enemy-readout:not([hidden]),#tower-readout:not([hidden]),dialog[open]) #award-toast{
+  visibility:hidden;animation-play-state:paused
+}
+@media(prefers-reduced-motion:reduce){
+  #award-toast{animation-name:award-still;animation-duration:2.6s!important}
 }

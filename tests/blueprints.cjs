@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  let shared;
  try{
-  for(const file of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
+  for(const file of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
    const mobile=file.includes('phone');
    const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -54,7 +54,7 @@ const assert=require('node:assert/strict');
    await upload({...shared,towers:[shared.towers[0],shared.towers[0]]});
    await page.waitForFunction(()=>document.getElementById('bp-note').textContent.includes('无效'),null,{polling:25});
    assert.ok(await page.isDisabled('#bp-export'));
-   page.once('dialog',d=>d.accept());await upload(shared);
+   await upload(shared);await press('#game-confirm-dialog [data-confirm-accept]');
    await page.waitForFunction(()=>document.getElementById('bp-name').textContent.includes('10 座'),null,{polling:25});
    assert.equal(await page.evaluate(()=>gameData.towers.length),10);
    await page.reload();
@@ -104,8 +104,8 @@ const assert=require('node:assert/strict');
    await press('#op-plans');
    assert.ok(await page.isDisabled('#bp-apply'));assert.match(await page.innerText('#bp-summary'),/地图路线不同/);
    await upload(shared);await page.waitForFunction(()=>document.getElementById('bp-note').textContent.includes('不匹配'),null,{polling:25});
-   page.once('dialog',d=>d.dismiss());await press('#bp-delete');assert.match(await page.innerText('#bp-name'),/10 座/);
-   page.once('dialog',d=>d.accept());await press('#bp-delete');assert.match(await page.innerText('#bp-name'),/空白/);
+   await press('#bp-delete');await press('#game-confirm-dialog [data-confirm-cancel]');assert.match(await page.innerText('#bp-name'),/10 座/);
+   await press('#bp-delete');await press('#game-confirm-dialog [data-confirm-accept]');assert.match(await page.innerText('#bp-name'),/空白/);
    await press('#bp-tabs button:nth-child(2)');assert.match(await page.innerText('#bp-name'),/10 座/);
    assert.deepEqual(errors,[]);console.log(file,'blueprints, occupied cells, budget, vouchers, restore, map checks OK');await page.close();
   }

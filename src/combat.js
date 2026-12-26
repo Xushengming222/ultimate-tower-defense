@@ -1,9 +1,33 @@
+// 仅暂停且无人操作时降低重绘频率。输入发生后的短时间内跟随刷新率，
+// 给长按预览、放置、侧栏伸缩等操作保留连续画面。
+let lastPausedPaint=-Infinity,interactiveUntil=0;
+function wakeBattleView(){
+  if(!gameData.isPaused)return;
+  lastPausedPaint=-Infinity;
+  interactiveUntil=(gameData.lastTime||performance.now())+260;
+}
+function battleFrameDue(timestamp){
+  if(!gameData.isPaused){
+    lastPausedPaint=-Infinity;interactiveUntil=0;
+    return true;
+  }
+  if(timestamp>=interactiveUntil&&timestamp-lastPausedPaint<99)return false;
+  lastPausedPaint=timestamp;
+  return true;
+}
+
 // 游戏循环
 function gameLoop(timestamp) {
   // 计算时间差
   if (!gameData.lastTime) gameData.lastTime = timestamp;
   gameData.deltaTime = (timestamp - gameData.lastTime) / 1000; // 转换为秒
   gameData.lastTime = timestamp;
+
+  // 即使跳过绘制也更新上一帧时间，恢复时不会把暂停期间算成战斗时间。
+  if(gameData.gameState!=='game'||gameData.rogue?.offer||!battleFrameDue(timestamp)){
+    requestAnimationFrame(gameLoop);
+    return;
+  }
 
   // 计算FPS
   if (!gameData.fpsLastTime) gameData.fpsLastTime = timestamp;
@@ -17,12 +41,7 @@ function gameLoop(timestamp) {
     gameData.fpsLastTime = timestamp;
   }
 
-  // 菜单和选卡界面不需要重复清空或重绘战场。
-  if(gameData.gameState!=='game' || gameData.rogue?.offer) {
-    requestAnimationFrame(gameLoop);
-    return;
-  }
-  const adaptiveQuality=gameData.displaySettings.particleQuality==='auto';
+  const adaptiveQuality=!gameData.isPaused&&gameData.displaySettings.particleQuality==='auto';
   const frameBegin=adaptiveQuality?performance.now():0;
   ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
 
@@ -129,6 +148,17 @@ function advanceFrame() {
   } finally { gameData.deltaTime=frame; }
 }
 
+// 再装填、进化或测试工具可以提前刷新冷却。重放时先还原，避免把增益存成基础属性。
+function clearTowerSkill(t){
+  if(t.originalDamage!==undefined){t.damage=t.originalDamage;delete t.originalDamage}
+  if(t.originalFireRate!==undefined){t.fireRate=t.originalFireRate;delete t.originalFireRate}
+  if(t.originalRange!==undefined){t.range=t.originalRange;delete t.originalRange}
+  delete t.skillActive;delete t.skillEndTime;delete t.slowMultiplier;delete t.pierceCount;
+  delete t.critRate;delete t.repairMultiplier;delete t.knockbackDistance;delete t.reflectionCount;
+  delete t.poisonMultiplier;delete t.stunRangeMultiplier;delete t.rangeMultiplier;delete t.freezeDuration;
+  delete t.burnDamage;delete t.burnRange;delete t.burnDuration;delete t.multiShot;
+}
+
 function updateStep(alertChecked=false,fixedStep=0) {
   if (gameData.isGameOver || gameData.isVictory) return;
 
@@ -192,39 +222,9 @@ function updateStep(alertChecked=false,fixedStep=0) {
     updateSkillCooldownDisplay();
   }
 
-  gameData.towers.forEach(tower => {
-    if (tower.skillActive && tower.skillEndTime && gameData.skillClock >= tower.skillEndTime) {
-      if (tower.originalDamage !== undefined) {
-        tower.damage = tower.originalDamage;
-        delete tower.originalDamage;
-      }
-      if (tower.originalFireRate !== undefined) {
-        tower.fireRate = tower.originalFireRate;
-        delete tower.originalFireRate;
-      }
-      if (tower.originalRange !== undefined) {
-        tower.range = tower.originalRange;
-        delete tower.originalRange;
-      }
-      delete tower.skillActive;
-      delete tower.skillEndTime;
-      delete tower.slowMultiplier;
-      delete tower.pierceCount;
-      delete tower.critRate;
-      delete tower.repairMultiplier;
-      delete tower.knockbackDistance;
-      delete tower.reflectionCount;
-      delete tower.poisonMultiplier;
-      delete tower.stunRangeMultiplier;
-      delete tower.rangeMultiplier;
-      delete tower.freezeDuration;
-      delete tower.burnDamage;
-      delete tower.burnRange;
-      delete tower.burnDuration;
-      delete tower.multiShot;
-    }
-  });
-
+  for(const tower of gameData.towers){
+    if(tower.skillActive&&tower.skillEndTime&&gameData.skillClock>=tower.skillEndTime)clearTowerSkill(tower);
+  }
   if (gameData.coreHealth>0 && gameData.isWaveActive && gameData.monsters.length === 0 && gameData.monstersSpawned >= gameData.totalMonstersInWave) {
     gameData.isWaveActive = false;
     gameData.waveStartTime = Date.now(); // 开始5秒倒计时
@@ -399,8 +399,14 @@ function hitTower(tower, amount) {
   if(frontier.masteryById[tower.mastery]?.effect==='durability')amount*=.9;
   const siege=gameData.endlessMode.active?1+Math.min(.25,Math.max(0,gameData.currentWave-50)/1000):1;
   const contract=1-.12*contractRank("armor")+.2*contractRank("focus");
-  amount*=siege*Math.max(.35,contract*(1-Math.min(.5,(tower.supportDamageReduction||0)+operations.damageReduction(tower)))) * currentChallengeRule().towerDamage;
-  if(tower.guardSource && tower.supportDamageReduction>0)fieldOps.record(tower.guardSource).prevented+=Math.min(tower.health,amount/(1-tower.supportDamageReduction))-Math.min(tower.health,amount);
+  const terrain=operations.damageReduction(tower),dome=tower.supportDamageReduction||0;
+  const patch=tower.repairGuardUntil>gameData.skillClock?.1:0;
+  const scaled=amount*siege*currentChallengeRule().towerDamage;
+  const reduced=bonus=>scaled*Math.max(.35,contract*(1-Math.min(.5,bonus)));
+  amount=reduced(terrain+dome+patch);
+  // 只记录实际挡下的伤害，地形先结算，穹顶和维修护甲共用原有的减伤上限。
+  if(tower.guardSource&&dome>0)fieldOps.record(tower.guardSource).prevented+=Math.min(tower.health,reduced(terrain))-Math.min(tower.health,reduced(terrain+dome));
+  if(patch&&tower.repairGuardSource)fieldOps.record(tower.repairGuardSource).prevented+=Math.min(tower.health,reduced(terrain+dome))-Math.min(tower.health,amount);
   const critical=tower.maxHealth*.25;
   if(tower.health>critical&&tower.health-amount<=critical&&!(gameData.gameStats.armorAlertAt>gameData.skillClock)){
     gameData.gameStats.armorAlertAt=gameData.skillClock+5000;
@@ -420,6 +426,7 @@ function hitTower(tower, amount) {
   if (i < 0) return;
   gameData.blockedCells.delete(tower.position.x + ',' + tower.position.y);
   if (gameData.selectedTowerForInfo === tower) closeTowerInfo();
+  if (gameData.selectedHowitzer === tower) cancelNukeTarget();
   progress().lost++;
   fieldOps.retire(tower);
   gameData.towers.splice(i,1);
@@ -430,6 +437,12 @@ function repairTeam() {
   return gameData.towers.filter(t=>t.type==='repair' && !(t.movingUntil>gameData.skillClock) && !t.isFrozen).sort((a,b)=>b.level-a.level);
 }
 
+function repairPower(tower){
+  return repairAmount(tower.level)*(tower.skillActive&&tower.repairMultiplier||1);
+}
+function repairBuildingAmount(tower){
+  return 40*repairPower(tower)*frontier.repair(tower);
+}
 function repairCore(tower,rank) {
   if (rank<0 || rank>2 || gameData.coreHealth>=100 || gameData.coreHealth<=0) return;
   const boost = tower.skillActive && tower.repairMultiplier;
@@ -437,7 +450,7 @@ function repairCore(tower,rank) {
   while (history.length && gameData.repairTime-history[0].time >= 1-1e-8) history.shift();
   const recent = history.reduce((sum,h)=>sum+h.amount,0);
   const amount = Math.min(
-    repairAmount(tower.level) * (boost || 1) / (2 ** rank),
+    repairPower(tower) / (2 ** rank),
     (boost ? 12 : 6) - recent,
     (boost ? 45 : 30) - gameData.repairUsed,
     100 - gameData.coreHealth
@@ -450,7 +463,7 @@ function repairCore(tower,rank) {
   autoCastSkills(tower);
   recordShot(tower);
   updateGameInfo();
-  showFloatingText(tower.position.x,tower.position.y,'+'+Number(amount.toFixed(2)),'#10B981');
+  showFloatingText(tower.position.x,tower.position.y,'+'+(amount<.5?'<1':Math.round(amount)),'#10B981');
 }
 
 function weakestBuilding() {
@@ -486,27 +499,41 @@ function updateRepairs(elapsed) {
       continue;
     }
     if (!target) continue;
-    const amount = Math.min(target.maxHealth-target.health,40 * repairAmount(tower.level) * (boost || 1) * frontier.repair(tower));
+    // 补给地形按受修建筑的位置结算，核心治疗不受影响。
+    const amount = Math.min(target.maxHealth-target.health,repairBuildingAmount(tower)*operations.repair(target));
     fieldOps.record(tower).healing+=amount;
     target.health += amount;
+    if(amount>0&&tower.mastery==='restore_shell'){
+      target.repairGuardUntil=gameData.skillClock+2000;
+      target.repairGuardSource=tower;
+    }
     autoCastSkills(tower);
     if (target.health >= target.maxHealth/2) target.guardUsed = false;
     recordShot(tower,target.position);
-    showFloatingText(target.position.x,target.position.y,'+'+amount+' 耐久','#60efbc');
+    showFloatingText(target.position.x,target.position.y,'+'+(amount<.5?'<1':Math.round(amount))+' 耐久','#60efbc');
     target = weakestBuilding();
   }
   if (charge && addCoreShield(charge)) updateGameInfo();
 }
 
-// 更新炮塔
+// 面板、悬停和战斗共用局内加速。手动发射井用独立装填计时。
+function towerTempo(elapsed=1) {
+  const event = gameData.endlessMode.event;
+  return elapsed * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1) * (1+.06*contractRank('overclock'));
+}
+function towerInterval(t) {
+  return t.fireRate / ((t.type==='howitzer'?1:towerTempo()) * frontier.rate(t) * (t.supportHasteMultiplier||1));
+}
 function updateTowers() {
   gameData.repairTime += gameData.effectiveDeltaTime;
   let hasRepair = false;
-  const event = gameData.endlessMode.event;
-  const elapsed = gameData.effectiveDeltaTime * (event === 'towerCooldown' ? 1.2 : event === 'towerBonus' ? 1.1 : 1) * (1+.06*contractRank('overclock'));
+  const elapsed = towerTempo(gameData.effectiveDeltaTime);
   updateSupportAuras();
 
   gameData.towers.forEach(tower => {
+    if(tower.repairGuardUntil<=gameData.skillClock){
+      delete tower.repairGuardUntil;delete tower.repairGuardSource;
+    }
     if (tower.interceptCooldown > 0) tower.interceptCooldown -= gameData.effectiveDeltaTime;
     if (tower.guardTime > 0) tower.guardTime -= race.active()?gameData.effectiveDeltaTime:gameData.deltaTime;
     // 冻结到期后恢复攻击
@@ -760,9 +787,11 @@ function nearbyHits(type,center,radius,count,primary) {
   return hits.map(h=>h.m);
 }
 
+// 落点瞄准、爆炸和实际伤害共用同一组参数。
+const nukeBlast={radius:1.65,limit:10};
 function resolveBlast(p) {
-  const nuke=p.type==='howitzer', radius=nuke?1.65:.65;
-  const hits=nearbyHits(p.type,p.position,radius,nuke?10:3,p.lock);
+  const nuke=p.type==='howitzer', radius=nuke?nukeBlast.radius:.65;
+  const hits=nearbyHits(p.type,p.position,radius,nuke?nukeBlast.limit:3,p.lock);
   createExplosion(p.position.x,p.position.y,radius,p.type);
   hits.forEach((m,i)=>{
     const armored=['heavy','mech',gameData.waveSettings.bossMonster].includes(m.type);
@@ -1252,17 +1281,17 @@ function advanceBlade(projectile,index){
   while(travel>0){
     const step=Math.min(travel,projectile.maxDistance-projectile.distance);
     const {x, y} = projectile.direction;
-    const hits = [];
-    const half=step/2;
-    const candidates=projectile.hitTargets.size>=projectile.penetration?[]:combatGrid.query(projectile.position.x+x*half,projectile.position.y+y*half,half+.5);
+    const hits = [],cap=projectile.penetration-projectile.hitTargets.size;
+    const half=step/2,px=projectile.position.x,py=projectile.position.y;
+    const candidates=cap<=0?[]:combatGrid.query(px+x*half,py+y*half,half+.5);
     for (const monster of candidates) {
-      const dx = monster.position.x - projectile.position.x;
-      const dy = monster.position.y - projectile.position.y;
-      const along = Math.max(0, Math.min(step, dx*x + dy*y));
+      const dx = monster.position.x - px;
+      const dy = monster.position.y - py;
+      const rank=dx*x+dy*y;
+      if(hits.length===cap && hits[cap-1].along<=rank)continue;
+      const along = Math.max(0, Math.min(step, rank));
       if ((dx - along*x)**2 + (dy - along*y)**2 > 0.25) continue;
       if (monster.health<=0 || !validLayer('pierce',monster) || projectile.hitTargets.has(monster)) continue;
-      const rank=dx*x+dy*y, cap=projectile.penetration-projectile.hitTargets.size;
-      if(hits.length===cap && hits[cap-1].along<=rank)continue;
       let j=hits.length;
       while(j && hits[j-1].along>rank)j--;
       hits.splice(j,0,{monster,along:rank});
@@ -1733,19 +1762,22 @@ function updateMonsters() {
   detonationCells.clear();
   invasion.begin();
   const g=gameData,large=g.monsters.length>=1024;
-  let ready=0,hurt=0;
-  // 复用护盾名单的遍历。医疗兵少或伤员稀疏时仍直接逐次治疗。
+  let ready=0;
+  // 普通步只检查护盾和本步会治疗的医疗兵。达到批量治疗条件后才读取伤员血量。
   g.shieldMonsters.length=0;
   for(let i=0;i<g.monsters.length;i++){
     const m=g.monsters[i];
-    if(m.health<=0)continue;
-    if(m.type==='shield')g.shieldMonsters.push(m);
-    if(large){
-      if(m.health<m.maxHealth)hurt++;
-      if(m.type==='healer'&&m.healerTimer<=g.effectiveDeltaTime)ready++;
+    if(m.type==='shield'&&m.health>0)g.shieldMonsters.push(m);
+    else if(large&&m.type==='healer'&&m.healerTimer<=g.effectiveDeltaTime&&m.health>0)ready++;
+  }
+  let sweep=null;
+  if(ready>=32){
+    const threshold=Math.max(192,Math.ceil(50000/ready));
+    let hurt=0;
+    for(const m of g.monsters){
+      if(m.health>0&&m.health<m.maxHealth&&++hurt>=threshold){sweep=healingSweep(g.monsters);break}
     }
   }
-  const sweep=ready>=32&&hurt>=192&&ready*hurt>=50000?healingSweep(g.monsters):null;
   try { advanceMonsters(sweep); } finally {
     if(sweep)sweep.finish();
     woundedThisStep=null;
@@ -1822,177 +1854,103 @@ function advanceDamageOverTime(monster) {
     }
   }
 }
-function advanceMonsters(sweep) {
-  // 怪物行动与移动共用游戏时间，避免普通波次开倍速时隐身和无敌被延长。
-  const abilityTime = gameData.effectiveDeltaTime;
+// 将低频的死亡结算、特殊技能与逐只移动分开，避免在移动循环中为每只怪物创建闭包。
+function settleMonsterDeath(monster,i,route) {
+  // 检查是否是分裂者
+  if (monster.type === 'splitter' && !monster.isSplit) {
+    // 分裂成两个小怪物
+    const monsterData = gameData.monsterTypes.find(m => m.id === 'splitter');
 
-  for (let i = gameData.monsters.length - 1; i >= 0; i--) {
-    const monster = gameData.monsters[i];
-    if(sweep)sweep.before(monster,i);
-    if(monster.waitUntil>gameData.skillClock&&monster.health>0)continue;
-    if(monster.form&&monster.health>0){frontier.advanceBoss(monster);relocateWounded(monster)}
-    const slowedFor=Math.min(monster.stormSlow||0,gameData.effectiveDeltaTime);
-    if (slowedFor) monster.stormSlow-=slowedFor;
-    if(monster.type==='mender' && monster.health>0) {
-      monster.quiet=(monster.quiet||0)+gameData.effectiveDeltaTime;
-      if(monster.quiet>=2 && !(monster.healBlockedUntil>gameData.skillClock))monster.health=Math.min(monster.maxHealth,monster.health+.05*monster.maxHealth*gameData.effectiveDeltaTime);
+    for (let j = 0; j < 2; j++) {
+      const splitHealth = monster.maxHealth * 0.4;
+      const splitSpeed = monster.speed;
+      const splitCoreDamage = monster.coreDamage;
+
+      const splitMonster = {
+        id: `monster-${Date.now()}-${gameData.monsters.length-settledDeaths.length}`,
+        type: 'splitter',
+        name: '小分裂者',
+        health: splitHealth,
+        maxHealth: splitHealth,
+        speed: splitSpeed,
+        coreDamage: splitCoreDamage,
+        baseCoreDamage: splitCoreDamage,
+        position: { x: monster.position.x, y: monster.position.y },
+        route,
+        pathIndex: monster.pathIndex,
+        progress: monster.progress,
+        isFlying: false,
+        isStunned: false,
+        isSlowed: false,
+        isKnockedBack: false,
+        knockbackDuration: 0,
+        slowDuration: 0,
+        isElite: false,
+        reward: monsterData.reward,
+        isInvulnerable: false,
+        invulnerableDuration: 0,
+        isBomberActivated: false,
+        bomberTimer: 5,
+        healerTimer: 0,
+        reaperTimer: 0,
+        iceMageTimer: 0,
+        ghostTimer: 0,
+        ghostCooldown: 0,
+        isGhostInvisible: false,
+        poisonTimer: 0,
+        summonTimer: 0,
+        teleportTimer: 8,
+        isSplit: true,
+        vampireTimer: 0,
+        shieldHealth: 0,
+        shieldRegenTimer: 0,
+        spawnWave: monster.spawnWave,
+        isInitialMonster: false // 标记为非初始生成的怪物
+      };
+
+      gameData.monsters.push(splitMonster);
     }
-    if(monster.eliteAffix==='regenerator' && monster.health>0 && !(monster.healBlockedUntil>gameData.skillClock)) {
-      monster.eliteAffixTimer=(monster.eliteAffixTimer||0)+gameData.effectiveDeltaTime;
-      if(monster.eliteAffixTimer>=2-1e-8) {
-        monster.eliteAffixTimer=0;
-        monster.health=Math.min(monster.maxHealth,monster.health+.018*monster.maxHealth);
-      }
-    }
-    if(monster.type==='phase')monster.cycle=((monster.cycle||0)+gameData.effectiveDeltaTime)%4;
-    if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
-    const route = monsterRoute(monster);
+  }
 
-    // 致命持续伤害先结算。已死亡的单位不能再行动、引爆或抵达核心。
-    if(monster.health>0&&(monster.isPoisoned||monster.vulnerableTime>0||monster.isFrozen||monster.isBurning)){
-      advanceDamageOverTime(monster);
-      if(monster.health>0&&monster.isFrozen)continue;
-    }
-    // 检查是否死亡
-    if (monster.health <= 0) {
-      // 检查是否是分裂者
-      if (monster.type === 'splitter' && !monster.isSplit) {
-        // 分裂成两个小怪物
-        const monsterData = gameData.monsterTypes.find(m => m.id === 'splitter');
-        const difficulty = gameData.difficultySettings[gameData.difficulty];
+  invasion.fallen(monster);
+  if(monster.echo){
+    bossDefeated=true;
+    if(gameData.monsters.length>=256)settledDeaths.push(monster);
+    else gameData.monsters.splice(i,1);
+    return;
+  }
+  // 无尽模式统计击杀数
+  if (gameData.endlessMode.active) {
+    gameData.endlessMode.totalKills++;
+  }
 
-        for (let j = 0; j < 2; j++) {
-          const splitHealth = monster.maxHealth * 0.4;
-          const splitSpeed = monster.speed;
-          const splitCoreDamage = monster.coreDamage;
+  // 创建击杀粒子效果
+  showMonsterDefeat(monster);
 
-          const splitMonster = {
-            id: `monster-${Date.now()}-${gameData.monsters.length-settledDeaths.length}`,
-            type: 'splitter',
-            name: '小分裂者',
-            health: splitHealth,
-            maxHealth: splitHealth,
-            speed: splitSpeed,
-            coreDamage: splitCoreDamage,
-            baseCoreDamage: splitCoreDamage,
-            position: { x: monster.position.x, y: monster.position.y },
-            route,
-            pathIndex: monster.pathIndex,
-            progress: monster.progress,
-            isFlying: false,
-            isStunned: false,
-            isSlowed: false,
-            isKnockedBack: false,
-            knockbackDuration: 0,
-            slowDuration: 0,
-            isElite: false,
-            reward: monsterData.reward,
-            isInvulnerable: false,
-            invulnerableDuration: 0,
-            isBomberActivated: false,
-            bomberTimer: 5,
-            healerTimer: 0,
-            reaperTimer: 0,
-            iceMageTimer: 0,
-            ghostTimer: 0,
-            ghostCooldown: 0,
-            isGhostInvisible: false,
-            poisonTimer: 0,
-            summonTimer: 0,
-            teleportTimer: 8,
-            isSplit: true,
-            vampireTimer: 0,
-            shieldHealth: 0,
-            shieldRegenTimer: 0,
-            spawnWave: monster.spawnWave,
-            isInitialMonster: false // 标记为非初始生成的怪物
-          };
+  // 移除怪物
+  if(gameData.monsters.length>=256)settledDeaths.push(monster);
+  else gameData.monsters.splice(i, 1);
 
-          gameData.monsters.push(splitMonster);
-        }
-      }
+  // 添加金钱
+  if(monster.type==='boss')frontier.relic(monster);
+  const money = awardKill(monster);
+  updateGameInfo();
 
-      invasion.fallen(monster);
-      if(monster.echo){
-        bossDefeated=true;
-        if(gameData.monsters.length>=256)settledDeaths.push(monster);
-        else gameData.monsters.splice(i,1);
-        continue;
-      }
-      // 无尽模式统计击杀数
-      if (gameData.endlessMode.active) {
-        gameData.endlessMode.totalKills++;
-      }
+  handleKillStreak(monster);
 
-      // 创建击杀粒子效果
-      showMonsterDefeat(monster);
+  // 显示浮动文本
+  if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#f8cd68', 'gold');
 
-      // 移除怪物
-      if(gameData.monsters.length>=256)settledDeaths.push(monster);
-      else gameData.monsters.splice(i, 1);
+  // 播放敌人死亡音效
+  soundManager.playSound('enemyDieSound');
 
-      // 添加金钱
-      if(monster.type==='boss')frontier.relic(monster);
-      const money = awardKill(monster);
-      updateGameInfo();
+  if(monster.type===gameData.waveSettings.bossMonster)bossDefeated=true;
+}
 
-      handleKillStreak(monster);
-
-      // 显示浮动文本
-      if (money) showFloatingText(monster.position.x, monster.position.y, `+${money}`, '#f8cd68', 'gold');
-
-      // 播放敌人死亡音效
-      soundManager.playSound('enemyDieSound');
-
-      if(monster.type===gameData.waveSettings.bossMonster)bossDefeated=true;
-
-      continue;
-    }
-
-    if (monster.isStunned) {
-      monster.stunDuration -= gameData.effectiveDeltaTime;
-      if (monster.stunDuration <= 0) {
-        monster.isStunned = false;
-      } else {
-        // 眩晕状态下不移动
-        continue;
-      }
-    }
-
-    if (monster.isKnockedBack) {
-      monster.knockbackDuration -= gameData.effectiveDeltaTime;
-      if (monster.knockbackDuration <= 0) {
-        monster.isKnockedBack = false;
-      } else {
-        // 击退状态下不沿路径移动
-        continue;
-      }
-    }
-
-    if (monster.isSlowed) {
-      monster.slowDuration -= gameData.effectiveDeltaTime;
-      if (monster.slowDuration <= 0) {
-        monster.isSlowed = false;
-        monster.speed = monster.originalSpeed ?? monster.speed;
-        monster.originalSpeed=undefined;
-      }
-    }
-
-
-    if (monster.isInvulnerable) {
-      monster.invulnerableDuration -= abilityTime;
-      if (monster.invulnerableDuration <= 0) {
-        monster.isInvulnerable = false;
-      }
-    }
-
-    // 更新刺客无敌技能冷却时间
-    if (monster.type === 'assassin' && monster.invulnerableCooldown > 0) {
-      monster.invulnerableCooldown -= abilityTime;
-    }
-
-    // 特殊怪物效果
-    if (monster.type === 'bomber') {
+// 返回 true 表示本步已经退场或完成瞬移，不再继续沿路线移动。
+function advanceEnemySkill(monster,i,route,sweep,abilityTime) {
+  switch(monster.type){
+    case 'bomber': {
       // 爆破兵倒计时
       monster.bomberTimer -= abilityTime;
       if (monster.bomberTimer <= 0 && !monster.isBomberActivated) {
@@ -2019,9 +1977,11 @@ function advanceMonsters(sweep) {
         woundedThisStep?.delete(monster);
         if(gameData.monsters.length>=256){monster.health=0;settledDeaths.push(monster)}
         else gameData.monsters.splice(i,1);
-        continue;
+        return true;
       }
-    } else if (monster.type === 'healer') {
+      break;
+    }
+    case 'healer': {
       // 医疗兵治疗
       monster.healerTimer -= gameData.effectiveDeltaTime;
       if (monster.healerTimer <= 0) {
@@ -2030,7 +1990,9 @@ function advanceMonsters(sweep) {
 
         monster.healerTimer = 1; // 每秒治疗一次
       }
-    } else if (monster.type === 'reaper') {
+      break;
+    }
+    case 'reaper': {
       // 收割者发射激光
       monster.reaperTimer -= abilityTime;
       if (monster.reaperTimer <= 0) {
@@ -2071,7 +2033,9 @@ function advanceMonsters(sweep) {
 
         monster.reaperTimer = 3; // 每3秒发射一次
       }
-    } else if (monster.type === 'ice-mage') {
+      break;
+    }
+    case 'ice-mage': {
       // 寒冰法师冻结炮台
       monster.iceMageTimer -= gameData.effectiveDeltaTime;
       if (monster.iceMageTimer <= 0 && gameData.towers.length > 0) {
@@ -2081,7 +2045,11 @@ function advanceMonsters(sweep) {
         // 冻结炮台
         if (!tower.isFrozen) {
           tower.isFrozen = true;
-          tower.frozenTimer = Math.max(1.5,4-.05*Math.max(0,(tower.level||1)-1));
+          tower.frozenTimer = Math.max(1.5,4-.05*Math.max(0,(tower.level||1)-1))*(tower.mastery==='service_drive'?.7:1);
+          if(tower===gameData.selectedHowitzer){
+            cancelNukeTarget();
+            sessionNotice('发射井被冻结，已取消选点');
+          }
 
           // 创建冻结效果
           createFreezeEffect(tower.position.x, tower.position.y);
@@ -2089,7 +2057,9 @@ function advanceMonsters(sweep) {
 
         monster.iceMageTimer = 3; // 每3秒冻结一次
       }
-    } else if (monster.type === 'ghost') {
+      break;
+    }
+    case 'ghost': {
       // 幽灵：每隔7秒进入隐身状态0.8秒
       monster.ghostCooldown -= abilityTime;
       if (monster.ghostCooldown <= 0 && !monster.isGhostInvisible) {
@@ -2109,11 +2079,13 @@ function advanceMonsters(sweep) {
           monster.isGhostInvisible = false;
         }
       }
-    } else if (monster.type === 'poisoner') {
+      break;
+    }
+    case 'poisoner': {
       // 毒师：释放毒气使周围2格内的炮塔中毒
       monster.poisonAuraTimer = (monster.poisonAuraTimer || 0) + abilityTime;
       if (monster.poisonAuraTimer >= 1) {
-        gameData.towers.forEach(tower => {
+        for(const tower of gameData.towers){
           const dx = tower.position.x - monster.position.x;
           const dy = tower.position.y - monster.position.y;
           const distance = Math.sqrt(dx * dx + dy * dy);
@@ -2125,10 +2097,12 @@ function advanceMonsters(sweep) {
               tower.poisonDuration = 5;
             }
           }
-        });
+        }
         monster.poisonAuraTimer = 0;
       }
-    } else if (monster.type === 'summoner') {
+      break;
+    }
+    case 'summoner': {
       // 召唤师：每隔8秒召唤一个普通士兵
       monster.summonTimer -= gameData.effectiveDeltaTime;
       if (monster.summonTimer <= 0 && gameData.monsters.length-settledDeaths.length < 30) {
@@ -2180,7 +2154,9 @@ function advanceMonsters(sweep) {
         gameData.monsters.push(newMonster);
         monster.summonTimer = 8;
       }
-    } else if (monster.type === 'teleporter') {
+      break;
+    }
+    case 'teleporter': {
       monster.teleportTimer -= gameData.effectiveDeltaTime;
       if (monster.teleportTimer <= 0 && !monster.isStunned && !monster.isFrozen && !monster.isSlowed) {
         const landing = Math.min(monster.pathIndex + 2, route.length - 1 - 5);
@@ -2191,14 +2167,16 @@ function advanceMonsters(sweep) {
           monster.progress = 0;
           createTeleportEffect(monster.position.x, monster.position.y);
           monster.teleportTimer = 8;
-          continue;
+          return true;
         }
       }
-    } else if (monster.type === 'vampire') {
+      break;
+    }
+    case 'vampire': {
       // 吸血鬼：吸取周围炮塔的生命值
       monster.vampireTimer += abilityTime;
       if (monster.vampireTimer >= 1) {
-        gameData.towers.slice().forEach(tower => {
+        for(const tower of gameData.towers.slice()){
           const dx = tower.position.x - monster.position.x;
           const dy = tower.position.y - monster.position.y;
           const distance = Math.sqrt(dx * dx + dy * dy);
@@ -2207,10 +2185,12 @@ function advanceMonsters(sweep) {
             // 吸取12点耐久
             hitTower(tower, 12);
           }
-        });
+        }
         monster.vampireTimer = 0;
       }
-    } else if (monster.type === 'shielder') {
+      break;
+    }
+    case 'shielder': {
       // 无尽阶段的护盾按最大生命成长
       if (monster.shieldHealth <= 0) {
         // 护盾破裂，等待重新生成
@@ -2220,13 +2200,17 @@ function advanceMonsters(sweep) {
           monster.shieldHealth = shieldCapacity(monster.maxHealth,monster.spawnWave);
         }
       }
-    } else if (monster.type === 'berserker') {
+      break;
+    }
+    case 'berserker': {
       // 狂暴者：血量越低攻击力越高
       const healthPercent = monster.health / monster.maxHealth;
       const lostPercent = 1 - healthPercent;
       const damageBonus = Math.floor(lostPercent / 0.1) * 2;
       monster.coreDamage = monster.baseCoreDamage + damageBonus;
-    } else if (monster.type === gameData.waveSettings.bossMonster) {
+      break;
+    }
+    case gameData.waveSettings.bossMonster: {
       // BOSS特殊效果 - 优化性能
       // 减少召唤频率和数量
       monster.summonTimer -= gameData.effectiveDeltaTime;
@@ -2299,7 +2283,7 @@ function advanceMonsters(sweep) {
         }
 
         // 发射火箭弹
-        targetTowers.forEach(tower => {
+        for(const tower of targetTowers){
           const projectile = {
             type: 'rocket',
             towerType: 'rocket',
@@ -2311,17 +2295,97 @@ function advanceMonsters(sweep) {
           };
 
           gameData.projectiles.push(projectile);
-        });
+        }
 
         monster.rocketTimer = 8; // 增加发射间隔到8秒
       }
 
 
     }
+  }
+  return false;
+}
+
+function advanceMonsters(sweep) {
+  // 怪物行动与移动共用游戏时间，避免普通波次开倍速时隐身和无敌被延长。
+  const abilityTime = gameData.effectiveDeltaTime;
+
+  for (let i = gameData.monsters.length - 1; i >= 0; i--) {
+    const monster = gameData.monsters[i];
+    if(sweep)sweep.before(monster,i);
+    if(monster.waitUntil>gameData.skillClock&&monster.health>0)continue;
+    if(monster.form&&monster.health>0){frontier.advanceBoss(monster);relocateWounded(monster)}
+    const slowedFor=monster.stormSlow?Math.min(monster.stormSlow,abilityTime):0;
+    if (slowedFor) monster.stormSlow-=slowedFor;
+    if(monster.type==='mender' && monster.health>0) {
+      monster.quiet=(monster.quiet||0)+gameData.effectiveDeltaTime;
+      if(monster.quiet>=2 && !(monster.healBlockedUntil>gameData.skillClock))monster.health=Math.min(monster.maxHealth,monster.health+.05*monster.maxHealth*gameData.effectiveDeltaTime);
+    }
+    if(monster.eliteAffix==='regenerator' && monster.health>0 && !(monster.healBlockedUntil>gameData.skillClock)) {
+      monster.eliteAffixTimer=(monster.eliteAffixTimer||0)+gameData.effectiveDeltaTime;
+      if(monster.eliteAffixTimer>=2-1e-8) {
+        monster.eliteAffixTimer=0;
+        monster.health=Math.min(monster.maxHealth,monster.health+.018*monster.maxHealth);
+      }
+    }
+    if(monster.type==='phase')monster.cycle=((monster.cycle||0)+gameData.effectiveDeltaTime)%4;
+    if (monster.magnetCooldown>0) monster.magnetCooldown-=gameData.effectiveDeltaTime;
+    const route = monsterRoute(monster);
+
+    // 致命持续伤害先结算。已死亡的单位不能再行动、引爆或抵达核心。
+    if(monster.health>0&&(monster.isPoisoned||monster.vulnerableTime>0||monster.isFrozen||monster.isBurning)){
+      advanceDamageOverTime(monster);
+      if(monster.health>0&&monster.isFrozen)continue;
+    }
+    if(monster.health<=0){settleMonsterDeath(monster,i,route);continue}
+
+    if (monster.isStunned) {
+      monster.stunDuration -= gameData.effectiveDeltaTime;
+      if (monster.stunDuration <= 0) {
+        monster.isStunned = false;
+      } else {
+        // 眩晕状态下不移动
+        continue;
+      }
+    }
+
+    if (monster.isKnockedBack) {
+      monster.knockbackDuration -= gameData.effectiveDeltaTime;
+      if (monster.knockbackDuration <= 0) {
+        monster.isKnockedBack = false;
+      } else {
+        // 击退状态下不沿路径移动
+        continue;
+      }
+    }
+
+    if (monster.isSlowed) {
+      monster.slowDuration -= gameData.effectiveDeltaTime;
+      if (monster.slowDuration <= 0) {
+        monster.isSlowed = false;
+        monster.speed = monster.originalSpeed ?? monster.speed;
+        monster.originalSpeed=undefined;
+      }
+    }
+
+
+    if (monster.isInvulnerable) {
+      monster.invulnerableDuration -= abilityTime;
+      if (monster.invulnerableDuration <= 0) {
+        monster.isInvulnerable = false;
+      }
+    }
+
+    // 更新刺客无敌技能冷却时间
+    if (monster.type === 'assassin' && monster.invulnerableCooldown > 0) {
+      monster.invulnerableCooldown -= abilityTime;
+    }
+
+    if(advanceEnemySkill(monster,i,route,sweep,abilityTime))continue;
 
     // 移动怪物
     if (!monster.isStunned) {
-      if(invasion.step(monster))continue;
+      if((monster.type==='boss'||!(monster.nextPulse>gameData.skillClock))&&invasion.step(monster))continue;
       if (monster.isFlying) {
         // 飞行怪物直接飞向终点
         const endPoint = route[route.length - 1];
@@ -2349,7 +2413,8 @@ function advanceMonsters(sweep) {
           // 计算方向
           const dx = nextPoint.x - currentPoint.x;
           const dy = nextPoint.y - currentPoint.y;
-          const distance = Math.sqrt(dx * dx + dy * dy);
+          const length2=dx*dx+dy*dy;
+          const distance=length2===1?1:Math.sqrt(length2);
 
           // 更新进度 - 调整速度
           const sprint = monster.type === 'sprinter' && monster.health < monster.maxHealth * 0.4 &&
@@ -2379,7 +2444,7 @@ function advanceMonsters(sweep) {
             }
           } else {
             // 计算当前位置
-            const progressRatio = monster.progress / distance;
+            const progressRatio = distance===1?monster.progress:monster.progress/distance;
             monster.position.x = currentPoint.x + dx * progressRatio;
             monster.position.y = currentPoint.y + dy * progressRatio;
           }
@@ -2393,7 +2458,6 @@ function advanceMonsters(sweep) {
     }
   }
 }
-
 // 伤害怪物
 function damageMonster(monster, damage, isTrueDamage = false, towerType = null, source = null, direct = true) {
   if(!Number.isFinite(damage) || damage<=0 || monster.health<=0)return;

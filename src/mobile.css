@@ -481,6 +481,17 @@ canvas {
 }
 #game-screen :is(button,.tower-option,.ability header),#slot-dialog button {touch-action:manipulation}
 #game-screen #game-canvas {touch-action:none}
+#touch-preview{
+  --lens-color:#90f3d8;position:fixed;top:0;left:0;z-index:1200;pointer-events:none;
+  width:122px;height:120px;box-sizing:border-box;overflow:hidden;
+  border:1px solid var(--lens-color);border-radius:13px;background:#0e2135;
+  box-shadow:0 4px 16px #020b1966,0 0 0 2px #081525b3;color:var(--lens-color);
+}
+#touch-preview[data-state=blocked]{--lens-color:#ffb18e}
+#touch-preview[data-state=aim]{--lens-color:#ffd38e}
+#touch-preview[data-state=info]{--lens-color:#b3ddff}
+#touch-preview canvas{display:block;width:120px;height:90px}
+#touch-preview strong{height:28px;display:grid;place-items:center;font:600 11px/1.2 system-ui;white-space:nowrap}
 [data-device=mobile] #game-screen .game-info {
   height:var(--hud)!important; gap:7px; padding:6px 12px!important;
   background:linear-gradient(#142942,#102039)!important;border-bottom:1px solid #294563;
@@ -498,7 +509,13 @@ canvas {
 #game-screen .game-content {
   top:var(--hud)!important;height:calc(100% - var(--hud) - var(--dock) - var(--quick))!important;
 }
-#game-screen .map-container {overflow:hidden!important}
+#game-screen .map-container {position:relative;overflow:hidden!important}
+#game-screen #enemy-readout{width:min(226px,calc(100% - 12px));font-size:11px;line-height:1.4;padding:9px 11px}
+#game-screen #enemy-readout strong{font-size:14px}
+#game-screen #enemy-readout :is(small,footer){font-size:11px}
+@media(orientation:landscape) and (max-height:380px){
+  #game-screen #enemy-readout{width:min(204px,calc(100% - 12px));padding:7px 9px}
+}
 #game-screen .mobile-bottom-buttons {
   height:var(--dock)!important;padding:0 5px env(safe-area-inset-bottom);
   background:#102139!important;border-top:1px solid #314d6b!important;

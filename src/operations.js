@@ -178,6 +178,27 @@ const operations=(()=>{
     });return result;
   }
   const terrain=s=>['high','low','bastion','supply','relay'].includes(s.id);
+  // 放置预览只说明当前塔能得到的效果，避免把补给地块当作修理塔的输出加成。
+  const siteLabels={
+    high:'高地 · 射程 +1 格',low:'低地 · 攻速 +15%',bastion:'掩体 · 减伤 20%',
+    supply:'补给 · 受修 +30%',relay:'能源 · 伤害 +8%',
+    ruin:'遗迹 · 修复速射炮',ore:'矿脉 · 区域增伤',oil:'油桶 · 引爆',bridge:'桥梁 · 阻滞敌人'
+  };
+  function siteAt(cell){
+    return cell&&op()?.sites?.find(s=>!s.spent&&s.x===cell.x&&s.y===cell.y);
+  }
+  function siteHint(s,type){
+    if(!s)return '';
+    if(s.active)return '矿脉供能中';
+    if(type){
+      const repair=type==='repair',passive=supportTowers.has(type)&&!repair;
+      if(s.id==='high'&&(repair||type==='howitzer')||s.id==='low'&&passive||
+          s.id==='relay'&&supportTowers.has(type)||(s.id==='bastion'||s.id==='supply')&&repair)return '此塔不受该地形加成';
+      if(s.id==='low'&&type==='howitzer')return '低地 · 装填 +15%';
+      if(s.id==='low'&&repair)return '低地 · 维修速度 +15%';
+    }
+    return siteLabels[s.id]||'';
+  }
   function reserve(){for(const s of op()?.sites||[])if(!terrain(s)&&!s.spent)g.blockedCells.add(s.x+','+s.y)}
   // 多路径战局由每只新生成的怪物随机选线。只有护送玩法保留固定路线。
   function route(){return op()?.route}
@@ -227,17 +248,22 @@ const operations=(()=>{
   }
   function controls(el,t){
     if(!endless())return;
-    function pay(cost,cb){
-      if(!endless()||g.selectedTowerForInfo!==t||!g.towers.includes(t)||campaign.planning)return;
+    const cost=600;
+    const ready=()=>endless()&&g.selectedTowerForInfo===t&&g.towers.includes(t)&&!campaign.planning&&t.level===MAX_TOWER_LEVEL&&t.branch;
+    if(t.level===MAX_TOWER_LEVEL&&t.branch)button(el,'重选分支与专精 · '+cost+' 金',async()=>{
+      if(!ready())return;
       if(g.money<cost)return showInsufficientFunds(cost);
-      if(cb()===false)return;
-      g.money-=cost;updateSupportAuras();updateGameInfo();showTowerInfo(t);saveSession();
-    }
-    if(t.level===50&&t.branch)button(el,'重选分支与专精 · 600 金',()=>pay(600,()=>{
-      if(!t.branch||!confirm('花费 600 金币清除当前分支和专精，保留生命比例？'))return false;
+      const branch=t.branch,mastery=t.mastery;
+      const detail=[branch,mastery].filter(Boolean).map(id=>frontier.branchInfo(t.type,id)[0].split(' · ').at(-1)).join(' → ');
+      if(!await showGameConfirm({title:'重选'+t.name+'的进化路线？',message:'清除「'+detail+'」，保留等级和当前耐久比例。',
+        detail:'花费 '+cost+' 金币，剩余 '+Math.floor(g.money-cost).toLocaleString('zh-CN')+' 金币。',accept:'确认重选',cancel:'保留路线',accent:'danger'}))return;
+      if(!ready()||branch!==t.branch||mastery!==t.mastery)return;
+      if(g.money<cost)return showInsufficientFunds(cost);
       if(t.mastery==='reinforced'){const ratio=t.health/t.maxHealth;t.maxHealth=levelStats(t.baseStats,t.level).maxHealth;t.health=ratio*t.maxHealth}
       delete t.branch;delete t.mastery;
-    }));
+      g.money-=cost;g.gameStats.moneySpent+=cost;
+      updateSupportAuras();updateGameInfo();showTowerInfo(t);saveSession();
+    }).id='reset-evolution';
   }
   function rate(t){
     let r=1;
@@ -364,5 +390,5 @@ const operations=(()=>{
     const d=$('field-choice');d.oncancel=e=>{if(op()?.offer)e.preventDefault()};d.onkeydown=e=>e.stopPropagation();
     $('pause-tools').insertAdjacentHTML('beforeend','<details id="field-tools" name="pause-sections" hidden><summary>区域供电与战场设施</summary><section class="op9"></section></details>');
   }
-  return {init,start,bind,leave,mode,autoBattle:()=>mode()==='gold'&&!!op()?.autoBattle,isolated,openings,before,choose,showOffer,wave,last,milestone,roster,formation,enter,tag,payout,prepare,target,impact,bossRow,partText,finalBoss,defense,route,reserve,tap,controls,tools,rate,range,power,damageReduction,repair,valid,archive,closet,core,skin,floor,action,enemy,broken:()=>brokenAt=g.skillClock,title:()=>wardrobe.title};
+  return {init,start,bind,leave,mode,autoBattle:()=>mode()==='gold'&&!!op()?.autoBattle,isolated,openings,before,choose,showOffer,wave,last,milestone,roster,formation,enter,tag,payout,prepare,target,impact,bossRow,partText,finalBoss,defense,route,reserve,tap,siteAt,siteHint,terrain,controls,tools,rate,range,power,damageReduction,repair,valid,archive,closet,core,skin,floor,action,enemy,broken:()=>brokenAt=g.skillClock,title:()=>wardrobe.title};
 })();

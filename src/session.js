@@ -133,7 +133,7 @@ function sessionNotice(message,kind='') {
 }
 
 // 保留共享引用，例如子弹目标、穿刺命中集合、当前 Boss 与多条路线。
-function encodeSession(root) {
+function encodeSession(root,preview) {
   const ids = new Map(), nodes = [];
   // 大批怪物共享字段名和大量相同初始值，按字段顺序只保存与模板不同的项。
   const compact=root.state?.monsters?.length>=96 || root.state?.totalMonstersInWave>=192;
@@ -171,7 +171,8 @@ function encodeSession(root) {
     return [index];
   }
   ref(root);
-  return JSON.stringify(compact?{layouts,nodes}:nodes);
+  // 摘要和战局写入同一个键，旧版仍可直接读取 layouts 与 nodes。
+  return JSON.stringify(compact?{preview,layouts,nodes}:nodes);
 }
 
 // 大型战局中数字、逗号和方括号占据绝大多数空间。每三个常用字符
@@ -253,11 +254,29 @@ const slotKey=n=>n===1?sessionKey:sessionKey+'.slot'+n;
 const slots=new Map();
 let activeSlot=1,storageAvailable=true;
 function slotSummary({state,map,savedAt,now}) {
-  if(!state.currentWave || !map.routes?.length || !state.waveSettings) throw Error('存档不完整');
+  if(!state.currentWave || !map.routes?.length || !state.waveSettings ||
+    !Number.isFinite(state.coreHealth) || !Number.isFinite(state.money)) throw Error('存档不完整');
   const mode=[{easy:'简单',normal:'普通',hard:'困难',hell:'地狱'}[state.difficulty],
     state.operation?.testing?'调试局':'',state.operation?.mode&&state.operation.mode!=='classic'?command.name(state.operation.mode):'',state.operation?.sites?'设施':'',challengeRules[state.challengeMode]?.name,
     state.waveSettings.endlessMode?'无尽':'闯关',state.rogue?'肉鸽':'',state.draft?'征召':'',state.operation?.autoBattle?'自动战斗':''].filter(Boolean).join(' · ');
   return {wave:state.currentWave,map,mode,hp:state.coreHealth,gold:Math.floor(state.money),time:savedAt||now};
+}
+function slotPreview(s) {
+  return [s.wave,s.map.name,s.mode,s.hp,s.gold,s.time];
+}
+function readSlotSummary(data) {
+  // 仅展开大存档开头的几百字。继续游戏、导入时仍完整解码并校验战局。
+  if(data.startsWith('{"preview"',data.startsWith('~1')?2:0)&&data.endsWith('}')){
+    const head=unpackLargeSave(data.slice(0,2048));
+    const end=head.indexOf(',"layouts":');
+    if(end>0)try{
+      const [wave,name,mode,hp,gold,time]=JSON.parse(head.slice('{"preview":'.length,end));
+      if(Number.isSafeInteger(wave)&&wave>0&&typeof name==='string'&&typeof mode==='string'&&
+        Number.isFinite(hp)&&Number.isFinite(gold)&&Number.isFinite(time))
+        return {wave,map:{name},mode,hp,gold,time};
+    }catch{} // 摘要异常时回退到完整战局，避免误判存档损坏。
+  }
+  return slotSummary(decodeSession(data));
 }
 function scanSlots() {
   for(const n of slotNumbers) {
@@ -266,7 +285,7 @@ function scanSlots() {
       try {data=localStorage.getItem(slotKey(n));storageAvailable=true}
       catch {storageAvailable=false;slots.clear();break}
       if(data===null)slots.delete(n);
-      else slots.set(n,slotSummary(decodeSession(data)));
+      else slots.set(n,readSlotSummary(data));
     } catch {slots.set(n,{broken:true})}
   }
   refreshSlots();
@@ -304,7 +323,7 @@ function openSlots(mode,difficulty) {
     item.querySelector('b').textContent='0'+n;
     item.querySelector('strong').textContent=!s?'空存档位':s.broken?'无法读取的存档':s.map.name+' · 第 '+s.wave+' 波';
     const [info,time]=item.querySelectorAll('small');
-    info.textContent=!s?(mode==='load'?'从主菜单开始新游戏':'可保存新战局'):s.broken?'可删除或选择覆盖':s.mode+' · 生命 '+s.hp+' · '+s.gold+' 金币';
+    info.textContent=!s?(mode==='load'?'从主菜单开始新游戏':'可保存新战局'):s.broken?'可删除或选择覆盖':s.mode+' · 生命 '+Number(s.hp.toFixed(1))+' · '+s.gold+' 金币';
     if(s?.time)time.textContent=new Date(s.time).toLocaleString('zh-CN',{hour12:false});
     const confirmSlot=verb=>showGameConfirm({
       title:verb+' '+n+' 号位的存档？',message:item.querySelector('strong').textContent,
@@ -376,7 +395,7 @@ function backgroundSave(){
     // 单文件离线版共用同一份编码器。Worker 只处理浏览器复制出的快照。
     const source=[encodeSession.toString(),packLargeSave.toString(),
       'const packedAlphabet='+JSON.stringify(packedAlphabet)+';',
-      'self.onmessage=e=>self.postMessage(packLargeSave(encodeSession(e.data)))'].join('\n');
+      'self.onmessage=e=>self.postMessage(packLargeSave(encodeSession(e.data.snapshot,e.data.preview)))'].join('\n');
     const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
     try{saveWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
   }
@@ -395,7 +414,7 @@ function backgroundSave(){
     e.preventDefault();
     if(job===pendingAutoSave)workerFailed();
   };
-  saveWorker.postMessage(snapshot);
+  saveWorker.postMessage({snapshot,preview:slotPreview(summary)});
   saveAchievements();
   lastSaved=performance.now();
 }
@@ -409,8 +428,8 @@ function saveSession(manual=false,slot=activeSlot) {
   lastSaved = performance.now();
   try {
     if(!storageAvailable){if(manual)sessionNotice('浏览器未允许本地存储');return false}
-    const snapshot=sessionSnapshot();
-    writeSession(slot,slotSummary(snapshot),packLargeSave(encodeSession(snapshot)));
+    const snapshot=sessionSnapshot(),summary=slotSummary(snapshot);
+    writeSession(slot,summary,packLargeSave(encodeSession(snapshot,slotPreview(summary))));
     activeSlot=slot;
     refreshSlots();
     if (manual) sessionNotice('已保存至 '+slot+' 号位 · 第 '+g.currentWave+' 波');
@@ -492,6 +511,8 @@ function resumeSession(slot=activeSlot,snapshot=null) {
       state.gameStats.towerDamage={};
     }
     state.draft??=null;state.operation??={mode:'classic'};state.rogue??=null;state.gifts??=[];state.vouchers??=[];
+    // 旧存档中的赠塔可能按领取顺序排列。读档时统一为商店提示的高等级优先。
+    state.vouchers.sort((a,b)=>b.level-a.level);
     state.challengeMode=challengeRules[state.challengeMode]?state.challengeMode:'standard';
     state.playerSkillCooldowns={};
     for (const skill of state.playerSkills) skill.level=Math.min(playerLevelCap,skill.level);
@@ -623,6 +644,10 @@ function foldPause(folded){
 function syncPauseTools() {
   const panel=document.getElementById('pause-tools');
   const wasPaused=panel.dataset.pauseState==='paused';
+  if(wasPaused!==gameData.isPaused){
+    gameData.frameCount=0;gameData.fpsLastTime=0;
+    wakeBattleView();
+  }
   operations.tools();
   if(gameData.isPaused&&!wasPaused)foldPause(!command.pauseDefaultExpanded()||!!gameData.selectedTower);
   panel.dataset.pauseState=gameData.isPaused?'paused':'active';

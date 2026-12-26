@@ -4,9 +4,8 @@ const fs=require('node:fs');
 const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
-  let exported;
   try{
-    for(const file of ['launch','phone',...['index','indexphone'].filter(f=>fs.existsSync(f+'.html'))]){
+    for(const file of ['launch','phone']){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
       const errors=[];
@@ -40,8 +39,12 @@ const assert=require('node:assert/strict');
         }
         clearBuildChoice();
         const t=g.towers[0];
-        const repair=g.towers.find(tower=>tower.type==='repair');repair.repairMultiplier=1.17;showTowerInfo(repair);
-        if(!/^治疗 \+\d+$/.test(towerInfoDamage.textContent)||! /每次维修 \d+ 耐久/.test(towerInfoSpecial.textContent))throw Error('repair amount display');
+        const repair=g.towers.find(tower=>tower.type==='repair');
+        repair.repairMultiplier=1.17;repair.skillActive=true;repair.skillEndTime=g.skillClock+10000;showTowerInfo(repair);
+        if(towerInfoDamage.parentElement.querySelector('strong').textContent!=='基础治疗'||towerInfoDamage.textContent!=='+1'||
+          !towerInfoSpecial.textContent.includes('每次维修 47 耐久')||Math.abs(repairBuildingAmount(repair)-46.8)>1e-8)
+          throw Error('repair amount display '+towerInfoDamage.textContent+' / '+towerInfoSpecial.textContent);
+        clearTowerSkill(repair);
         upgradeBy(t,39);showTowerInfo(t);
       });
       await press('[data-evolve=swarm]');await press('#game-confirm-dialog [data-confirm-accept]');
@@ -83,14 +86,7 @@ const assert=require('node:assert/strict');
         document.getElementById('field-ops').close();changeGameState('menu');
       });
       await press('#resume-game');
-      if(file.startsWith('index')){
-        const [download]=await Promise.all([page.waitForEvent('download'),press('[data-slot="1"] [data-action=export]')]);
-        const data=fs.readFileSync(await download.path());
-        if(!mobile)exported=data;
-        const [upload]=await Promise.all([page.waitForEvent('filechooser'),press('[data-slot="2"] [data-action=import]')]);
-        await upload.setFiles({name:'save.json',mimeType:'application/json',buffer:exported||data});
-        await press('[data-slot="2"] [data-action=load]');
-      }else{
+      {
         assert.equal(await page.locator('#slot-dialog [data-action=export],#slot-dialog [data-action=import]').count(),0);
         await press('[data-slot="1"] [data-action=load]');
       }
@@ -146,7 +142,7 @@ const assert=require('node:assert/strict');
         }
       });
       assert.deepEqual(errors,[]);await page.close();
-      console.log(file,'editor, evolution, stats, budget, '+(file.startsWith('index')?'transfer':'local saves only')+', bosses, relics, sandbox, daily OK');
+      console.log(file,'editor, evolution, stats, budget, local saves only, bosses, relics, sandbox, daily OK');
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

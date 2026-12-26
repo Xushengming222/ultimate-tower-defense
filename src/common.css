@@ -815,7 +815,6 @@ canvas {
   border-radius:20px;font:700 13px/1.45 system-ui;pointer-events:none;white-space:nowrap}
 #combo-badge[hidden],body:has(.wave-notification.show,#mobile-cancel:not([hidden]),#pause-tools:not([hidden])) #combo-badge {display:none}
 [data-device=desktop] #combo-badge {bottom:75px}
-body:has(.mobile-panel:not(.hidden)) #award-toast {top:8px;bottom:auto;right:8px}
 #award-toast {position:fixed;right:16px;bottom:76px;z-index:1300;pointer-events:none;
   background:#101f32f5;border:1px solid #40516a;border-left:3px solid #e3b562;border-radius:10px;
   padding:10px 15px;max-width:min(300px,85vw);box-shadow:0 4px 18px #0003;text-align:left}

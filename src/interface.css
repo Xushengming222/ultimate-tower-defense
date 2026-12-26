@@ -997,7 +997,6 @@ html[data-device=mobile] #game-screen #boss-health-bar:has(.boss-row:nth-child(3
 #tower-info-screen .fire-button {background:#f4c268;color:#2f200d;min-height:40px}
 #tower-info-screen .tower-info-button:enabled:hover {filter:brightness(1.13)}
 #tower-info-screen .tower-info-button:disabled {background:#20364b;color:#9ab2cb;border-color:#314b63;cursor:default}
-body:has(#tower-info-screen:not(.hidden)) #award-toast {visibility:hidden}
 @media(max-width:700px) {
   #tower-info-screen .tower-info {--unit-pad:13px;width:min(485px,95vw);max-height:94dvh}
   #tower-info-screen .tower-info-header {padding-block:10px;gap:9px}

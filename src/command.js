@@ -19,19 +19,21 @@ const command=(()=>{
   function pauseDefaultExpanded(){return expandOnPause}
   // 金币只要没有跨过下一档建造价格，就不用反复查询商店和快捷栏。
   let minBudget=0,nextPrice=0;
+  function priceChanged(){minBudget=nextPrice=0}
   function refreshPrices(force=false){
     const money=g.money;
     if(!force && money>=minBudget && money<nextPrice)return;
     minBudget=-Infinity;nextPrice=Infinity;
-    for(const card of document.querySelectorAll('#tower-selection .tower-option,#quick-build button')){
+    for(const card of document.querySelectorAll('#tower-selection .tower-option,#quick-build button,#game-screen .ability[data-price],#upgrade-regen[data-price]')){
       const type=card.dataset.id||card.dataset.type;
-      const cost=bestVoucher(type)?0:Number(card.dataset.price);
+      const shop=card.classList.contains('tower-option')||!!card.dataset.type;
+      const cost=shop&&bestVoucher(type)?0:Number(card.dataset.price);
       const short=money<cost;
       if(short)nextPrice=Math.min(nextPrice,cost);
       else minBudget=Math.max(minBudget,cost);
       if(!force&&short===card.classList.contains('over-budget'))continue;
       card.classList.toggle('over-budget',short);
-      if(!card.dataset.id)continue;
+      if(!shop||!card.dataset.id)continue;
       const lines=Array.from(card.querySelectorAll('h3,p:not([hidden])'),el=>el.matches('h3')?
         el.firstChild.textContent+' · '+el.querySelector('.tower-role').textContent:el.textContent);
       card.title=lines.join('\n')+(short?'\n金币不足，仍可预览射程':'');
@@ -126,6 +128,6 @@ const command=(()=>{
       document.body.classList.toggle('left-play',pref('left')==='true');handLabel();
     }else document.addEventListener('keydown',e=>{if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&g.gameState==='game'&&!document.querySelector('dialog[open]')&&!e.target.matches('input,textarea,select,[contenteditable]'))focus()});
   }
-  return {init,shop,refreshPrices,brief,screen,modes,selected,fixed,initial,name,autoBattle,pauseDefaultExpanded};
+  return {init,shop,refreshPrices,priceChanged,brief,screen,modes,selected,fixed,initial,name,autoBattle,pauseDefaultExpanded};
 })();
 

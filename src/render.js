@@ -16,7 +16,7 @@ function renderGame() {
 
   renderTowerRangePreview();
 
-  renderMonsters();
+  const visibleEnemies=renderMonsters();
   renderAimPreview();
 
   renderProjectiles();
@@ -29,13 +29,14 @@ function renderGame() {
 
   renderFloatingTexts();
 
-  renderMonsterTooltip();
+  enemyReadout.refresh(visibleEnemies);
 
   renderSelectedCell();
   drawPresents();
 
   renderCoreHealth();
 
+  if(isMobileVersion)paintTouchPreview();
   if (isMobileVersion) gameData.cellSize = originalCellSize;
   ctx.restore();
 }
@@ -599,7 +600,7 @@ function renderAimPreview(){
 }
 function updateTowerReadout() {
   const g=gameData,t=g.hoverTower;
-  if (!t || g.gameState!=='game' || g.selectedTowerForInfo || Date.now()-g.hoverStartTime<2000 || !g.towers.includes(t)) {
+  if (!t || g.gameState!=='game' || g.selectedTowerForInfo || selectingTarget() || Date.now()-g.hoverStartTime<2000 || !g.towers.includes(t)) {
     readoutTarget=null;
     if (readout && !readout.hidden) readout.hidden=true;
     return;
@@ -618,6 +619,7 @@ function updateTowerReadout() {
   if(t.supportHasteMultiplier>1)buffs.push('攻速 +'+Math.round((t.supportHasteMultiplier-1)*100)+'%');
   if(t.supportDamageMultiplier>1)buffs.push('伤害 +'+Math.round((t.supportDamageMultiplier-1)*100)+'%');
   if(t.supportDamageReduction>0)buffs.push('穹顶减伤 '+Math.round(t.supportDamageReduction*100)+'%');
+  if(t.repairGuardUntil>g.skillClock)buffs.push('维修护甲 '+((t.repairGuardUntil-g.skillClock)/1000).toFixed(1)+' 秒');
   if (t.guardTime>0) buffs.push('濒危保护');
   if (t.isPoisoned) buffs.push('中毒 · 伤害减半');
   if(t.silenceUntil>g.skillClock)buffs.push(t.movingUntil>g.skillClock?'搬迁中':'技能干扰');
@@ -629,12 +631,12 @@ function updateTowerReadout() {
   if (t.type==='hunter')buffs.push('追猎 '+(t.skillActive?5:t.focusStacks||0)+'/5');
   const eventName={towerCooldown:'射速提升',towerBonus:'炮塔强化',towerRange:'射程提升',damageBoost:'伤害提升',criticalBoost:'暴击提升'}[event];
   if (eventName) buffs.push(eventName);
-  const haste=event==='towerCooldown'?1.2:event==='towerBonus'?1.1:1;
-  const hit=t.type==='repair'?'维修 '+Math.round(repairAmount(t.level)*(t.repairMultiplier||1)):'伤害 '+(+shotDamage(t).toFixed(1));
+  const repair=t.type==='repair',global=repair||t.type==='howitzer';
+  const hit=repair?'维修 '+Math.round(repairBuildingAmount(t)):'伤害 '+(+shotDamage(t).toFixed(1));
   const lines=[t.name+'  Lv.'+t.level+'  ·  '+layerLabel(t.type),
     '耐久 '+Math.ceil(t.health)+' / '+t.maxHealth,
-    (supportLabel(t.type,t.level,t.skillActive,t)||hit)+'    射程 '+attackRange(t)+' 格',
-    supportTowers.has(t.type)&&t.type!=='repair'?'持续生效':'攻速 '+(haste*frontier.rate(t)*(t.supportHasteMultiplier||1)/t.fireRate).toFixed(2)+' 次/秒',
+    (repair?hit:supportLabel(t.type,t.level,t.skillActive,t)||hit)+(global?'    全图':'    射程 '+Number(attackRange(t).toFixed(2))+' 格'),
+    supportTowers.has(t.type)&&!repair?'持续生效':(repair?'维修间隔 ':global?'装填间隔 ':'攻击间隔 ')+Number(towerInterval(t).toFixed(3))+' 秒',
     '状态  '+(buffs.join(' · ')||'正常')];
   const aim=aimPreview(t);
   if(aim)lines.splice(1,0,aim);
@@ -657,65 +659,18 @@ function updateTowerReadout() {
 
 function renderTowerRangePreview() {
   updateTowerReadout();
-  let tower, x, y;
-
-  if (gameData.hoverTower && gameData.hoverStartTime !== 0) {
-    const hoverDuration = Date.now() - gameData.hoverStartTime;
-    if (hoverDuration < 2000) return;
-
-    tower = gameData.hoverTower;
-    if(!gameData.towers.includes(tower))return;
-    x = gameData.gridOffset.x + tower.position.x * gameData.cellSize;
-    y = gameData.gridOffset.y + tower.position.y * gameData.cellSize;
-  } else if (gameData.selectedTower && typeof gameData.selectedTower === 'string' && gameData.selectedCell && gameData.buildHoverStartTime !== 0) {
-    const hoverDuration = Date.now() - gameData.buildHoverStartTime;
-    if (hoverDuration < 2000) return;
-
-    const towerData = gameData.towerTypes.find(t => t.id === gameData.selectedTower);
-    if (!towerData) return;
-
-    x = gameData.gridOffset.x + gameData.selectedCell.x * gameData.cellSize;
-    y = gameData.gridOffset.y + gameData.selectedCell.y * gameData.cellSize;
-
-    ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 5]);
-    ctx.beginPath();
-    ctx.arc(
-      x + gameData.cellSize / 2,
-      y + gameData.cellSize / 2,
-      previewRange(towerData) * gameData.cellSize,
-      0,
-      Math.PI * 2
-    );
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
-    ctx.fill();
-    return;
-  } else {
-    return;
-  }
-
-  ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([5, 5]);
+  const g=gameData,t=g.hoverTower;
+  // 放置中的预览由 renderSelectedCell 单独绘制，停留后也只画一圈。
+  if(!t||!g.hoverStartTime||Date.now()-g.hoverStartTime<2000||g.selectedTowerForInfo||
+     selectingTarget()||!g.towers.includes(t)||t.type==='repair'||t.type==='howitzer')return;
+  const s=g.cellSize;
+  ctx.save();
+  ctx.strokeStyle='rgba(98,186,255,.8)';ctx.lineWidth=1.6;ctx.setLineDash([5,5]);
   ctx.beginPath();
-  ctx.arc(
-    x + gameData.cellSize / 2,
-    y + gameData.cellSize / 2,
-    attackRange(tower) * gameData.cellSize,
-    0,
-    Math.PI * 2
-  );
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
-  ctx.fill();
+  ctx.arc(g.gridOffset.x+(t.position.x+.5)*s,g.gridOffset.y+(t.position.y+.5)*s,attackRange(t)*s,0,Math.PI*2);
+  ctx.fillStyle='rgba(59,130,246,.08)';ctx.fill();ctx.stroke();
+  ctx.restore();
 }
-
 function getMonsterColorRGB(type) {
   return hexToRgb(unitArt.enemyPaint[type] || '#9CA3AF');
 }
@@ -724,19 +679,27 @@ function getMonsterColorRGB(type) {
 const crowdLife=[],crowdMax=[];
 const crowdSupport=new Set(['shield','shielder','healer','mender','priest','jammer','summoner','ice-mage','reaper','parasite','phalanx','besieger']);
 const crowdSlots=new Map(),crowdUnits=[],crowdCounts=[],crowdBosses=[];
+// 密集模式最多每格细分 2×2，3 类单位各自保留精英和隐身标记。
+// 存储下标加一，零表示本帧未占用。异常坐标仍走原来的 Map。
+const compactSlots=new Uint16Array(3*36*24*4);
 const crowdTypeIds=new Map(gameData.monsterTypes.map((t,i)=>[t.id,i+1]));
 function visibleCrowd(monsters,compact=false) {
   crowdSlots.clear();crowdUnits.length=crowdCounts.length=crowdBosses.length=0;
+  if(compact)compactSlots.fill(0);
   const resolution=monsters.length>=8000?1:monsters.length>=1000?2:4;
   for(const m of monsters){
     if(m.type==='boss'){crowdBosses.push(m);continue}
     const x=Math.round(m.position.x*resolution),y=Math.round(m.position.y*resolution);
     const kind=compact?(m.isFlying?3:crowdSupport.has(m.type)?2:1):(crowdTypeIds.get(m.type)||0);
-    const key=kind*32768+(y*80+x)*4+(m.isElite?2:0)+(m.isGhostInvisible?1:0);
-    const index=crowdSlots.get(key);
-    if(index===undefined){
+    const flags=(m.isElite?2:0)+(m.isGhostInvisible?1:0);
+    const local=compact&&x>=0&&x<36&&y>=0&&y<24;
+    const key=local?((kind-1)*864+y*36+x)*4+flags:kind*32768+(y*80+x)*4+flags;
+    const index=local?compactSlots[key]-1:(crowdSlots.get(key)??-1);
+    if(index<0){
       if(compact){crowdLife[crowdUnits.length]=m.health;crowdMax[crowdUnits.length]=m.maxHealth}
-      crowdSlots.set(key,crowdUnits.length);crowdUnits.push(m);crowdCounts.push(1);
+      if(local)compactSlots[key]=crowdUnits.length+1;
+      else crowdSlots.set(key,crowdUnits.length);
+      crowdUnits.push(m);crowdCounts.push(1);
     } else {
       crowdCounts[index]++;
       if(compact){
@@ -849,6 +812,7 @@ function renderMonsters() {
     ctx.fillText(label.name,label.x,label.y+.45);
   }
   ctx.restore();
+  return units;
 }
 
 // 旋转弹的弹芯和固定尾翼分开缓存。飞行时尾翼、尾焰只随航向转动。
@@ -1875,95 +1839,92 @@ function renderFloatingTexts() {
 }
 
 // 绘制怪物信息提示
-function renderMonsterTooltip() {
-  if (!gameData.hoverMonster || !gameData.hoverMonsterStartTime) return;
-
-  const hoverTime = Date.now() - gameData.hoverMonsterStartTime;
-  if (hoverTime < 1000) return;
-
-  const monster = gameData.hoverMonster;
-  const x = gameData.gridOffset.x + monster.position.x * gameData.cellSize;
-  const y = gameData.gridOffset.y + monster.position.y * gameData.cellSize;
-
-  const monsterInfo = gameData.monsterTypes.find(m => m.id === monster.type);
-  if (!monsterInfo) return;
-
-  const healthPercent = Math.floor((monster.health / monster.maxHealth) * 100);
-  const padding = 10;
-  const lineHeight = 20;
-
-  const lines = [
-    monster.name || monsterInfo.name,
-    `生命: ${Math.floor(monster.health)}/${monster.maxHealth} (${healthPercent}%)`,
-    `速度: ${Number((monster.speed??monsterInfo.speed).toFixed(2))}`,
-    `核心伤害: ${monster.coreDamage??monsterInfo.coreDamage}`,
-    `基础赏金: ${monster.reward??monsterInfo.reward} 金币`
-  ];
-
-  if(monster.eliteAffix==='regenerator')lines.push('再生 · 每 2 秒恢复 1.8%，受伤中断');
-  if(monster.eliteAffix==='armored')lines.push('装甲 · 非真实伤害降低 22%');
-  if(monster.eliteAffix==='swift')lines.push('迅捷 · 精英移速额外提高 28%');
-  if (monsterInfo.special && monsterInfo.special !== '') {
-    lines.push(`能力: ${monsterInfo.special}`);
+// 只对画面中的代表单位做悬停命中，避免万怪时每次鼠标事件都扫描战斗队列。
+const enemyReadout=(()=>{
+  const g=gameData;
+  let pointer=null,box,ui,nextPick=0,nextDraw=0;
+  function point(x,y){pointer={x:x-.5,y:y-.5};nextPick=0}
+  function reset(){
+    if(box&&!box.hidden)box.hidden=true;
+    g.hoverMonster=null;g.hoverMonsterStartTime=0;
   }
-
-  const statusEffects = [];
-  if (monster.isSlowed) {
-    statusEffects.push(`减速`);
+  function clear(){pointer=null;nextPick=0;reset()}
+  function create(){
+    box=document.createElement('aside');
+    box.id='enemy-readout';box.setAttribute('role','tooltip');
+    box.innerHTML='<div><strong></strong><b></b></div><p><span></span><em></em></p><i></i><section><span></span><span></span><span></span><span></span></section><small></small><footer></footer>';
+    gameCanvas.parentElement.append(box);
+    ui=['strong','b','span','em','i','section','small','footer'].map(s=>box.querySelector(s));
   }
-  if (monster.isStunned) {
-    statusEffects.push(`眩晕`);
+  const num=n=>n>=1e8?+(n/1e8).toFixed(2)+'亿':n>=1e5?+(n/1e4).toFixed(2)+'万':Math.ceil(n).toLocaleString('zh-CN');
+  function refresh(units){
+    if(!pointer||g.selectedTower||g.selectedTowerForInfo||g.hoverTower||selectingTarget()||!units.length){
+      if(g.hoverMonster)reset();
+      return;
+    }
+    const now=performance.now();
+    if(now<nextPick)return;
+    nextPick=now+55;
+    let index=-1,best=Infinity;
+    for(let i=units.length-1;i>=0;i--){
+      const m=units[i],dx=m.position.x-pointer.x,dy=m.position.y-pointer.y,d=dx*dx+dy*dy;
+      if(d>=best||d>(m.type==='boss'?.62:m.isSplit?.13:.28)||m.health<=0)continue;
+      best=d;index=i;
+      if(!d)break;
+    }
+    const m=units[index];
+    if(!m){reset();return}
+    if(g.hoverMonster!==m){
+      reset();g.hoverMonster=m;g.hoverMonsterStartTime=now;nextDraw=0;return;
+    }
+    if(now-g.hoverMonsterStartTime<(isMobileVersion?420:500)||now<nextDraw)return;
+    nextDraw=now+105;
+    if(!box)create();
+    const [name,kind,health,percent,bar,stats,desc,status]=ui;
+    const base=g.monsterTypes.find(t=>t.id===m.type)||{};
+    const others=units===crowdUnits?crowdCounts[index]||1:1;
+    const boss=m.type==='boss',hp=Math.min(1,Math.max(0,m.health/m.maxHealth));
+    box.dataset.threat=boss?'boss':m.isElite?'elite':'normal';
+    hudText(name,m.form||m.name||base.name||m.type);
+    hudText(kind,(boss?'首领':m.isFlying?'空中':'地面')+(others>1?' · 同组 '+others+' 只':''));
+    hudText(health,num(m.health)+' / '+num(m.maxHealth));
+    hudText(percent,Math.ceil(hp*100)+'%');
+    bar.style.setProperty('--hp',(hp*100)+'%');
+    const remaining=remainingDistance(m);
+    const details=[(m.isFlying?'距核心 ':'剩余路径 ')+(Number.isFinite(remaining)?remaining.toFixed(1)+' 格':'未知'),
+      '核心伤害 '+(boss?BOSS_CORE_DAMAGE:m.coreDamage??base.coreDamage??0),
+      '速度 '+Number((m.speed??base.speed??0).toFixed(2)),'基础赏金 '+num(m.reward??base.reward??0)];
+    for(let i=0;i<details.length;i++)hudText(stats.children[i],details[i]);
+    const affix={regenerator:'每 2 秒恢复 1.8%，受伤中断',armored:'非真实伤害降低 22%',swift:'移速额外提高 28%'}[m.eliteAffix];
+    hudText(desc,[base.special,affix].filter(Boolean).join(' · '));
+    const effects=[];
+    if(m.shieldHealth>0)effects.push('护盾 '+num(m.shieldHealth));
+    if(m.isInvulnerable)effects.push('无敌');
+    if(m.isSlowed||m.stormSlow>0)effects.push('减速');
+    if(m.isStunned)effects.push('眩晕');
+    if(m.isFrozen)effects.push('冻结');
+    if(m.isPoisoned)effects.push('中毒 ×'+(m.poisonLayers?.length||1)+'  '+num(m.poisonDamage||0)+'/秒');
+    if(m.vulnerableTime>0)effects.push('易伤 ×2');
+    if(m.isBurning)effects.push('灼烧 '+num(m.burnDamage||0)+'/秒');
+    hudText(status,effects.join(' · '));
+    box.hidden=false;
+    const parent=box.parentElement,r=gameCanvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
+    const ratio=(!isMobileVersion&&g.pixelRatio)||window.devicePixelRatio||1;
+    const sx=ratio*r.width/gameCanvas.width,sy=ratio*r.height/gameCanvas.height;
+    const x=r.left-p.left+(g.gridOffset.x+(m.position.x+.5)*g.cellSize)*sx;
+    const y=r.top-p.top+(g.gridOffset.y+(m.position.y+.5)*g.cellSize)*sy;
+    const w=box.offsetWidth,h=box.offsetHeight,gap=Math.max(isMobileVersion?38:0,Math.ceil(g.cellSize*sx*(boss?.9:.65))+6);
+    let left=x+gap,top=y-h*.5;
+    if(left+w>p.width-6){
+      left=x-gap-w;
+      if(left<6){left=x-w*.5;top=y<h+gap+6?y+gap:y-h-gap}
+    }
+    left=Math.max(6,Math.min(left,p.width-w-6));
+    top=Math.max(6,Math.min(top,p.height-h-6));
+    box.style.transform='translate('+Math.round(left)+'px,'+Math.round(top)+'px)';
   }
-  if (monster.isFrozen) {
-    statusEffects.push(`冻结`);
-  }
-  if (monster.isPoisoned) {
-    statusEffects.push(`中毒×${monster.poisonLayers.length} ${monster.poisonDamage}/s${monster.vulnerableTime > 0 ? " · 易伤×2" : ""}`);
-  }
-  if (monster.isBurning) {
-    statusEffects.push(`灼烧 ${monster.burnDamage.toFixed(1)}/s`);
-  }
-
-  if (statusEffects.length > 0) {
-    lines.push(`状态: ${statusEffects.join(', ')}`);
-  }
-
-  ctx.font = '14px Arial';
-  const maxWidth = Math.max(...lines.map(line => ctx.measureText(line).width));
-  const tooltipWidth = maxWidth + padding * 2;
-  const tooltipHeight = lines.length * lineHeight + padding * 2;
-
-  let tooltipX = x + 30;
-  let tooltipY = y - tooltipHeight / 2;
-
-  if (tooltipX + tooltipWidth > gameCanvas.width) {
-    tooltipX = x - tooltipWidth - 30;
-  }
-  if (tooltipY < 0) {
-    tooltipY = 10;
-  }
-  if (tooltipY + tooltipHeight > gameCanvas.height) {
-    tooltipY = gameCanvas.height - tooltipHeight - 10;
-  }
-
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-  ctx.strokeStyle = monster.isElite ? '#FBBF24' : '#3B82F6';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(tooltipX, tooltipY, tooltipWidth, tooltipHeight, 8);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '14px Arial';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-
-  lines.forEach((line, index) => {
-    ctx.fillText(line, tooltipX + padding, tooltipY + padding + index * lineHeight);
-  });
-}
-
+  return {point,clear,refresh,visible:()=>!!box&&!box.hidden};
+})();
 // 绘制粒子效果
 // 雨滴与当前战局共用粒子预算，按帧激活，不创建一串独立定时器。
 function eventRain(type,count,interval){
@@ -2161,44 +2122,52 @@ function drawPresents() {
   ctx.restore();
 }
 
+// 在地图内侧显示落点/造价，靠边时换边，避免把文字压在塔和准星上。
+function drawGridHint(label,x,y,offset,ink) {
+  const g=gameData,s=g.cellSize,o=g.gridOffset;
+  const w=g.gridSize.width*s,h=g.gridSize.height*s;
+  ctx.save();
+  const font=Math.max(11,Math.min(14,s*.34)),height=font+12;
+  ctx.font='600 '+font+'px system-ui,sans-serif';
+  const width=Math.min(w-2,Math.ceil(ctx.measureText(label).width)+18);
+  const left=Math.max(o.x+1,Math.min(x-width/2,o.x+w-width-1));
+  const top=y-offset-height>o.y?y-offset-height:Math.min(y+offset,o.y+h-height-1);
+  ctx.fillStyle='#0a182ef2';ctx.strokeStyle=ink;ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(left,top,width,height,7);ctx.fill();ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;
+  ctx.fillText(label,left+width/2,top+height/2,width-12);
+  ctx.restore();
+}
+
+function renderNukeTarget(cell,locked) {
+  const g=gameData,s=g.cellSize,o=g.gridOffset,r=nukeBlast.radius*s;
+  const x=o.x+(cell.x+.5)*s,y=o.y+(cell.y+.5)*s;
+  const tone=locked?'#ffbd62':'#ffe1a5';
+  ctx.save();
+  ctx.beginPath();ctx.rect(o.x,o.y,g.gridSize.width*s,g.gridSize.height*s);ctx.clip();
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle=locked?'#ff973323':'#ffce6014';ctx.fill();
+  ctx.strokeStyle=tone;ctx.lineWidth=1.6;ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();
+  for(let i=0;i<4;i++){
+    const angle=i*Math.PI/2,c=Math.cos(angle),d=Math.sin(angle);
+    ctx.moveTo(x+c*r*.73,y+d*r*.73);ctx.lineTo(x+c*r*1.08,y+d*r*1.08);
+  }
+  ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle=tone;ctx.beginPath();ctx.arc(x,y,Math.max(2,s*.075),0,Math.PI*2);ctx.fill();
+  if(locked){
+    ctx.strokeRect(x-s/2+1,y-s/2+1,s-2,s-2);
+    drawGridHint('再点此格发射 · 最多 '+nukeBlast.limit+' 个目标',x,y,r+6,tone);
+  }
+  ctx.restore();
+}
+
 function renderSelectedCell() {
-  // 绘制加农炮目标选择范围
-  if (gameData.isHowitzerTargeting && gameData.selectedTargetCell) {
-    const centerX = gameData.gridOffset.x + gameData.selectedTargetCell.x * gameData.cellSize;
-    const centerY = gameData.gridOffset.y + gameData.selectedTargetCell.y * gameData.cellSize;
-
-    // 绘制7x7范围（半径3）
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(
-      centerX - gameData.cellSize * 3,
-      centerY - gameData.cellSize * 3,
-      gameData.cellSize * 7,
-      gameData.cellSize * 7
-    );
-
-    // 绘制中心格子
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.3)';
-    ctx.fillRect(
-      centerX,
-      centerY,
-      gameData.cellSize,
-      gameData.cellSize
-    );
-
-    // 绘制中间3x3范围的辅助线
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(
-      centerX - gameData.cellSize,
-      centerY - gameData.cellSize,
-      gameData.cellSize * 3,
-      gameData.cellSize * 3
-    );
-
+  if(gameData.isHowitzerTargeting){
+    const cell=gameData.selectedTargetCell||gameData.selectedCell;
+    if(cell)renderNukeTarget(cell,!!gameData.selectedTargetCell);
     return;
   }
-
   if (!gameData.selectedCell) return;
   if (playerArt.aim(ctx,gameData.selectedCell)) return;
 
@@ -2223,25 +2192,24 @@ function renderSelectedCell() {
       ctx.save();
       ctx.globalAlpha = affordable ? .7 : .42;
       const size = gameData.cellSize;
-      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0,0,voucher?.level||1);
+      unitArt.drawTower(ctx,towerData.id,x+size/2,y+size/2,size,0,0,voucher?.level||1,operations.skin(towerData.id));
       ctx.restore();
 
-      // 绘制射程范围
-      ctx.strokeStyle = affordable ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255, 177, 107, 0.3)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      ctx.arc(x + gameData.cellSize / 2, y + gameData.cellSize / 2, previewRange(towerData) * gameData.cellSize, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (!affordable) {
+      if(towerData.id!=='repair'&&towerData.id!=='howitzer'){
         ctx.save();
-        ctx.fillStyle = 'rgba(255, 205, 151, .95)';
-        ctx.font = `700 ${Math.max(10, gameData.cellSize * .18)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('金币不足', x + gameData.cellSize / 2, y + gameData.cellSize * .86);
+        ctx.strokeStyle = affordable ? 'rgba(107, 229, 196, .78)' : 'rgba(255, 177, 107, .78)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(x+size/2,y+size/2,previewRange(towerData)*size,0,Math.PI*2);
+        ctx.stroke();
         ctx.restore();
+      }
+      if (!affordable&&!isMobileVersion) {
+        drawGridHint('还差 '+Math.ceil(towerData.price-gameData.money)+' 金币',x+size/2,y+size/2,size*.65,'#ffcb90');
+      }else if(affordable&&!isMobileVersion){
+        const hint=operations.siteHint(operations.siteAt(gameData.selectedCell),towerData.id);
+        if(hint)drawGridHint(hint,x+size/2,y+size/2,size*.65,'#99ecdd');
       }
     } else {
       ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
@@ -2250,6 +2218,12 @@ function renderSelectedCell() {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
   }
 
-  ctx.lineWidth = 3;
-  ctx.strokeRect(x, y, gameData.cellSize, gameData.cellSize);
+  const size=gameData.cellSize;
+  ctx.lineWidth=Math.max(1.2,Math.min(2.2,size*.065));
+  const inset=ctx.lineWidth/2;
+  ctx.strokeRect(x+inset,y+inset,size-ctx.lineWidth,size-ctx.lineWidth);
+  if(!isMobileVersion&&!gameData.selectedTower&&!gameData.hoverTower){
+    const hint=operations.siteHint(operations.siteAt(gameData.selectedCell));
+    if(hint)drawGridHint(hint,x+gameData.cellSize/2,y+gameData.cellSize/2,gameData.cellSize*.65,'#b7e4fa');
+  }
 }

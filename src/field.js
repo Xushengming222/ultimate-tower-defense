@@ -162,7 +162,7 @@ const fieldOps=(()=>{
     body.scrollTop=0;
     if(tab==='orders')return orders.show(body,board);
     if(tab==='group')return group();
-    if(tab==='plans')return blueprints.show(body,board);
+    if(tab==='plans')return blueprints.show(body,board,b);
     if(tab==='settings')return settings();
     if(tab==='heat')return review();
     const rows=[...g.towers,...b.retired].map(t=>{
@@ -187,7 +187,7 @@ const fieldOps=(()=>{
       const t=r.t,el=document.createElement('article');
       const aux=t.type==='beacon'?'加速命中 '+num(r.assists):t.type==='amplifier'?'增伤估算 '+fmt(r.assists):t.type==='bastion'?'减伤 '+fmt(r.prevented):t.type==='repair'?'修复 '+fmt(r.healing):'溢出 '+fmt(r.over)+' · 每百金 '+(t.invested?fmt(r.value):'—');
       el.innerHTML=`<div><strong>${label(t)} · Lv.${t.level}</strong> <small>${t.position.x+1},${t.position.y+1} ${t.end!=null?'已离场':''}</small><b>${fmt(r[sort])}</b></div><i style="--fill:${100*r[sort]/top}%"></i><small>伤害 ${fmt(r.damage)} · DPS ${fmt(r.dps)} · 击杀 ${r.kills} · ${aux}</small>`;
-      el.prepend(unitArt.icon('tower',t.type,t.level,undefined,t));
+      el.prepend(unitArt.icon('tower',t.type,t.level,operations.skin(t.type),t));
       list.append(el);
     }
   }
@@ -400,10 +400,17 @@ const fieldOps=(()=>{
         selected=new Set(g.towers.filter(t=>t.squadMask&mask));refresh();
         note.textContent='已选中 '+name+' 队的 '+selected.size+' 座建筑。';
       };
-      store.onclick=()=>{
+      store.onclick=async()=>{
         if(!g.isPaused||g.gameState!=='game')return;
         const count=g.towers.filter(t=>t.squadMask&mask).length;
-        if(count&&!confirm(selected.size?'用选中的 '+selected.size+' 座建筑替换 '+name+' 队原有的 '+count+' 座？':'清空 '+name+' 队？场上的建筑会保留。'))return;
+        if(count){
+          const picks=new Set(selected);
+          const ok=await showGameConfirm({title:(picks.size?'更新':'清空')+name+' 队？',
+            message:picks.size?'将 '+name+' 队从原来的 '+count+' 座改为选中的 '+picks.size+' 座。':'移除 '+name+' 队的 '+count+' 个编队标记。',
+            detail:'场上的建筑和其他编队不受影响。',accept:picks.size?'更新编队':'清空编队',cancel:'保留编队',accent:'danger'});
+          if(!ok||!store.isConnected||!dialog.open||!g.isPaused||g.gameState!=='game'||picks.size!==selected.size||
+            [...picks].some(t=>!selected.has(t)||!g.towers.includes(t)))return;
+        }
         for(const t of g.towers){
           if(selected.has(t))t.squadMask=(t.squadMask||0)|mask;
           else if(t.squadMask&mask)t.squadMask&=~mask;
@@ -580,10 +587,19 @@ const fieldOps=(()=>{
       if(e.target.value)for(const t of towers)t.targetMode=e.target.value;
       e.target.value='';sync('已设置 '+towers.length+' 座可索敌建筑');
     };
-    $('op-sell').onclick=()=>{
-      if(!selected.size||!confirm('出售选中的 '+selected.size+' 座建筑，返还 '+num(refund())+' 金币？'))return;
+    $('op-sell').onclick=async()=>{
+      if(!selected.size||!g.isPaused||g.gameState!=='game')return;
+      const picks=[...selected],value=refund(),high=picks.filter(t=>t.level>=20).length;
+      const ok=await showGameConfirm({title:'出售 '+picks.length+' 座建筑？',
+        message:'返还 '+num(value)+' 金币，出售后共 '+num(g.money+value)+' 金币。',
+        detail:(high?'其中有 '+high+' 座达到 20 级或以上。':'')+'出售后无法撤销。',
+        accept:'确认出售',cancel:'取消',accent:'danger'});
+      if(!ok||!canvas.isConnected||!dialog.open||!g.isPaused||g.gameState!=='game')return;
+      if(picks.length!==selected.size||picks.some(t=>!selected.has(t)||!g.towers.includes(t))||value!==refund()){
+        refresh('选区或价格已变化，请重新确认。');return;
+      }
       if(guardUndo&&guardUndo.some(([t])=>selected.has(t)))guardUndo=null;
-      g.money+=refund();
+      g.money+=value;
       for(const t of selected){retire(t);g.blockedCells.delete(t.position.x+','+t.position.y)}
       g.towers=g.towers.filter(t=>!selected.has(t));selected.clear();
       soundManager.playSound('sellSound');checkAchievements();sync('已出售所选建筑');
@@ -670,7 +686,11 @@ const fieldOps=(()=>{
     $('op-undo').onclick=undo;
     document.body.insertAdjacentHTML('beforeend',`<dialog id="field-ops" class="field-dialog" aria-label="战术中心"><header><div><h2>战术中心</h2><small></small></div><button aria-label="关闭">×</button></header><nav></nav><main></main></dialog><output id="field-meter" hidden></output>`);
     dialog=$('field-ops');body=dialog.querySelector('main');
-    dialog.onclose=()=>{selected?.clear();body.replaceChildren();refreshUndo();trials.brief()};
+    dialog.onclose=()=>{
+      // close 事件会延后派发，不能清掉同一帧内刚重新打开的战术中心。
+      if(dialog.open)return;
+      selected?.clear();body.replaceChildren();refreshUndo();trials.brief();
+    };
     dialog.querySelector('header button').onclick=()=>dialog.close();
     $('save-as').insertAdjacentHTML('afterend','<div class="op-launch"><button id="op-stats">战斗分析</button><button id="op-group">批量操作</button><button id="op-plans">布阵蓝图</button><button id="op-settings">战斗选项</button></div>');
     for(const key of ['stats','group','settings','plans'])$('op-'+key).onclick=()=>open(key);
@@ -783,6 +803,9 @@ function fieldValidate(file){
       !field.heat.every(Number.isFinite)||field.retired.some(t=>!validPoint(t.position)||!t.record)))throw Error();
   for(const m of s.monsters)if(!m.position||!Number.isFinite(m.position.x)||!Number.isFinite(m.position.y)||!s.monsterTypes.some(b=>b.id===m.type))throw Error();
   for(const batch of [...save.normal,...save.endless])if(!Array.isArray(batch.groups)||batch.groups.some(g=>!Array.isArray(g.queue)))throw Error();
+  // 导入以完整战局为准，避免文件中的预览与实际波数、金币不一致。
+  if(parsed.preview!==undefined&&JSON.stringify(parsed.preview)!==JSON.stringify(slotPreview(summary)))
+    file.data=packLargeSave(encodeSession(save,slotPreview(summary)));
   return summary;
 }
 function validSquads(mask){

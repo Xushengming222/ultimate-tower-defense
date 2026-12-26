@@ -18,6 +18,7 @@ function resizeCanvas() {
   const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
   if(gameCanvas.width!==pw)gameCanvas.width=pw;
   if(gameCanvas.height!==ph)gameCanvas.height=ph;
+  wakeBattleView();
   gameCanvas.style.width=w+"px";gameCanvas.style.height=h+"px";
   gameData.gridOffset={x:(w-size*width)/2,y:top+(h-top-bottom-size*height)/2};
   gameData.cellSize=size;

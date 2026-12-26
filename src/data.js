@@ -17,8 +17,6 @@ const gameData = {
   hoverStartTime: 0,
   hoverMonster: null,
   hoverMonsterStartTime: 0,
-  buildHoverStartTime: 0,
-  lastBuildCell: null,
   currentWave: 1,
   difficulty: 'easy',
   challengeMode: 'standard',
@@ -958,10 +956,15 @@ function monsterStats(base, wave, difficulty) {
   const tuning = gameData.waveSettings.endlessMode && endlessTuning[gameData.difficulty];
   // 简单模式满级阵容的余量较大，300 波以后逐渐提高压力，不改变前期或其他难度。
   const lateEasy=tuning===endlessTuning.easy ? Math.max(0,wave-300)/200 : 0;
-  const endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2
+  let endurance = tuning ? 1 + tuning.pressure * (Math.max(0,wave-50)/(tuning.horizon-50)) ** 2
     + 1.08*lateEasy*lateEasy
     + (tuning===endlessTuning.easy ? 3.1*(Math.max(0,wave-465)/65)**2 : 0)
     + (tuning===endlessTuning.normal ? 1.9*(Math.max(0,wave-210)/100)**2 : 0) : 1;
+  // 困难经典无尽在百波后逐步加压，到达原曲线的 1.5 倍后不再扩大差距。
+  // 只影响新生成单位的生命和与普通兵生命挂钩的技能，不改淘金和演练。
+  if(tuning===endlessTuning.hard&&wave>100&&operations.mode()==='classic'&&!frontier.practice){
+    endurance+=Math.min(endurance*.5,1.15*((wave-100)/60)**2);
+  }
   // 肉鸽仅在无尽中后段追加压力，弥补多轮强化和遗物带来的持续增幅。
   const roguePressure=tuning&&gameData.rogue?1+Math.min(2.4,1.25*(Math.max(0,wave-100)/Math.max(100,tuning.horizon-100))**1.65):1;
   const growth = boss ? (wave / 20) ** 1.36 * (1 + pressure * 0.0017) :

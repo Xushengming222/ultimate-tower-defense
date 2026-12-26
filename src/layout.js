@@ -770,25 +770,31 @@ ${gameControls}
           <div><h2 id="tower-info-name">能量炮</h2>
           <div class="tower-level-line">等级 <span id="tower-info-level">1</span></div>
           <div class="tower-health-track" aria-hidden="true"><i></i></div></div>
-          <span id="tower-wallet"><i class="fa fa-money" aria-hidden="true"></i> <b></b></span>
+          <span id="tower-wallet"><span>持有金币</span><b></b></span>
           <button class="close-button" id="close-tower-info" aria-label="关闭建筑详情">✕</button>
         </div>
+        <nav id="tower-jump" aria-label="建筑详情快捷定位">
+          <button data-jump="tower-profile">属性</button>
+          <button data-jump="upgrade-preview">看收益</button>
+          <button data-jump="tower-growth">进化</button>
+          <button data-jump="aim-panel">索敌</button>
+        </nav>
         <div class="tower-info-body">
-        <section class="tower-profile" aria-label="建筑属性">
+        <section class="tower-profile" id="tower-profile" aria-label="建筑属性">
           <div class="tower-numbers">
-            <p><strong>射程</strong><span id="tower-info-range">6</span> 格</p>
+            <p><strong>射程</strong><span id="tower-info-range">6</span><small> 格</small></p>
             <p><strong>伤害</strong><span id="tower-info-damage">10</span></p>
             <p><strong>攻击间隔</strong><span id="tower-info-fire-rate">1.0</span> 秒</p>
           </div>
           <p id="tower-info-special"></p>
           <p id="tower-skill-level-container"><strong>建筑技能</strong> Lv.<span id="tower-skill-level">1</span></p>
           <p id="tower-skill-description-container"><span id="tower-skill-description"></span> <span id="tower-skill-upgrade-cost"></span></p>
+          <section id="upgrade-preview" aria-label="升级收益预览" hidden>
+            <header><strong>升级预览</strong><span>按当前增益计算</span></header>
+            <div class="upgrade-comparison"></div>
+          </section>
         </section>
         <section id="tower-growth" aria-label="建筑进化"></section>
-        <section id="upgrade-preview" aria-label="升级收益预览" hidden>
-          <header><strong>升级预览</strong><span>按当前增益计算</span></header>
-          <div class="upgrade-comparison"></div>
-        </section>
         <section id="aim-panel" aria-label="索敌设置">
           <div class="aim-caption"><strong>索敌优先级</strong><span id="aim-status" role="status"></span></div>
           <div class="aim-options">
@@ -808,8 +814,8 @@ ${gameControls}
         </section>
         </div>
         <div class="tower-info-buttons">
-          <button class="tower-info-button upgrade-button" id="upgrade-tower"><b>升级</b><span id="upgrade-cost">25</span></button>
-          <button class="tower-info-button upgrade10-button" id="upgrade10-tower" onclick="handleUpgrade10Click()"><b>升 10 级</b><span id="upgrade10-cost">225</span></button>
+          <button class="tower-info-button upgrade-button" id="upgrade-tower"><b>升级</b><span id="upgrade-cost">25</span><small></small></button>
+          <button class="tower-info-button upgrade10-button" id="upgrade10-tower" onclick="handleUpgrade10Click()"><b>升 10 级</b><span id="upgrade10-cost">225</span><small></small></button>
           <button class="tower-info-button sell-button" id="sell-tower"><b>出售</b><span id="sell-amount">50</span></button>
         </div>
       </div>

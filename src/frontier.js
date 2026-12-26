@@ -31,8 +31,8 @@ const frontier=(()=>{
     ember:[['ember_ignite','复燃药剂','直接伤害 +8%。','damage'],['ember_finish','灼伤追猎','目标生命低于 50% 时伤害 +20%。','execute']],
     aura:[['aura_reach','增益扩域','支援效果范围额外增加 0.75 格。','range'],['aura_power','共振增益','支援效果强度额外提高 10%。','aura']],
     armor:[['armor_wall','联防装甲','该塔受到的伤害额外降低 10%。','durability'],['armor_field','护盾共鸣','支援效果强度额外提高 10%。','aura']],
-    service:[['service_cycle','快速泵送','维修频率额外提高 12%。','repair'],['service_drive','伺服超频','攻速额外提高 10%。','tempo']],
-    restore:[['restore_suture','精密补缀','单次建筑维修量额外提高 12%。','repair'],['restore_shell','维修舱护甲','该塔受到的伤害额外降低 10%。','durability']],
+    service:[['service_cycle','快速泵送','维修频率额外提高 12%。','repair'],['service_drive','伺服超频','维修频率额外提高 10%，自身冻结时间缩短 30%。','tempo']],
+    restore:[['restore_suture','精密补缀','单次建筑维修量额外提高 12%。','repair'],['restore_shell','维修护甲','刚维修的建筑减伤 10%，持续 2 秒。重复维修刷新时间，与地形、穹顶合计最多减伤 50%。','durability']],
   };
   const masteryById=Object.fromEntries(Object.values(masteryProfiles).flat().map(([id,name,desc,effect])=>[id,{name,desc,effect}]));
   const oldMastery={repair:['medic','reserve'],support:['relay','reinforced'],attack:['link','opening']};
@@ -166,10 +166,10 @@ const frontier=(()=>{
   function previewLinks(c,type,cell){
     const g=gameData,s=g.cellSize,o=g.gridOffset,links=[];
     const emits=['beacon','amplifier','bastion'].includes(type.id);
-    const radius=emits?previewRange(type):0;
+    const radius=emits?previewRange(type,cell):0;
     for(const t of g.towers){
       const d=Math.hypot(t.position.x-cell.x,t.position.y-cell.y);
-      if(emits&&d<=radius||!t.isFrozen&&['beacon','amplifier','bastion'].includes(t.type)&&d<=attackRange(t))links.push(t);
+      if(t.health>0&&(emits&&d<=radius||!t.isFrozen&&!(t.movingUntil>g.skillClock)&&['beacon','amplifier','bastion'].includes(t.type)&&d<=attackRange(t)))links.push(t);
     }
     c.save();c.strokeStyle='#8ae5cf99';c.lineWidth=1.2;c.setLineDash([3,4]);c.beginPath();
     for(const t of links){
@@ -181,7 +181,7 @@ const frontier=(()=>{
   // 图鉴与战斗共享进化倍率。图鉴不读取当前关卡、遗物、天气或临时增益。
   function buildPower(t){return (t.branch==='cadence'?.94:t.branch==='aura'?1.18:1)*(masteryById[t.mastery]?.effect==='aura'?1.1:1)}
   function buildRange(t){return (t.branch==='reach'?1.5:0)+(t.mastery==='relay'?1:0)+(masteryById[t.mastery]?.effect==='range'?.75:0)}
-  function buildRate(t){const effect=masteryById[t.mastery]?.effect;return (t.branch==='cadence'?1.18:t.branch==='service'?1.25:1)*(t.mastery==='medic'?1.15:effect==='tempo'?1.1:effect==='repair'?1.12:1)}
+  function buildRate(t){const effect=masteryById[t.mastery]?.effect;return (t.branch==='cadence'?1.18:t.branch==='service'?1.25:1)*(t.mastery==='medic'?1.15:effect==='tempo'?1.1:t.mastery==='service_cycle'?1.12:1)}
   function power(t){return operations.power(t)*buildPower(t)*(weather()===3&&!supportTowers.has(t.type)?1.15:1)}
   function range(t){return operations.range(t)+buildRange(t)-(weather()===2&&!supportTowers.has(t.type||t.id)?.5:0)}
   function rate(t){return operations.rate(t)*(t.jamUntil>gameData.skillClock ? .55 : 1)*buildRate(t)*(weather()===1?.92:1)}
@@ -470,6 +470,7 @@ const frontier=(()=>{
     return !!practice?.duel&&gameData.isPaused&&!practice.duel.opening&&gameData.skillClock===0;
   }
   function combatRoll(){
+    if(practice?.race)return race.random();
     const d=practice?.duel;
     return d?(d.rng=d.rng*16807%2147483647)/2147483647:Math.random();
   }
@@ -738,7 +739,7 @@ const frontier=(()=>{
       }
     };
   }
-  function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)*(masteryById[t.mastery]?.effect==='repair'?1.12:1)*operations.repair(t)}
+  function repair(t){return (t.branch==='restore'?1.45:1)*(t.mastery==='reserve'?1.25:1)*(t.mastery==='restore_suture'?1.12:1)}
   return {relics,inventory,init,show,start,leave,rehearse,simulate,comparison,compareFrame,combatRoll,preparingDuel,archive,boss,advanceBoss,relic,spawn,impact,range,rate,power,repair,panel,paths,branches,branchInfo,masteryProfiles,masteryById,confirmEvolve,mapFrom,
     buildPower,buildRange,buildRate,buildImpact,validBuild,canEvolve,evolve,weather,weatherNote,weatherNotice,ambient,detail,previewLinks,
     escort:()=>practice?.gauntlet?escorts[gameData.currentWave-1]:null,

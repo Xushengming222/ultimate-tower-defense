@@ -1096,7 +1096,7 @@ const unitArt = (() => {
     c.drawImage(sprite(kind,type,tier,skin,build,size>128), x-side/2,y-side/2,side,side);
   }
 
-  function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=gameData.towerSkins.currentSkin,build=null) {
+  function drawTower(c,type,x,y,size,angle,recoil=0,level=1,skin=operations.skin(type),build=null) {
     const growth=level===50?1:(level%10)/10;
     if(stationary(type)){
       // 固定建筑整座缓存，朝向和后坐力不参与绘制。覆盖范围小图使用格子单位。
@@ -1120,7 +1120,7 @@ const unitArt = (() => {
     c.restore();
   }
 
-  function icon(kind,type,level=1,skin=gameData.towerSkins.currentSkin,build=null) {
+  function icon(kind,type,level=1,skin=kind==='tower'?operations.skin(type):gameData.towerSkins.currentSkin,build=null) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 112;
     canvas.className = 'unit-icon';

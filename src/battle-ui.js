@@ -27,10 +27,11 @@ const battleUI=(()=>{
     capacitor:['#ffcb76','M10 7H16V3H24V7H30V36H10Z','M22 10L15 23H22L19 32L26 18H19Z'],
     glaive:['#64e6cf','M18 17Q1 15 6 4Q14 9 23 7L21 17Q25 2 36 8Q29 14 32 23L23 21Q39 25 33 36Q25 30 17 33L19 23Q15 39 4 32Q11 26 7 17Z','M24 20A4 4 0 1 1 16 20A4 4 0 1 1 24 20']
   };
-  function skillIcon(id){
+  function skillIcon(id,card){
     const [color,shape,detail]=emblems[id]||emblems.energy;
     const box=document.createElement('span');
-    box.className='ability-emblem';box.style.setProperty('--tone',color);
+    box.className='ability-emblem';
+    card.style.setProperty('--skill-tone',color);
     box.setAttribute('aria-hidden','true');
     box.innerHTML='<svg viewBox="0 0 40 40" fill="none" stroke-linejoin="round" stroke-linecap="round"><path fill="currentColor" d="'+shape+'"/><path d="'+detail+'" stroke="#091b30" stroke-width="3.9" opacity=".76"/><path d="'+detail+'" stroke="#effbff" stroke-width="1.8"/></svg>';
     return box;
@@ -41,6 +42,16 @@ const battleUI=(()=>{
     el.dataset.previewModel=key;
     const icon=unitArt.icon('tower',type,level,skin),old=el.querySelector('.unit-icon');
     if(old)old.replaceWith(icon);else el.prepend(icon);
+  }
+  // 普通建造、领取礼盒和使用额度后都由同一份属性生成商店卡片。
+  function shopStats(el,base,level=1){
+    const id=base.id,stats=level===1?base:levelStats(base,level);
+    const repair=id==='repair',manual=id==='howitzer',aura=supportTowers.has(id)&&!repair;
+    const [,power,rate,range]=el.querySelectorAll('p');
+    shopModel(el,id,level);
+    hudText(power,supportLabel(id,level)||'伤害 '+stats.damage);
+    hudText(rate,aura?'持续生效 · 同类取最高':(repair?'维修':manual?'装填':'攻击')+'间隔 '+Number(stats.fireRate.toFixed(3))+' 秒');
+    hudText(range,(repair||manual?'全图':(aura?'覆盖半径 ':'射程 ')+stats.range+' 格')+' · '+layerLabel(id));
   }
   function chooseFromSkill(id){
     const card=towerSelection.querySelector('.tower-option[data-id="'+id+'"]');
@@ -54,34 +65,98 @@ const battleUI=(()=>{
       card.scrollIntoView({block:'nearest',inline:'nearest'});
     }
   }
-  function skillState(option,btn,skill,status,remaining,duration){
+  function skillState(option,btn,skill,status,remaining,duration,active){
     const unbuilt=status==='未建造';
-    const state=unbuilt?'unbuilt':status?'blocked':remaining?'cooling':'ready';
+    const state=unbuilt?'unbuilt':status?'blocked':active?'active':remaining?'cooling':'ready';
     option.dataset.state=state;
     const type=g.towerTypes.find(t=>t.id===skill.id);
-    btn.disabled=state==='cooling'||state==='blocked';
-    btn.textContent=unbuilt?'去建造':status||(remaining?'冷却 '+remaining+' 秒':'释放技能');
+    btn.disabled=!unbuilt&&(!!remaining||!!status||!!active);
+    btn.textContent=unbuilt?'去建造':status||(active?'生效 '+active+'秒':remaining?'冷却 '+remaining+'秒':'释放技能');
     btn.setAttribute('aria-label',unbuilt?'选择建造'+type.name:skill.name+' · '+btn.textContent);
     if(unbuilt)btn.title='选择'+type.name+'，点空地后建造';
     else btn.removeAttribute('title');
-    option.style.setProperty('--ready',Math.min(1,Math.max(0,1-remaining/Math.max(1,duration)))*100+'%');
+    const progress=remaining?Math.max(0,1-remaining/Math.max(1,duration)):0;
+    option.style.setProperty('--ready',(state==='cooling'||state==='active'?progress*100:0)+'%');
     const sub=option.querySelector('.skill-cooldown-info');
-    sub.textContent=type.name+' · '+Number(duration.toFixed(1))+' 秒';
+    sub.textContent=type.name+' · '+(state==='active'?'冷却 '+remaining+'秒':Number(duration.toFixed(1))+' 秒');
     const upgrade=option.querySelector('.skill-upgrade-button');
     upgrade.setAttribute('aria-label',skill.level>=5?'已满级':skill.name+'升至 '+(skill.level+1)+' 级');
   }
+  function skillPrice(card,price,max){
+    const label=card.querySelector('.skill-upgrade-cost'),btn=card.querySelector('.skill-upgrade-button');
+    hudText(label,max?'已满级':'升级 '+price+' 金币');
+    btn.disabled=max;
+    hudText(btn,max?'✓':'+');
+    const next=String(max?0:price);
+    if(card.dataset.price!==next){card.dataset.price=next;command.priceChanged()}
+    card.classList.toggle('over-budget',!max&&g.money<price);
+  }
   const number=(v,places=2)=>String(Number(v.toFixed(places)));
+  const $=id=>document.getElementById(id);
+  function detailNavigation(t,remaining){
+    const nav=$('tower-jump');
+    if(!nav.onclick)nav.onclick=e=>{
+      const button=e.target.closest('[data-jump]');
+      if(!button)return;
+      const body=nav.nextElementSibling,target=$(button.dataset.jump);
+      if(target.hidden)return;
+      body.scrollTop+=target.getBoundingClientRect().top-body.getBoundingClientRect().top-10;
+    };
+    const key=[t.type,remaining>0,!!t.branch,!!t.mastery,t.level>=20,t.level>=40].join('/');
+    if(nav.dataset.key===key)return;
+    nav.dataset.key=key;
+    nav.querySelector('[data-jump=aim-panel]').hidden=!supportsAim(t);
+    nav.querySelector('[data-jump=upgrade-preview]').hidden=remaining<=0;
+    const growth=nav.querySelector('[data-jump=tower-growth]');
+    const choice=!t.mastery&&t.level>=(t.branch?40:20);
+    growth.classList.toggle('available',choice);
+    growth.textContent=choice?(t.branch?'选专精':'选分支'):'进化';
+  }
   function projected(t,n){
-    const copy={...t};
+    const copy=n?{...t}:t;
     if(n)upgradeBy(copy,n);
-    const isRepair=t.type==='repair',aura=supportTowers.has(t.type)&&!isRepair;
-    const damage=isRepair?'+'+Math.round(repairAmount(copy.level)):aura?
+    const repair=t.type==='repair',aura=supportTowers.has(t.type)&&!repair;
+    const damage=repair?'+'+Math.round(repairPower(copy)):aura?
       supportLabel(t.type,copy.level,copy.skillActive,copy).replace(/^[^0-9]+/,''):number(shotDamage(copy));
-    const rows=[[isRepair?'核心治疗':aura?({beacon:'攻速加成',amplifier:'伤害加成',bastion:'减伤'})[t.type]:'单次伤害',damage]];
-    if(isRepair)rows.push(['建筑维修',String(Math.round(40*repairAmount(copy.level)*(copy.repairMultiplier||1)*frontier.repair(copy)))]);
-    if(!aura)rows.push([isRepair?'维修间隔':'攻击间隔',number(copy.fireRate/((copy.supportHasteMultiplier||1)*frontier.rate(copy)),3)+' 秒']);
-    rows.push(['射程',number(attackRange(copy))+' 格'],['耐久上限',String(copy.maxHealth)]);
+    const rows=[[repair?'基础治疗':aura?({beacon:'攻速加成',amplifier:'伤害加成',bastion:'减伤'})[t.type]:'单次伤害',damage]];
+    if(repair)rows.push(['建筑维修',String(Math.round(repairBuildingAmount(copy)))]);
+    if(!aura)rows.push([repair?'维修间隔':t.type==='howitzer'?'装填间隔':'攻击间隔',number(towerInterval(copy),3)+' 秒']);
+    if(!repair&&t.type!=='howitzer')rows.push([aura?'覆盖半径':'射程',number(attackRange(copy))+' 格']);
+    rows.push(['耐久上限',String(copy.maxHealth)]);
     return {level:copy.level,rows};
+  }
+  function updateComparison(section,columns){
+    // 蓄能、追猎等会不断改变伤害。复用表格，保留滚动位置和焦点。
+    const box=section.querySelector('.upgrade-comparison');
+    const shape=columns.length+'/'+columns[0].rows.length;
+    let table=box.firstElementChild;
+    if(box.dataset.shape!==shape||!table){
+      box.dataset.shape=shape;
+      table=document.createElement('table');
+      const head=table.createTHead().insertRow(),body=table.createTBody();
+      const label=(row,scope)=>{
+        const cell=document.createElement('th');cell.scope=scope;row.append(cell);
+      };
+      label(head,'col');
+      for(const col of columns)label(head,'col');
+      for(const _ of columns[0].rows){
+        const row=body.insertRow();label(row,'row');
+        for(const col of columns)row.insertCell();
+      }
+      box.replaceChildren(table);
+    }
+    const head=table.rows[0].cells;
+    hudText(head[0],'属性');
+    columns.forEach((col,i)=>hudText(head[i+1],'Lv.'+col.level));
+    columns[0].rows.forEach(([name,base],i)=>{
+      const cells=table.rows[i+1].cells;
+      hudText(cells[0],name);
+      columns.forEach((col,j)=>{
+        const cell=cells[j+1],value=col.rows[i][1];
+        hudText(cell,value);
+        cell.classList.toggle('increased',value!==base);
+      });
+    });
   }
   function upgradePreview(t,cost,bulkCost){
     const section=document.getElementById('upgrade-preview');
@@ -95,36 +170,34 @@ const battleUI=(()=>{
       track.classList.toggle('critical',health<=30);
     }
     const remaining=MAX_TOWER_LEVEL-t.level;
+    detailNavigation(t,remaining);
     for(const [id,price] of [['upgrade-tower',cost],['upgrade10-tower',bulkCost]]){
-      const action=document.getElementById(id);
-      const short=remaining>0&&price>balance;
-      action.classList.toggle('short-gold',short);
-      const hint=short?'还差 '+(price-balance)+' 金币':remaining>0?'升级后剩余 '+(balance-price)+' 金币':'已满级';
+      const action=$(id),bulk=id==='upgrade10-tower';
+      const short=remaining>0&&price>balance,full=remaining<=0;
+      const label=full?'已满级':bulk?'升 '+Math.min(10,remaining)+' 级':'升级';
+      const sub=short?'差 '+(price-balance):!full&&bulk&&remaining>=10?'免 1 级费用':'';
+      const hint=short?'还差 '+(price-balance)+' 金币':!full?'升级后剩余 '+(balance-price)+' 金币':'已满级';
       if(action.title!==hint)action.title=hint;
+      const hidden=bulk&&remaining<=1;
+      if(action.hidden!==hidden)action.hidden=hidden;
+      if(action.disabled!==full)action.disabled=full;
+      action.classList.toggle('short-gold',short);
+      const amount=action.querySelector('span');
+      if(amount.hidden!==full)amount.hidden=full;
+      hudText(action.querySelector('b'),label);
+      hudText(amount,String(price));
+      hudText(action.querySelector('small'),sub);
+      const aria=full?label:label+'，花费 '+price+' 金币，'+hint;
+      if(action.getAttribute('aria-label')!==aria)action.setAttribute('aria-label',aria);
     }
-    section.hidden=remaining<=0;
+    if(section.hidden!==(remaining<=0))section.hidden=remaining<=0;
     if(remaining<=0)return;
     const next=[0,1];if(remaining>1)next.push(Math.min(10,remaining));
     const columns=next.map(n=>projected(t,n));
     const key=JSON.stringify(columns);
     if(section.dataset.preview===key)return;
     section.dataset.preview=key;
-    const table=document.createElement('table');
-    const head=table.createTHead().insertRow(),body=table.createTBody();
-    const label=(row,text,scope)=>{
-      const cell=document.createElement('th');cell.scope=scope;cell.textContent=text;row.append(cell);
-    };
-    label(head,'属性','col');
-    for(const col of columns)label(head,'Lv.'+col.level,'col');
-    columns[0].rows.forEach(([name,base],i)=>{
-      const row=body.insertRow();label(row,name,'row');
-      for(const col of columns){
-        const cell=row.insertCell(),value=col.rows[i][1];
-        cell.textContent=value;
-        if(value!==base)cell.className='increased';
-      }
-    });
-    section.querySelector('.upgrade-comparison').replaceChildren(table);
+    updateComparison(section,columns);
   }
-  return {skillIcon,shopModel,chooseFromSkill,skillState,upgradePreview};
+  return {skillIcon,shopStats,chooseFromSkill,skillState,skillPrice,upgradePreview};
 })();

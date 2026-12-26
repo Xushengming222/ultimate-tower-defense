@@ -5,7 +5,7 @@ const fs=require('node:fs');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   try{
-    for(const file of ['launch','phone','index','indexphone'].filter(f=>fs.existsSync(f+'.html'))){
+    for(const file of ['launch','phone'].filter(f=>fs.existsSync(f+'.html'))){
       const mobile=file.includes('phone');
       const page=await browser.newPage({offline:true,isMobile:mobile,hasTouch:mobile,
         viewport:mobile?{width:390,height:844}:{width:1440,height:900}});
@@ -91,7 +91,7 @@ const fs=require('node:fs');
           check(pb.splits.length===3&&pb.splits.every((n,i)=>n>0&&n<record&&(!i||n>pb.splits[i-1])),'split record');
           const report=g.isVictory?victoryScreen:gameOverScreen;
           check(report.querySelectorAll('.race-splits>div').length===3,'report splits');
-          if(speed===8&&overlap===1)check(report.querySelectorAll('.race-splits span').length===3&&[...report.querySelectorAll('.race-splits span')].every(el=>el.textContent==='持平'),'split equivalence');
+          if(speed===8&&overlap===1)check(report.querySelectorAll('.race-splits span').length===3&&[...report.querySelectorAll('.race-splits span')].every(el=>el.textContent==='持平'),'split equivalence '+id+' '+report.querySelector('.race-splits').innerText);
           const row={id,speed,overlap,state:g.gameState,ms:race.score(),leaks,wave,kills:g.currentGameKills,record};
           out.push(row);
           if(defend)check(g.gameState==='victory'&&record>0&&record<=race.score(),JSON.stringify(row));

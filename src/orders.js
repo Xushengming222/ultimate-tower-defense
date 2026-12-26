@@ -52,9 +52,14 @@ const orders=(()=>{
   }
   function sync(t){
     const sel=$('aim-unit');if(!sel)return;
-    $('aim-guard').value=String(t.guardRange||0);
-    sel.value=units.has(t.targetMode)?t.targetMode:'';
-    for(const o of sel.options)o.disabled=o.value?!compatible(t,o.value):true;
+    const guard=$('aim-guard'),range=String(t.guardRange||0);
+    if(guard.value!==range)guard.value=range;
+    if(sel.dataset.type!==t.type){
+      sel.dataset.type=t.type;
+      for(const o of sel.options)o.disabled=o.value?!compatible(t,o.value):true;
+    }
+    const value=units.has(t.targetMode)?t.targetMode:'';
+    if(sel.value!==value)sel.value=value;
   }
   function schedule(items,level,reserve,priority){
     if(!Number.isSafeInteger(reserve)||reserve<0||!Number.isInteger(level)||level<0||level>50||!items.size)return false;
